@@ -71,6 +71,9 @@ void OAIEnvironmentsApi::setApiKey(const QString &apiKeyName, const QString &api
 }
 
 void OAIEnvironmentsApi::setBearerToken(const QString &token) {
+    if (token.isEmpty() && !_bearerToken.isEmpty()) {
+        _defaultHeaders.remove("Authorization");
+    }
     _bearerToken = token;
 }
 
@@ -244,6 +247,8 @@ void OAIEnvironmentsApi::createEnvironment(const QString &proj_id, const OAIEnvi
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "POST");
 
@@ -329,6 +334,8 @@ void OAIEnvironmentsApi::deleteEnvironment(const QString &proj_id, const QString
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "DELETE");
 
@@ -408,6 +415,8 @@ void OAIEnvironmentsApi::getEnvironment(const QString &proj_id, const QString &e
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -505,6 +514,8 @@ void OAIEnvironmentsApi::listEnvironments(const QString &proj_id, const ::OpenAP
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -594,6 +605,8 @@ void OAIEnvironmentsApi::statsEnvironments(const QString &proj_id, const QString
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -674,6 +687,8 @@ void OAIEnvironmentsApi::updateEnvironment(const QString &proj_id, const QString
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "PATCH");
 

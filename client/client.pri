@@ -1,4 +1,7 @@
-QT += network
+QT += core gui network
+LIBS += -lz
+CONFIG += c++17
+INCLUDEPATH += $$PWD
 
 HEADERS += \
 # Models

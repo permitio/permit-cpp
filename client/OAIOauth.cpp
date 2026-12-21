@@ -10,13 +10,20 @@ namespace OpenAPI {
 
 void OauthBase::onFinish(QNetworkReply *rep)
 {
-    //TODO emit error signal when token is wrong
+    rep->deleteLater();
+    const int status = rep->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (rep->error() != QNetworkReply::NoError || status < 200 || status >= 300) {
+        return;
+    }
     QJsonDocument document = QJsonDocument::fromJson(rep->readAll());
     QJsonObject rootObj = document.object();
-    QString token = rootObj.find("access_token").value().toString();
-    QString scope = rootObj.find("scope").value().toString();
-    QString type = rootObj.find("token_type").value().toString();
-    int expiresIn = rootObj.find("expires_in").value().toInt();
+    QString token = rootObj.value("access_token").toString();
+    if (token.isEmpty()) {
+        return;
+    }
+    QString scope = rootObj.value("scope").toString();
+    QString type = rootObj.value("token_type").toString();
+    int expiresIn = rootObj.value("expires_in").toInt();
     addToken(oauthToken(token, expiresIn, scope, type));
 }
 
@@ -45,14 +52,18 @@ void OauthBase::removeToken(QString scope)
 
 OauthCode::OauthCode(QObject *parent) : OauthBase(parent){}
 
-void OauthCode::link(){
+void OauthCode::link() {
+    if (m_linked) {
+        return;
+    }
+    m_linked = true;
     connect(&m_server, SIGNAL(dataReceived(QMap<QString,QString>)), this, SLOT(onVerificationReceived(QMap<QString,QString>)));
     connect(this, SIGNAL(authenticationNeeded()), this, SLOT(authenticationNeededCallback()));
     connect(this, SIGNAL(tokenReceived()), &m_server, SLOT(stop()));
 }
 
-void OauthCode::unlink()
-{
+void OauthCode::unlink() {
+    m_linked = false;
     disconnect(this,0,0,0);
     disconnect(&m_server,0,0,0);
 }
@@ -72,16 +83,37 @@ void OauthCode::setVariables(QString authUrl, QString tokenUrl, QString scope, Q
 
 void OauthCode::authenticationNeededCallback()
 {
-    QDesktopServices::openUrl(QUrl(m_authUrl.toString() + "?scope=" + m_scope + (m_accessType=="" ? "" : "&access_type=" + m_accessType) + "&response_type=code" + "&state=" + m_state + "&redirect_uri=" + m_redirectUri + "&client_id=" + m_clientId));
+    if (m_state.isEmpty()) {
+        return;
+    }
     m_server.start();
+    if (!m_server.isListening()) {
+        return;
+    }
+    QUrl authorization = m_authUrl;
+    QUrlQuery query(authorization);
+    query.addQueryItem("scope", m_scope);
+    if (!m_accessType.isEmpty()) {
+        query.addQueryItem("access_type", m_accessType);
+    }
+    query.addQueryItem("response_type", "code");
+    query.addQueryItem("state", m_state);
+    query.addQueryItem("redirect_uri", m_redirectUri);
+    query.addQueryItem("client_id", m_clientId);
+    authorization.setQuery(query);
+    if (!QDesktopServices::openUrl(authorization)) {
+        m_server.stop();
+    }
 }
 
 void OauthCode::onVerificationReceived(const QMap<QString, QString> response) {
 
-        // Save access code
-        QString state(response.value("state"));
-        QString scope(response.value("scope"));
-        QString code(response.value("code"));
+        const QString code = response.value("code");
+        if (code.isEmpty() || m_state.isEmpty() || response.value("state") != m_state) {
+            return;
+        }
+        m_state.clear();
+        m_server.stop();
 
         //create query with the required fields
         QUrlQuery postData;
@@ -93,12 +125,14 @@ void OauthCode::onVerificationReceived(const QMap<QString, QString> response) {
         QNetworkAccessManager * manager = new QNetworkAccessManager(this);
 
         QNetworkRequest request(m_tokenUrl);
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                             QNetworkRequest::ManualRedirectPolicy);
 
         request.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
 
         connect(manager, SIGNAL(finished(QNetworkReply *)), this, SLOT(onFinish(QNetworkReply *)));
 
-        manager->post(request, postData.query().toUtf8());
+        manager->post(request, postData.query(QUrl::FullyEncoded).toUtf8().replace("+", "%2B"));
 }
 
 /*
@@ -108,20 +142,20 @@ void OauthCode::onVerificationReceived(const QMap<QString, QString> response) {
 
 OauthImplicit::OauthImplicit(QObject *parent) : OauthBase(parent){}
 
-void OauthImplicit::link()
-{
-    //TODO correct linking
+void OauthImplicit::link() {
+    if (m_linked) {
+        return;
+    }
+    m_linked = true;
     connect(&m_server, SIGNAL(dataReceived(QMap<QString,QString>)), this, SLOT(ImplicitTokenReceived(QMap<QString,QString>)));
     connect(this, SIGNAL(authenticationNeeded()), this, SLOT(authenticationNeededCallback()));
     connect(this, SIGNAL(tokenReceived()), &m_server, SLOT(stop()));
-    m_linked = true;
 }
 
-void OauthImplicit::unlink()
-{
+void OauthImplicit::unlink() {
+    m_linked = false;
      disconnect(this,0,0,0);
      disconnect(&m_server,0,0,0);
-     m_linked = false;
 }
 
 void OauthImplicit::setVariables(QString authUrl, QString scope, QString state, QString redirectUri, QString clientId, QString accessType){
@@ -137,16 +171,39 @@ void OauthImplicit::setVariables(QString authUrl, QString scope, QString state, 
 
 void OauthImplicit::authenticationNeededCallback()
 {
-     QDesktopServices::openUrl(QUrl(m_authUrl.toString() + "?scope=" + m_scope + (m_accessType=="" ? "" : "&access_type=" + m_accessType) + "&response_type=token" + "&state=" + m_state + "&redirect_uri=" + m_redirectUri + "&client_id=" + m_clientId));
-     m_server.start();
+    if (m_state.isEmpty()) {
+        return;
+    }
+    m_server.start();
+    if (!m_server.isListening()) {
+        return;
+    }
+    QUrl authorization = m_authUrl;
+    QUrlQuery query(authorization);
+    query.addQueryItem("scope", m_scope);
+    if (!m_accessType.isEmpty()) {
+        query.addQueryItem("access_type", m_accessType);
+    }
+    query.addQueryItem("response_type", "token");
+    query.addQueryItem("state", m_state);
+    query.addQueryItem("redirect_uri", m_redirectUri);
+    query.addQueryItem("client_id", m_clientId);
+    authorization.setQuery(query);
+    if (!QDesktopServices::openUrl(authorization)) {
+        m_server.stop();
+    }
 }
 
 void OauthImplicit::ImplicitTokenReceived(const QMap<QString, QString> response)
 {
-    QString token = response.find("access_token").value();
-    QString scope = response.find("scope").value();
-    QString type = response.find("token_type").value();
-    int expiresIn = response.find("expires_in").value().toInt();
+    const QString token = response.value("access_token");
+    if (token.isEmpty() || m_state.isEmpty() || response.value("state") != m_state) {
+        return;
+    }
+    m_state.clear();
+    QString scope = response.value("scope");
+    QString type = response.value("token_type");
+    int expiresIn = response.value("expires_in").toInt();
     addToken(oauthToken(token, expiresIn, scope, type));
 }
 
@@ -156,13 +213,16 @@ void OauthImplicit::ImplicitTokenReceived(const QMap<QString, QString> response)
  *
  */
 OauthCredentials::OauthCredentials(QObject *parent) : OauthBase(parent){}
-void OauthCredentials::link()
-{
+void OauthCredentials::link() {
+    if (m_linked) {
+        return;
+    }
+    m_linked = true;
     connect(this, SIGNAL(authenticationNeeded()), this, SLOT(authenticationNeededCallback()));
 }
 
-void OauthCredentials::unlink()
-{
+void OauthCredentials::unlink() {
+    m_linked = false;
     disconnect(this,0,0,0);
 }
 
@@ -186,12 +246,14 @@ void OauthCredentials::authenticationNeededCallback()
     QNetworkAccessManager * manager = new QNetworkAccessManager(this);
 
     QNetworkRequest request(m_tokenUrl);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::ManualRedirectPolicy);
 
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
 
     connect(manager, SIGNAL(finished(QNetworkReply *)), this, SLOT(onFinish(QNetworkReply *)));
 
-    manager->post(request, postData.query().toUtf8());
+    manager->post(request, postData.query(QUrl::FullyEncoded).toUtf8().replace("+", "%2B"));
 }
 
 /*
@@ -199,13 +261,16 @@ void OauthCredentials::authenticationNeededCallback()
  *
  */
 OauthPassword::OauthPassword(QObject *parent) : OauthBase(parent){}
-void OauthPassword::link()
-{
+void OauthPassword::link() {
+    if (m_linked) {
+        return;
+    }
+    m_linked = true;
     connect(this, SIGNAL(authenticationNeeded()), this, SLOT(authenticationNeededCallback()));
 }
 
-void OauthPassword::unlink()
-{
+void OauthPassword::unlink() {
+    m_linked = false;
     disconnect(this,0,0,0);
 }
 
@@ -232,12 +297,14 @@ void OauthPassword::authenticationNeededCallback()
     QNetworkAccessManager * manager = new QNetworkAccessManager(this);
 
     QNetworkRequest request(m_tokenUrl);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::ManualRedirectPolicy);
 
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
 
     connect(manager, SIGNAL(finished(QNetworkReply *)), this, SLOT(onFinish(QNetworkReply *)));
 
-    manager->post(request, postData.query().toUtf8());
+    manager->post(request, postData.query(QUrl::FullyEncoded).toUtf8().replace("+", "%2B"));
 }
 
 
@@ -254,39 +321,50 @@ ReplyServer::ReplyServer(QObject *parent) : QTcpServer(parent)
 
 void ReplyServer::start()
 {
-    if(!listen(QHostAddress::Any, 9999))
-    {
-        qDebug() << "Server could not start";
-    }
-    else
-    {
-        qDebug() << "Server started!";
+    if (!isListening() && !listen(QHostAddress::LocalHost, 9999)) {
+        qWarning() << "Could not start the OAuth callback server on loopback port 9999";
     }
 }
 
 void ReplyServer::stop()
 {
-    qDebug() << "Stopping the Server...";
     QTcpServer::close();
 }
 
 void ReplyServer::onConnected()
 {
-    // need to grab the socket
     QTcpSocket *socket = nextPendingConnection();
-    connect(socket, SIGNAL(readyRead()), this, SLOT(read()), Qt::UniqueConnection);
-    connect(socket, SIGNAL(disconnected()), socket, SLOT(deleteLater()));
-
+    if (!socket) {
+        return;
+    }
+    socket->setReadBufferSize(16384);
+    connect(socket, &QTcpSocket::readyRead, this, &ReplyServer::read);
+    connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+    QTimer::singleShot(10000, socket, &QTcpSocket::close);
 }
 
 void ReplyServer::read()
 {
     QTcpSocket *socket = qobject_cast<QTcpSocket *>(sender());
-    if (!socket) {
-        qDebug() << "No socket available";
+    if (!socket || !socket->canReadLine()) {
         return;
     }
-    qDebug() << "Socket connected";
+    disconnect(socket, &QTcpSocket::readyRead, this, &ReplyServer::read);
+    const auto request = socket->readLine().trimmed().split(' ');
+    if (request.size() != 3 || request[0] != "GET" || !request[1].startsWith('/')) {
+        socket->close();
+        return;
+    }
+    const QUrlQuery query(QUrl::fromEncoded(request[1]));
+    QMap<QString, QString> queryParams;
+    const auto items = query.queryItems(QUrl::FullyDecoded);
+    for (const auto &item : items) {
+        if (queryParams.contains(item.first)) {
+            socket->close();
+            return;
+        }
+        queryParams.insert(item.first, item.second);
+    }
 
     QTextStream os(socket);
                      os.setAutoDetectUnicode(true);
@@ -312,34 +390,11 @@ void ReplyServer::read()
                         </body>\
                         </html>";
 
-    QByteArray data = socket->readLine();
-    QString splitGetLine = QString(data);
-    splitGetLine.remove("GET");
-    splitGetLine.remove("HTTP/1.1");
-    splitGetLine.remove("\r\n");
-    splitGetLine.remove(" ");
-    //prefix is needed to extract query params
-    QUrl getTokenUrl("http://" + splitGetLine);
-    QList< QPair<QString, QString> > tokens;
-
-    QUrlQuery query(getTokenUrl);
-    tokens = query.queryItems();
-
-
-    QMap<QString, QString> queryParams;
-    for (auto tokenPair : tokens) {
-        QString key = QUrl::fromPercentEncoding(QByteArray().append(tokenPair.first.trimmed().toLatin1()));
-        QString value = QUrl::fromPercentEncoding(QByteArray().append(tokenPair.second.trimmed().toLatin1()));
-        queryParams.insert(key, value);
+    os.flush();
+    socket->disconnectFromHost();
+    if (!queryParams.value("state").isEmpty()) {
+        emit dataReceived(queryParams);
     }
-    if (!queryParams.contains("state")) {
-
-        socket->close();
-        return;
-    }
-    socket->close();
-
-    emit dataReceived(queryParams);
 }
 
 } // namespace OpenAPI

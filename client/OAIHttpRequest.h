@@ -24,9 +24,6 @@
 #include <QObject>
 #include <QString>
 #include <QTimer>
-#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-    #include <QRandomGenerator>
-#endif
 
 #include "OAIHttpFileElement.h"
 
@@ -84,10 +81,6 @@ signals:
     void on_execution_finished(OAIHttpRequestWorker *worker);
 
 private:
-    enum OAICompressionType{
-        Zlib,
-        Gzip
-    };
     QNetworkAccessManager *manager;
     QMap<QString, QString> headers;
     QMap<QString, OAIHttpFileElement> files;
@@ -97,15 +90,10 @@ private:
     bool isResponseCompressionEnabled;
     bool isRequestCompressionEnabled;
     int  httpResponseCode;
-#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-    QRandomGenerator randomGenerator;
-#endif
 
     void on_reply_timeout(QNetworkReply *reply);
     void on_reply_finished(QNetworkReply *reply);
     void process_response(QNetworkReply *reply);
-    QByteArray decompress(const QByteArray& data);
-    QByteArray compress(const QByteArray& input, int level, OAICompressionType compressType);
 };
 
 } // namespace OpenAPI

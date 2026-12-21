@@ -43,7 +43,8 @@ void OAILocation_inner::fromJson(QString jsonString) {
 }
 
 void OAILocation_inner::fromJsonObject(QJsonObject json) {
-
+    properties = json;
+    hasProperties = true;
 }
 
 QString OAILocation_inner::asJson() const {
@@ -54,16 +55,11 @@ QString OAILocation_inner::asJson() const {
 }
 
 QJsonObject OAILocation_inner::asJsonObject() const {
-    QJsonObject obj;
-    return obj;
+    return properties;
 }
 
 bool OAILocation_inner::isSet() const {
-    bool isObjectUpdated = false;
-    do {
-
-    } while (false);
-    return isObjectUpdated;
+    return hasProperties;
 }
 
 bool OAILocation_inner::isValid() const {
