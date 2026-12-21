@@ -69,6 +69,9 @@ void OAIProjectsApi::setApiKey(const QString &apiKeyName, const QString &apiKey)
 }
 
 void OAIProjectsApi::setBearerToken(const QString &token) {
+    if (token.isEmpty() && !_bearerToken.isEmpty()) {
+        _defaultHeaders.remove("Authorization");
+    }
     _bearerToken = token;
 }
 
@@ -228,6 +231,8 @@ void OAIProjectsApi::createProject(const OAIProjectCreate &oai_project_create) {
     
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "POST");
 
@@ -299,6 +304,8 @@ void OAIProjectsApi::deleteProject(const QString &proj_id) {
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "DELETE");
 
@@ -364,6 +371,8 @@ void OAIProjectsApi::getProject(const QString &proj_id) {
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -447,6 +456,8 @@ void OAIProjectsApi::listProjects(const ::OpenAPI::OptionalParam<qint32> &page, 
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -522,6 +533,8 @@ void OAIProjectsApi::updateProject(const QString &proj_id, const OAIProjectUpdat
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "PATCH");
 

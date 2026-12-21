@@ -77,6 +77,9 @@ void OAIResourceRolesApi::setApiKey(const QString &apiKeyName, const QString &ap
 }
 
 void OAIResourceRolesApi::setBearerToken(const QString &token) {
+    if (token.isEmpty() && !_bearerToken.isEmpty()) {
+        _defaultHeaders.remove("Authorization");
+    }
     _bearerToken = token;
 }
 
@@ -306,6 +309,8 @@ void OAIResourceRolesApi::addParentResourceRole(const QString &proj_id, const QS
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "PUT");
 
@@ -414,6 +419,8 @@ void OAIResourceRolesApi::assignPermissionsToResourceRole(const QString &proj_id
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "POST");
 
@@ -513,6 +520,8 @@ void OAIResourceRolesApi::createResourceRole(const QString &proj_id, const QStri
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "POST");
 
@@ -626,6 +635,8 @@ void OAIResourceRolesApi::deleteResourceRole(const QString &proj_id, const QStri
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "DELETE");
 
@@ -733,6 +744,8 @@ void OAIResourceRolesApi::getResourceRole(const QString &proj_id, const QString 
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -858,6 +871,8 @@ void OAIResourceRolesApi::listResourceRoles(const QString &proj_id, const QStrin
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -989,6 +1004,8 @@ void OAIResourceRolesApi::removeParentResourceRole(const QString &proj_id, const
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "DELETE");
 
@@ -1097,6 +1114,8 @@ void OAIResourceRolesApi::removePermissionsFromResourceRole(const QString &proj_
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "DELETE");
 
@@ -1210,6 +1229,8 @@ void OAIResourceRolesApi::updateResourceRole(const QString &proj_id, const QStri
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "PATCH");
 

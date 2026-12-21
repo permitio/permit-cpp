@@ -75,6 +75,9 @@ void OAIElementsConfigsApi::setApiKey(const QString &apiKeyName, const QString &
 }
 
 void OAIElementsConfigsApi::setBearerToken(const QString &token) {
+    if (token.isEmpty() && !_bearerToken.isEmpty()) {
+        _defaultHeaders.remove("Authorization");
+    }
     _bearerToken = token;
 }
 
@@ -262,6 +265,8 @@ void OAIElementsConfigsApi::createElementsConfig(const QString &proj_id, const Q
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "POST");
 
@@ -361,6 +366,8 @@ void OAIElementsConfigsApi::deleteElementsConfig(const QString &elements_config_
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "DELETE");
 
@@ -454,6 +461,8 @@ void OAIElementsConfigsApi::getElementsConfig(const QString &proj_id, const QStr
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -548,6 +557,8 @@ void OAIElementsConfigsApi::getElementsConfigRuntime(const QString &proj_id, con
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -628,60 +639,13 @@ void OAIElementsConfigsApi::getElementsTypeConfig(const QString &proj_id, const 
     }
     
     {
-        QString element_typePathParam("{");
-        element_typePathParam.append("element_type").append("}");
-        QString pathPrefix, pathSuffix, pathDelimiter;
-        QString pathStyle = "simple";
-        if (pathStyle == "")
-            pathStyle = "simple";
-        pathPrefix = getParamStylePrefix(pathStyle);
-        pathSuffix = getParamStyleSuffix(pathStyle);
-        pathDelimiter = getParamStyleDelimiter(pathStyle, "element_type", false);
-        QString paramString = (pathStyle == "matrix" && false) ? pathPrefix : pathPrefix+"element_type"+pathSuffix;
-        QJsonObject parameter = element_type.asJsonObject();
-        qint32 count = 0;
-        for(const QString& key : parameter.keys()) {
-            if (count > 0) {
-                pathDelimiter = (pathStyle == "matrix" && false) ? ";" : getParamStyleDelimiter(pathStyle, key, false);
-                paramString.append(pathDelimiter);
-            }
-            QString assignOperator = (false) ? "=" : ",";
-            switch(parameter.value(key).type()) {
-                case QJsonValue::String:
-                {
-                    paramString.append(key+assignOperator+parameter.value(key).toString());
-                    break;
-                }
-                case QJsonValue::Double:
-                {
-                    paramString.append(key+assignOperator+QString::number(parameter.value(key).toDouble()));
-                    break;
-                }
-                case QJsonValue::Bool:
-                {
-                    paramString.append(key+assignOperator+QVariant(parameter.value(key).toBool()).toString());
-                    break;
-                }
-                case QJsonValue::Array:
-                {
-                    paramString.append(key+assignOperator+QVariant(parameter.value(key).toArray()).toString());
-                    break;
-                }
-                case QJsonValue::Object:
-                {
-                    paramString.append(key+assignOperator+QVariant(parameter.value(key).toObject()).toString());
-                    break;
-                }
-                case QJsonValue::Null:
-                case QJsonValue::Undefined:
-                    break;
-            }
-            count++;
-        }
-        fullPath.replace(element_typePathParam, QUrl::toPercentEncoding(paramString));
+        const QString value = element_type.asJsonValue().toString();
+        fullPath.replace("{element_type}", QUrl::toPercentEncoding(value));
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -793,6 +757,8 @@ void OAIElementsConfigsApi::listElementsConfigs(const QString &proj_id, const QS
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -887,6 +853,8 @@ void OAIElementsConfigsApi::updateElementsConfig(const QString &elements_config_
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "PATCH");
 
@@ -944,57 +912,8 @@ void OAIElementsConfigsApi::updateElementsTypePermissions(const OAIElementsType 
     
     
     {
-        QString element_typePathParam("{");
-        element_typePathParam.append("element_type").append("}");
-        QString pathPrefix, pathSuffix, pathDelimiter;
-        QString pathStyle = "simple";
-        if (pathStyle == "")
-            pathStyle = "simple";
-        pathPrefix = getParamStylePrefix(pathStyle);
-        pathSuffix = getParamStyleSuffix(pathStyle);
-        pathDelimiter = getParamStyleDelimiter(pathStyle, "element_type", false);
-        QString paramString = (pathStyle == "matrix" && false) ? pathPrefix : pathPrefix+"element_type"+pathSuffix;
-        QJsonObject parameter = element_type.asJsonObject();
-        qint32 count = 0;
-        for(const QString& key : parameter.keys()) {
-            if (count > 0) {
-                pathDelimiter = (pathStyle == "matrix" && false) ? ";" : getParamStyleDelimiter(pathStyle, key, false);
-                paramString.append(pathDelimiter);
-            }
-            QString assignOperator = (false) ? "=" : ",";
-            switch(parameter.value(key).type()) {
-                case QJsonValue::String:
-                {
-                    paramString.append(key+assignOperator+parameter.value(key).toString());
-                    break;
-                }
-                case QJsonValue::Double:
-                {
-                    paramString.append(key+assignOperator+QString::number(parameter.value(key).toDouble()));
-                    break;
-                }
-                case QJsonValue::Bool:
-                {
-                    paramString.append(key+assignOperator+QVariant(parameter.value(key).toBool()).toString());
-                    break;
-                }
-                case QJsonValue::Array:
-                {
-                    paramString.append(key+assignOperator+QVariant(parameter.value(key).toArray()).toString());
-                    break;
-                }
-                case QJsonValue::Object:
-                {
-                    paramString.append(key+assignOperator+QVariant(parameter.value(key).toObject()).toString());
-                    break;
-                }
-                case QJsonValue::Null:
-                case QJsonValue::Undefined:
-                    break;
-            }
-            count++;
-        }
-        fullPath.replace(element_typePathParam, QUrl::toPercentEncoding(paramString));
+        const QString value = element_type.asJsonValue().toString();
+        fullPath.replace("{element_type}", QUrl::toPercentEncoding(value));
     }
     
     {
@@ -1026,6 +945,8 @@ void OAIElementsConfigsApi::updateElementsTypePermissions(const OAIElementsType 
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "PATCH");
 

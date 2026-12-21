@@ -94,7 +94,7 @@ protected:
     QUrl m_authUrl;
     QUrl m_tokenUrl;
     QString m_scope, m_accessType, m_state, m_redirectUri, m_clientId, m_clientSecret;
-    bool m_linked;
+    bool m_linked = false;
 
 public slots:
     virtual void authenticationNeededCallback()=0;

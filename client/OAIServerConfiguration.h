@@ -60,7 +60,9 @@ public:
                 url = url.replace(regex, value);
 
             }
-            return url;
+        }
+        while (url.endsWith('/')) {
+            url.chop(1);
         }
         return url;
     }

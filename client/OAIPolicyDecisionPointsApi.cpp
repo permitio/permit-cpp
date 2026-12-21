@@ -69,6 +69,9 @@ void OAIPolicyDecisionPointsApi::setApiKey(const QString &apiKeyName, const QStr
 }
 
 void OAIPolicyDecisionPointsApi::setBearerToken(const QString &token) {
+    if (token.isEmpty() && !_bearerToken.isEmpty()) {
+        _defaultHeaders.remove("Authorization");
+    }
     _bearerToken = token;
 }
 
@@ -228,6 +231,8 @@ void OAIPolicyDecisionPointsApi::getAuthenticatingPdpConfigValues(const OAIPDPSt
     
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "POST");
 
@@ -285,6 +290,8 @@ void OAIPolicyDecisionPointsApi::getAuthenticatingPdpConfigValuesLegacy() {
     
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -379,6 +386,8 @@ void OAIPolicyDecisionPointsApi::getPdpConfigValues(const QString &proj_id, cons
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -490,6 +499,8 @@ void OAIPolicyDecisionPointsApi::listPdpConfigs(const QString &proj_id, const QS
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -593,6 +604,8 @@ void OAIPolicyDecisionPointsApi::rotatePdpApiKey(const QString &proj_id, const Q
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "POST");
 

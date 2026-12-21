@@ -58,19 +58,10 @@ void OAIFullData::fromJsonObject(QJsonObject json) {
     m_roles_isValid = ::OpenAPI::fromJsonValue(roles, json[QString("roles")]);
     m_roles_isSet = !json[QString("roles")].isNull() && m_roles_isValid;
 
-    if(json["condition_set_rules"].isObject()){
-        auto varmap = json["condition_set_rules"].toObject().toVariantMap();
-        m_condition_set_rules_isValid = true;
-        if(varmap.count() > 0){
-            for(auto val : varmap.keys()){
-                QMap<QString, QMap> item;
-                auto jval = QJsonValue::fromVariant(varmap.value(val));
-                m_condition_set_rules_isValid &= ::OpenAPI::fromJsonValue(item, jval);
-                m_condition_set_rules_isSet &= !jval.isNull() && m_condition_set_rules_isValid;
-                condition_set_rules.insert(condition_set_rules.end(), val, item);
-            }
-        }
-    }
+    condition_set_rules.clear();
+    m_condition_set_rules_isValid =
+        ::OpenAPI::fromJsonValue(condition_set_rules, json["condition_set_rules"]);
+    m_condition_set_rules_isSet = m_condition_set_rules_isValid;
 }
 
 QString OAIFullData::asJson() const {

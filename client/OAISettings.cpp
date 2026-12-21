@@ -43,7 +43,8 @@ void OAISettings::fromJson(QString jsonString) {
 }
 
 void OAISettings::fromJsonObject(QJsonObject json) {
-
+    properties = json;
+    hasProperties = true;
 }
 
 QString OAISettings::asJson() const {
@@ -54,16 +55,11 @@ QString OAISettings::asJson() const {
 }
 
 QJsonObject OAISettings::asJsonObject() const {
-    QJsonObject obj;
-    return obj;
+    return properties;
 }
 
 bool OAISettings::isSet() const {
-    bool isObjectUpdated = false;
-    do {
-
-    } while (false);
-    return isObjectUpdated;
+    return hasProperties;
 }
 
 bool OAISettings::isValid() const {

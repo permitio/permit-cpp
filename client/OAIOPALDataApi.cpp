@@ -67,6 +67,9 @@ void OAIOPALDataApi::setApiKey(const QString &apiKeyName, const QString &apiKey)
 }
 
 void OAIOPALDataApi::setBearerToken(const QString &token) {
+    if (token.isEmpty() && !_bearerToken.isEmpty()) {
+        _defaultHeaders.remove("Authorization");
+    }
     _bearerToken = token;
 }
 
@@ -284,6 +287,8 @@ void OAIOPALDataApi::getAllData(const QString &org_id, const QString &proj_id, c
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -392,6 +397,8 @@ void OAIOPALDataApi::getDataForRole(const QString &org_id, const QString &proj_i
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -514,6 +521,8 @@ void OAIOPALDataApi::getDataForSetRule(const QString &org_id, const QString &pro
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -552,7 +561,7 @@ void OAIOPALDataApi::getDataForSetRuleCallback(OAIHttpRequestWorker *worker) {
     QJsonDocument doc = QJsonDocument::fromJson(array);
     QJsonObject obj = doc.object();
     for (QString key : obj.keys()) {
-        QList val;
+        QList<QString> val;
         ::OpenAPI::fromJsonValue(val, obj[key]);
         output.insert(key, val);
     }
@@ -631,6 +640,8 @@ void OAIOPALDataApi::getDataForUser(const QString &org_id, const QString &proj_i
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 

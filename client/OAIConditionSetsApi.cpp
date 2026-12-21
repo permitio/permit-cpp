@@ -69,6 +69,9 @@ void OAIConditionSetsApi::setApiKey(const QString &apiKeyName, const QString &ap
 }
 
 void OAIConditionSetsApi::setBearerToken(const QString &token) {
+    if (token.isEmpty() && !_bearerToken.isEmpty()) {
+        _defaultHeaders.remove("Authorization");
+    }
     _bearerToken = token;
 }
 
@@ -256,6 +259,8 @@ void OAIConditionSetsApi::createConditionSet(const QString &proj_id, const QStri
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "POST");
 
@@ -355,6 +360,8 @@ void OAIConditionSetsApi::deleteConditionSet(const QString &proj_id, const QStri
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "DELETE");
 
@@ -448,6 +455,8 @@ void OAIConditionSetsApi::getConditionSet(const QString &proj_id, const QString 
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -527,65 +536,10 @@ void OAIConditionSetsApi::listConditionSets(const QString &proj_id, const QStrin
         fullPath.replace(env_idPathParam, paramString+QUrl::toPercentEncoding(::OpenAPI::toStringValue(env_id)));
     }
     QString queryPrefix, querySuffix, queryDelimiter, queryStyle;
-    if (type.hasValue())
-    {
-        queryStyle = "form";
-        if (queryStyle == "")
-            queryStyle = "form";
-        queryPrefix = getParamStylePrefix(queryStyle);
-        querySuffix = getParamStyleSuffix(queryStyle);
-        queryDelimiter = getParamStyleDelimiter(queryStyle, "type", true);
-        if (fullPath.indexOf("?") > 0)
-            fullPath.append(queryPrefix);
-        else
-            fullPath.append("?");
-        QString paramString = (queryStyle == "form" && true) ? "" : (queryStyle == "form" && !(true)) ? "type"+querySuffix : "";
-        QJsonObject parameter = type.value().asJsonObject();
-        qint32 count = 0;
-        for(const QString& key : parameter.keys()) {
-            if (count > 0) {
-                queryDelimiter =  ((queryStyle == "form" || queryStyle == "deepObject") && true) ? "&" : getParamStyleDelimiter(queryStyle, key, true);
-                paramString.append(queryDelimiter);
-            }
-            QString assignOperator;
-            if (queryStyle == "form")
-                assignOperator = (true) ? "=" : ",";
-            else if (queryStyle == "deepObject")
-                assignOperator = (true) ? "=" : "none";
-            switch(parameter.value(key).type()) {
-                case QJsonValue::String:
-                {
-                    paramString.append(((queryStyle == "form") ? key : QString("type").append("[").append(key).append("]"))+assignOperator+parameter.value(key).toString());
-                    break;
-                }
-                case QJsonValue::Double:
-                {
-                    paramString.append(((queryStyle == "form") ? key : QString("type").append("[").append(key).append("]"))+assignOperator+QString::number(parameter.value(key).toDouble()));
-                    break;
-                }
-                case QJsonValue::Bool:
-                {
-                    paramString.append(((queryStyle == "form") ? key : QString("type").append("[").append(key).append("]"))+assignOperator+QVariant(parameter.value(key).toBool()).toString());
-                    break;
-                }
-                case QJsonValue::Array:
-                {
-                    paramString.append(((queryStyle == "form") ? key : QString("type").append("[").append(key).append("]"))+assignOperator+QVariant(parameter.value(key).toArray()).toString());
-                    break;
-                }
-                case QJsonValue::Object:
-                {
-                    paramString.append(((queryStyle == "form") ? key : QString("type").append("[").append(key).append("]"))+assignOperator+QVariant(parameter.value(key).toObject()).toString());
-                    break;
-                }
-                case QJsonValue::Null:
-                case QJsonValue::Undefined:
-                    break;
-            }
-            count++;
-        }
-        fullPath.append(paramString);
-            }
+    if (type.hasValue()) {
+        fullPath.append("?type=");
+        fullPath.append(QUrl::toPercentEncoding(type.value().asJsonValue().toString()));
+    }
     if (page.hasValue())
     {
         queryStyle = "form";
@@ -618,6 +572,8 @@ void OAIConditionSetsApi::listConditionSets(const QString &proj_id, const QStrin
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "GET");
 
@@ -721,6 +677,8 @@ void OAIConditionSetsApi::updateConditionSet(const QString &proj_id, const QStri
     }
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "PATCH");
 

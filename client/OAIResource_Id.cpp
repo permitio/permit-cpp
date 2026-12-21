@@ -43,7 +43,8 @@ void OAIResource_Id::fromJson(QString jsonString) {
 }
 
 void OAIResource_Id::fromJsonObject(QJsonObject json) {
-
+    properties = json;
+    hasProperties = true;
 }
 
 QString OAIResource_Id::asJson() const {
@@ -54,16 +55,11 @@ QString OAIResource_Id::asJson() const {
 }
 
 QJsonObject OAIResource_Id::asJsonObject() const {
-    QJsonObject obj;
-    return obj;
+    return properties;
 }
 
 bool OAIResource_Id::isSet() const {
-    bool isObjectUpdated = false;
-    do {
-
-    } while (false);
-    return isObjectUpdated;
+    return hasProperties;
 }
 
 bool OAIResource_Id::isValid() const {

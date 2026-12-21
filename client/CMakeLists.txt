@@ -1,21 +1,11 @@
-cmake_minimum_required(VERSION 3.2)
+cmake_minimum_required(VERSION 3.24)
+project(client LANGUAGES CXX)
 
-project(client)
-set(CMAKE_VERBOSE_MAKEFILE ON)
-set(CMAKE_INCLUDE_CURRENT_DIR ON)
-set(CMAKE_AUTOMOC ON)
+include(GNUInstallDirs)
+find_package(ZLIB REQUIRED)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Network)
 
-if (MSVC)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W4")
-else ()
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -Wall -Wno-unused-variable")
-endif ()
-
-find_package(Qt5Core REQUIRED)
-find_package(Qt5Network REQUIRED)
-find_package(Qt5Gui REQUIRED)
-
-add_library(${PROJECT_NAME}
+add_library(client
     OAIAPIKeyCreate.cpp
     OAIAPIKeyOwnerType.cpp
     OAIAPIKeyRead.cpp
@@ -205,14 +195,26 @@ add_library(${PROJECT_NAME}
     OAIHttpFileElement.cpp
     OAIOauth.cpp
 )
-target_link_libraries(${PROJECT_NAME} PRIVATE Qt5::Core Qt5::Network Qt5::Gui)
-if(NOT APPLE)
-  find_package(OpenSSL REQUIRED)
-  target_link_libraries(${PROJECT_NAME} PRIVATE ssl crypto)
+add_library(Permit::client ALIAS client)
+set_target_properties(client PROPERTIES
+    AUTOMOC ON
+    CXX_EXTENSIONS OFF
+    POSITION_INDEPENDENT_CODE ON
+)
+target_compile_features(client PUBLIC cxx_std_17)
+target_include_directories(client PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
+)
+target_link_libraries(client PUBLIC Qt6::Core Qt6::Gui Qt6::Network PRIVATE ZLIB::ZLIB)
+if(MSVC)
+  target_compile_options(client PRIVATE /W4)
+else()
+  target_compile_options(client PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_STANDARD 14)
-set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_STANDARD_REQUIRED ON)
-set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_EXTENSIONS OFF)
-
-install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin LIBRARY DESTINATION lib ARCHIVE DESTINATION lib)
+install(TARGETS client EXPORT PermitTargets)
+file(GLOB client_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/OAI*.h")
+install(FILES ${client_headers} DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+install(EXPORT PermitTargets NAMESPACE Permit:: DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/Permit")
+install(FILES PermitConfig.cmake DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/Permit")

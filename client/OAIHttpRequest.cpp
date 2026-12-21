@@ -9,19 +9,14 @@
  * Do not edit the class manually.
  */
 
-#include <QBuffer>
-#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QTemporaryFile>
 #include <QTimer>
 #include <QUrl>
 #include <QUuid>
-#include <QtGlobal>
-#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-    #define SKIP_EMPTY_PARTS Qt::SkipEmptyParts
-#else
-    #define SKIP_EMPTY_PARTS QString::SkipEmptyParts
-#endif
+#include <limits>
+#include <zlib.h>
 
 #include "OAIHttpRequest.h"
 
@@ -59,11 +54,6 @@ void OAIHttpRequestInput::add_file(QString variable_name, QString local_filename
 OAIHttpRequestWorker::OAIHttpRequestWorker(QObject *parent, QNetworkAccessManager *_manager)
     : QObject(parent), manager(_manager), timeOutTimer(this), isResponseCompressionEnabled(false), isRequestCompressionEnabled(false), httpResponseCode(-1) {
 
-#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-    randomGenerator = QRandomGenerator(QDateTime::currentDateTime().toSecsSinceEpoch());
-#else
-    qsrand(QDateTime::currentDateTime().toTime_t());
-#endif
 
     if (manager == nullptr) {
         manager = new QNetworkAccessManager(this);
@@ -137,7 +127,7 @@ QString OAIHttpRequestWorker::http_attribute_encode(QString attribute_name, QStr
     // result structure follows RFC 5987
     bool need_utf_encoding = false;
     QString result = "";
-    QByteArray input_c = input.toLocal8Bit();
+    QByteArray input_c = input.toUtf8();
     char c;
     for (int i = 0; i < input_c.length(); i++) {
         c = input_c.at(i);
@@ -160,18 +150,35 @@ QString OAIHttpRequestWorker::http_attribute_encode(QString attribute_name, QStr
         return QString("%1=\"%2\"").arg(attribute_name, result);
     }
 
-    QString result_utf8 = "";
-    for (int i = 0; i < input_c.length(); i++) {
-        c = input_c.at(i);
-        if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
-            result_utf8 += c;
-        } else {
-            result_utf8 += "%" + QString::number(static_cast<unsigned char>(input_c.at(i)), 16).toUpper();
-        }
-    }
+    const QString result_utf8 = QString::fromLatin1(input_c.toPercentEncoding());
 
     // return enhanced version with UTF-8 support
     return QString("%1=\"%2\"; %1*=utf-8''%3").arg(attribute_name, result, result_utf8);
+}
+
+static QByteArray gzip(const QByteArray &body) {
+    if (body.size() > std::numeric_limits<uInt>::max()) {
+        return {};
+    }
+    z_stream stream{};
+    if (deflateInit2(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, MAX_WBITS + 16,
+                     8, Z_DEFAULT_STRATEGY) != Z_OK) {
+        return {};
+    }
+    const auto bound = deflateBound(&stream, static_cast<uLong>(body.size()));
+    if (bound > std::numeric_limits<uInt>::max()) {
+        deflateEnd(&stream);
+        return {};
+    }
+    QByteArray compressed(static_cast<qsizetype>(bound), Qt::Uninitialized);
+    stream.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(body.constData()));
+    stream.avail_in = static_cast<uInt>(body.size());
+    stream.next_out = reinterpret_cast<Bytef *>(compressed.data());
+    stream.avail_out = static_cast<uInt>(bound);
+    const int status = deflate(&stream, Z_FINISH);
+    compressed.resize(static_cast<qsizetype>(stream.total_out));
+    deflateEnd(&stream);
+    return status == Z_STREAM_END ? compressed : QByteArray{};
 }
 
 void OAIHttpRequestWorker::execute(OAIHttpRequestInput *input) {
@@ -179,7 +186,10 @@ void OAIHttpRequestWorker::execute(OAIHttpRequestInput *input) {
     // reset variables
     QNetworkReply *reply = nullptr;
     QByteArray request_content = "";
-    response = "";
+    response.clear();
+    headers.clear();
+    files.clear();
+    httpResponseCode = -1;
     error_type = QNetworkReply::NoError;
     error_str = "";
     bool isFormData = false;
@@ -222,14 +232,7 @@ void OAIHttpRequestWorker::execute(OAIHttpRequestInput *input) {
     } else {
         // variable layout is MULTIPART
 
-        boundary = QString("__-----------------------%1%2")
-                    #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-                            .arg(QDateTime::currentDateTime().toSecsSinceEpoch())
-                            .arg(randomGenerator.generate());
-                    #else
-                            .arg(QDateTime::currentDateTime().toTime_t())
-                            .arg(qrand());
-                    #endif
+        boundary = QUuid::createUuid().toString(QUuid::WithoutBraces);
         QString boundary_delimiter = "--";
         QString new_line = "\r\n";
 
@@ -320,18 +323,23 @@ void OAIHttpRequestWorker::execute(OAIHttpRequestInput *input) {
         request_content.append(boundary_delimiter.toUtf8());
     }
 
-    if (input->request_body.size() > 0) {
-        qDebug() << "got a request body";
-        request_content.clear();
-        if(!isFormData && (input->var_layout != MULTIPART) && isRequestCompressionEnabled){
-            request_content.append(compress(input->request_body, 7, OAICompressionType::Gzip));
-        } else {
-            request_content.append(input->request_body);
+    if (!input->request_body.isEmpty()) {
+        request_content = input->request_body;
+        if (!isFormData && input->var_layout != MULTIPART && isRequestCompressionEnabled) {
+            request_content = gzip(request_content);
+            if (request_content.isEmpty()) {
+                error_type = QNetworkReply::UnknownContentError;
+                error_str = "Could not compress the request body";
+                emit on_execution_finished(this);
+                return;
+            }
         }
     }
     // prepare connection
 
     QNetworkRequest request = QNetworkRequest(QUrl(input->url_str));
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::ManualRedirectPolicy);
     if (OAIHttpRequestWorker::sslDefaultConfiguration != nullptr) {
         request.setSslConfiguration(*OAIHttpRequestWorker::sslDefaultConfiguration);
     }
@@ -353,9 +361,8 @@ void OAIHttpRequestWorker::execute(OAIHttpRequestInput *input) {
         request.setHeader(QNetworkRequest::ContentTypeHeader, "multipart/form-data; boundary=" + boundary);
     }
 
-    if(isResponseCompressionEnabled){
-        request.setRawHeader("Accept-Encoding", "gzip");
-    } else {
+    // Let Qt negotiate and decode compressed responses when enabled.
+    if (!isResponseCompressionEnabled) {
         request.setRawHeader("Accept-Encoding", "identity");
     }
 
@@ -367,28 +374,19 @@ void OAIHttpRequestWorker::execute(OAIHttpRequestInput *input) {
         reply = manager->put(request, request_content);
     } else if (input->http_method == "HEAD") {
         reply = manager->head(request);
-    } else if (input->http_method == "DELETE") {
+    } else if (input->http_method == "DELETE" && request_content.isEmpty()) {
         reply = manager->deleteResource(request);
     } else {
-#if (QT_VERSION >= 0x050800)
         reply = manager->sendCustomRequest(request, input->http_method.toLatin1(), request_content);
-#else
-        QBuffer *buffer = new QBuffer;
-        buffer->setData(request_content);
-        buffer->open(QIODevice::ReadOnly);
-
-        reply = manager->sendCustomRequest(request, input->http_method.toLatin1(), buffer);
-        buffer->setParent(reply);
-#endif
     }
     if (reply != nullptr) {
         reply->setParent(this);
-        connect(reply, &QNetworkReply::finished, [this, reply] {
+        connect(reply, &QNetworkReply::finished, this, [this, reply] {
             on_reply_finished(reply);
         });
     }
     if (timeOutTimer.interval() > 0) {
-        QObject::connect(&timeOutTimer, &QTimer::timeout, [this, reply] {
+        QObject::connect(&timeOutTimer, &QTimer::timeout, reply, [this, reply] {
             on_reply_timeout(reply);
         });
         timeOutTimer.start();
@@ -414,7 +412,12 @@ void OAIHttpRequestWorker::on_reply_finished(QNetworkReply *reply) {
     } else{
         httpResponseCode = -1;
     }
-    process_response(reply);
+    if (httpResponseCode >= 300 && httpResponseCode < 400) {
+        error_type = QNetworkReply::ProtocolInvalidOperationError;
+        error_str = "Server returned a redirect. Configure the final API URL directly.";
+    } else {
+        process_response(reply);
+    }
     reply->deleteLater();
     emit on_execution_finished(this);
 }
@@ -430,74 +433,42 @@ void OAIHttpRequestWorker::on_reply_timeout(QNetworkReply *reply) {
 }
 
 void OAIHttpRequestWorker::process_response(QNetworkReply *reply) {
-    QString contentDispositionHdr;
-    QString contentTypeHdr;
-    QString contentEncodingHdr;
-
-    for(auto hdr: getResponseHeaders().keys()){
-        if(hdr.compare(QString("Content-Disposition"), Qt::CaseInsensitive) == 0){
-            contentDispositionHdr = getResponseHeaders().value(hdr);
-        }
-        if(hdr.compare(QString("Content-Type"), Qt::CaseInsensitive) == 0){
-            contentTypeHdr = getResponseHeaders().value(hdr);
-        }
-        if(hdr.compare(QString("Content-Encoding"), Qt::CaseInsensitive) == 0){
-            contentEncodingHdr = getResponseHeaders().value(hdr);
-        }
+    const QString disposition = QString::fromUtf8(reply->rawHeader("Content-Disposition"));
+    const QStringList parts = disposition.split(';');
+    const QByteArray body = reply->readAll();
+    if (error_type != QNetworkReply::NoError ||
+        parts.first().trimmed().compare("attachment", Qt::CaseInsensitive) != 0) {
+        response = body;
+        return;
     }
 
-    if (!contentDispositionHdr.isEmpty()) {
-        auto contentDisposition = contentDispositionHdr.split(QString(";"), SKIP_EMPTY_PARTS);
-        auto contentType =
-            !contentTypeHdr.isEmpty() ? contentTypeHdr.split(QString(";"), SKIP_EMPTY_PARTS).first() : QString();
-        if ((contentDisposition.count() > 0) && (contentDisposition.first() == QString("attachment"))) {
-            QString filename = QUuid::createUuid().toString();
-            for (const auto &file : contentDisposition) {
-                if (file.contains(QString("filename"))) {
-                    filename = file.split(QString("="), SKIP_EMPTY_PARTS).at(1);
-                    break;
-                }
-            }
-            OAIHttpFileElement felement;
-            felement.saveToFile(QString(), workingDirectory + QDir::separator() + filename, filename, contentType, reply->readAll());
-            files.insert(filename, felement);
-        }
-
-    } else if (!contentTypeHdr.isEmpty()) {
-        auto contentType = contentTypeHdr.split(QString(";"), SKIP_EMPTY_PARTS);
-        if ((contentType.count() > 0) && (contentType.first() == QString("multipart/form-data"))) {
-            // TODO : Handle Multipart responses
-        } else {
-            if(!contentEncodingHdr.isEmpty()){
-                auto encoding = contentEncodingHdr.split(QString(";"), SKIP_EMPTY_PARTS);
-                if(encoding.count() > 0){
-                    auto compressionTypes = encoding.first().split(',', SKIP_EMPTY_PARTS);
-                    if(compressionTypes.contains("gzip", Qt::CaseInsensitive) || compressionTypes.contains("deflate", Qt::CaseInsensitive)){
-                        response = decompress(reply->readAll());
-                    } else if(compressionTypes.contains("identity", Qt::CaseInsensitive)){
-                        response = reply->readAll();
-                    }
-                }
-            }
-            else {
-                response = reply->readAll();
-            }
-        }
+    // A response may suggest a display name but must never select a filesystem path.
+    QTemporaryFile file(QDir(workingDirectory).filePath("permit-download-XXXXXX"));
+    if (!file.open() || file.write(body) != body.size() || !file.flush()) {
+        error_type = QNetworkReply::UnknownContentError;
+        error_str = "Could not save the attachment in the configured working directory";
+        return;
     }
-}
-
-QByteArray OAIHttpRequestWorker::decompress(const QByteArray& data){
-    
-    Q_UNUSED(data);
-    return QByteArray();
-}
-
-QByteArray OAIHttpRequestWorker::compress(const QByteArray& input, int level, OAICompressionType compressType) {
-    
-    Q_UNUSED(input);
-    Q_UNUSED(level);
-    Q_UNUSED(compressType);
-    return QByteArray();
+    file.setAutoRemove(false);
+    OAIHttpFileElement attachment;
+    attachment.local_filename = file.fileName();
+    attachment.request_filename = QFileInfo(file).fileName();
+    attachment.mime_type = QString::fromUtf8(reply->rawHeader("Content-Type")).section(';', 0, 0);
+    for (const QString &part : parts) {
+        if (part.section('=', 0, 0).trimmed().compare("filename", Qt::CaseInsensitive) != 0) {
+            continue;
+        }
+        QString name = part.section('=', 1).trimmed();
+        if (name.size() >= 2 && name.startsWith('"') && name.endsWith('"')) {
+            name = name.mid(1, name.size() - 2);
+        }
+        name = QFileInfo(name.replace('\\', '/')).fileName();
+        if (!name.isEmpty() && name != "." && name != "..") {
+            attachment.request_filename = name;
+        }
+        break;
+    }
+    files.insert(attachment.request_filename, attachment);
 }
 
 QSslConfiguration *OAIHttpRequestWorker::sslDefaultConfiguration;

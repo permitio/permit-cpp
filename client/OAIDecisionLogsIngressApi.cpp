@@ -61,6 +61,9 @@ void OAIDecisionLogsIngressApi::setApiKey(const QString &apiKeyName, const QStri
 }
 
 void OAIDecisionLogsIngressApi::setBearerToken(const QString &token) {
+    if (token.isEmpty() && !_bearerToken.isEmpty()) {
+        _defaultHeaders.remove("Authorization");
+    }
     _bearerToken = token;
 }
 
@@ -220,6 +223,8 @@ void OAIDecisionLogsIngressApi::insertOpaDecisionLogs(const QList<OAIObject> &re
     
     OAIHttpRequestWorker *worker = new OAIHttpRequestWorker(this, _manager);
     worker->setTimeOut(_timeOut);
+    worker->setRequestCompressionEnabled(_isRequestCompressionEnabled);
+    worker->setResponseCompressionEnabled(_isResponseCompressionEnabled);
     worker->setWorkingDirectory(_workingDirectory);
     OAIHttpRequestInput input(fullPath, "POST");
 
