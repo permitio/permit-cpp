@@ -6,6 +6,18 @@ update:
 repos:
   - repo: local
     hooks:
+      - id: spec-kit
+        name: Check the spec kit
+        entry: python3 -B api-specs/kit.py check
+        language: system
+        pass_filenames: false
+        files: '^api-specs/'
+      - id: third-party
+        name: Check the files of other projects
+        entry: python3 -B scripts/check_third_party.py
+        language: system
+        pass_filenames: false
+        files: '^(third_party/|scripts/check_third_party\.py$)'
       - id: lockfile
         name: Check the workflow lockfile
         entry: pnpm install --offline --frozen-lockfile --ignore-scripts --lockfile-only
@@ -36,7 +48,7 @@ repos:
       - id: clang-format
         entry: clang-format
         args: [--dry-run, --Werror, --style=file]
-        files: '^tests/.*\.(cpp|h|hpp)$'
+        files: '^(examples|fuzz|include|src|tests)/.*\.(cpp|h)$'
   - repo: https://github.com/gitleaks/gitleaks
     rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # frozen: v8.30.1
     hooks:
@@ -64,4 +76,6 @@ repos:
     rev: 530a344fe896d73d3051f14d9985d10463c95fba # frozen: v1.53.0
     hooks:
       - id: typos
+        # Copies of files that are written in other places.
+        exclude: '^(api-specs/(?!emitter)|third_party/)'
         args: [--force-exclude]

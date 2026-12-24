@@ -1,0 +1,70 @@
+# clang-tidy 23.1.7 in CI. Every finding is an error. A NOLINT names the check and gives the reason.
+Checks:
+  - '-*'
+  - 'bugprone-*'
+  - 'cert-*'
+  - 'clang-analyzer-*'
+  - 'concurrency-*'
+  - 'cppcoreguidelines-*'
+  - 'misc-*'
+  - 'modernize-*'
+  - 'performance-*'
+  - 'readability-*'
+
+  # The API identifies most things by several keys, and all of them are texts.
+  - '-bugprone-easily-swappable-parameters'
+  # The sanitizers check each access, and `[]` of a JSON object is another operator.
+  - '-cppcoreguidelines-pro-bounds-avoid-unchecked-container-access'
+  # An HTTP status, and a time with its unit, are easier to read in their place.
+  - '-cppcoreguidelines-avoid-magic-numbers'
+  - '-readability-magic-numbers'
+  # A service gets the types of its public functions from its own header.
+  - '-misc-include-cleaner'
+  # A JSON value is a tree. The reader and the writer limit its levels.
+  - '-misc-no-recursion'
+  # A caller may ignore what a call that writes returns. Calls that read have [[nodiscard]].
+  - '-modernize-use-nodiscard'
+  # A matter of style. The return type comes first here.
+  - '-modernize-use-trailing-return-type'
+  # Nothing here holds so many enums that their size counts.
+  - '-performance-enum-size'
+  # `in`, `on` and `i` are clear names.
+  - '-readability-identifier-length'
+  # A parameter that a function doesn't use has no name.
+  - '-readability-named-parameter'
+  # With `{}` after a member, compilers don't warn a user who leaves it out of a list in braces.
+  - '-readability-redundant-member-init'
+
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/(include/permit|src|tests|fuzz|examples)/'
+ExcludeHeaderFilterRegex: '/(_deps|third_party)/'
+
+CheckOptions:
+  cppcoreguidelines-macro-usage.AllowedRegexp: '^PERMIT_'
+  # The rule of zero, and classes that can't move on purpose, such as Client.
+  cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor: true
+  cppcoreguidelines-special-member-functions.AllowMissingMoveFunctions: true
+  # The known values of an enum of the API, such as UserStatus::active.
+  cppcoreguidelines-use-enum-class.IgnoreUnscopedEnumsInClasses: true
+  # Models and settings are structs with public members.
+  misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic: true
+  # `if (blank) return;` stands on one line.
+  readability-braces-around-statements.ShortStatementLines: 2
+  readability-function-cognitive-complexity.IgnoreMacros: true
+
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+  readability-identifier-naming.FunctionCase: lower_case
+  readability-identifier-naming.VariableCase: lower_case
+  readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.MemberCase: lower_case
+  readability-identifier-naming.PrivateMemberSuffix: '_'
+  readability-identifier-naming.EnumConstantCase: lower_case
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  # Names that the standard library asks for.
+  readability-identifier-naming.ClassIgnoredRegexp: '^iterator$'
+  readability-identifier-naming.TypeAliasIgnoredRegexp: '^(const_iterator|difference_type|iterator_category|pointer|reference|value_type)$'
