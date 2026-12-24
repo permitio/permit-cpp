@@ -109,7 +109,8 @@ class Writer {
     if (++level_ <= most_levels_) return;
     // The whole path would be as long as the value is deep.
     while (place != nullptr && place->parent != nullptr) place = place->parent;
-    refuse(place, " has more than " + std::to_string(most_levels_) + " levels");
+    refuse(place, " is too deep. At most " + std::to_string(most_levels_) +
+                      " levels of lists and objects are possible");
   }
 
   void add_text(std::string_view text) {

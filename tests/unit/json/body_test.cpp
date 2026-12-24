@@ -207,7 +207,8 @@ TEST(BodyTest, Writes200Levels) {
         const Json body(JsonObject{{"key", "a"}, {"attributes", lists(200)}});
         static_cast<void>(write_body("create_user", body, Numbers::stored));
       },
-      ThrowsMessage<std::invalid_argument>("create_user: attributes has more than 200 levels"));
+      ThrowsMessage<std::invalid_argument>("create_user: attributes is too deep. At most 200 "
+                                           "levels of lists and objects are possible"));
 }
 
 }  // namespace

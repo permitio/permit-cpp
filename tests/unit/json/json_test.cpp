@@ -233,6 +233,16 @@ TEST(JsonTest, DumpRefusesATextThatIsNotUtf8) {
               ThrowsMessage<std::invalid_argument>("Json::dump: a is not valid UTF-8"));
 }
 
+TEST(JsonTest, DumpWrites220Levels) {
+  Json value(1);
+  for (int level = 0; level < 220; ++level) value = JsonArray{value};
+  EXPECT_EQ(value.dump(), std::string(220, '[') + "1" + std::string(220, ']'));
+  EXPECT_THAT(
+      [&] { static_cast<void>(Json(JsonArray{1, value}).dump()); },
+      ThrowsMessage<std::invalid_argument>("Json::dump: [1] is too deep. At most 220 levels "
+                                           "of lists and objects are possible"));
+}
+
 TEST(JsonTest, TheLocaleDoesNotChangeANumber) {
   const CommaLocale locale;
   ASSERT_TRUE(locale.is_set()) << "install the locale de_DE.UTF-8";
