@@ -65,6 +65,9 @@ CheckOptions:
   readability-identifier-naming.PrivateMemberSuffix: '_'
   readability-identifier-naming.EnumConstantCase: lower_case
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  # A field or a constant whose name would be a keyword, such as `delete_`.
+  readability-identifier-naming.EnumConstantIgnoredRegexp: '.*_'
+  readability-identifier-naming.MemberIgnoredRegexp: '.*_'
   # Names that the standard library asks for.
   readability-identifier-naming.ClassIgnoredRegexp: '^iterator$'
   readability-identifier-naming.TypeAliasIgnoredRegexp: '^(const_iterator|difference_type|iterator_category|pointer|reference|value_type)$'
