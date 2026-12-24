@@ -19,3 +19,4 @@ function(permit_fuzz_target name)
 endfunction()
 
 permit_fuzz_target(json_reader)
+permit_fuzz_target(url)
