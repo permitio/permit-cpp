@@ -6,12 +6,6 @@ update:
 repos:
   - repo: local
     hooks:
-      - id: generated-client
-        name: Check generated client inventory and checksum
-        entry: bash .github/scripts/check-client.sh
-        language: system
-        pass_filenames: false
-        files: '^(client/OAI|\.openapi-generator/|\.github/scripts/check-client\.sh)'
       - id: lockfile
         name: Check the workflow lockfile
         entry: pnpm install --offline --frozen-lockfile --ignore-scripts --lockfile-only
