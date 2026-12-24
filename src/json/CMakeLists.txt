@@ -1,1 +1,1 @@
-target_sources(permit PRIVATE json.cpp)
+target_sources(permit PRIVATE codec.cpp json.cpp print.cpp text.cpp timestamp.cpp writer.cpp)
