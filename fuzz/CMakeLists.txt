@@ -17,3 +17,5 @@ function(permit_fuzz_target name)
   permit_internal_program(fuzz_${name})
   target_link_options(fuzz_${name} PRIVATE -fsanitize=fuzzer)
 endfunction()
+
+permit_fuzz_target(json_reader)
