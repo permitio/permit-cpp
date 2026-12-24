@@ -7,6 +7,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <ostream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -144,6 +145,8 @@ struct Time {
   std::string text;
   std::int64_t micros;
 };
+
+std::ostream& operator<<(std::ostream& out, const Time& time) { return out << time.text; }
 
 class WireTimeTest : public testing::TestWithParam<Time> {};
 
