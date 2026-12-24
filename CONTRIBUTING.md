@@ -73,8 +73,11 @@ apply the repository's style to the client tests. Review the diff before committ
 The weekly [security workflow](.github/workflows/security.yml) audits the workflow
 lockfile, scans Git history for secrets and reports the Dependabot queue. Qt and
 its dependencies come from your system. Apply vendor security updates separately.
-Run `node .github/scripts/slack-previews.ts` for local mock notifications. The generated
-files stay in `.github/scripts/slack-previews/`.
+
+The workflows post to Slack with the shared action `slack-notify` of
+[permitio/actions](https://github.com/permitio/actions). The `config` of the step says what
+the message reports. With `dry-run: true` the action posts nothing and has the message in
+its output `payload`. Do not print the message of the security scan in a public log.
 
 ## Pull requests and distribution
 
