@@ -1,6 +1,7 @@
 target_sources(
   permit_tests
   PRIVATE call_test.cpp
+          curl_transport_test.cpp
           deadline_test.cpp
           endpoint_test.cpp
           error_body_test.cpp

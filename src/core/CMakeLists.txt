@@ -1,6 +1,7 @@
 target_sources(
   permit
   PRIVATE call.cpp
+          curl_transport.cpp
           endpoint.cpp
           error_body.cpp
           failures.cpp
