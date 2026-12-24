@@ -49,6 +49,8 @@ class StubServer {
   StubServer& then_cut();
   /// Never replies. The connection stays open.
   StubServer& then_stall();
+  /// Replies to a CONNECT, and is then a tunnel to this port of 127.0.0.1.
+  StubServer& then_tunnel(int port, const HeaderList& headers = {});
   /// Replies in this way to each request that comes after the plan.
   StubServer& always(int status, const std::string& body = "{}");
 
@@ -73,7 +75,6 @@ class StubServer {
 
  private:
   class Loop;
-  StubServer& plan(std::string bytes, bool closes);
 
   std::unique_ptr<Loop> loop_;
 };

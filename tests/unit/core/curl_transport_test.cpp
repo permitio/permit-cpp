@@ -112,13 +112,13 @@ class CurlTransportTest : public testing::Test {
 TEST_F(CurlTransportTest, SendsTheRequestAsItIs) {
   server.then(201, "made");
   const Outcome outcome = attempt(transport, {"POST",
-                                              server.url() + "/a/%2e%2e/b?q=%20",
+                                              server.url() + "/a/%2E%2E/b?q=%20",
                                               {{"Authorization", "Bearer k"}, {"X-Empty", ""}},
                                               std::string("a\0b", 3)});
   EXPECT_EQ(outcome.status(), 201);
   EXPECT_EQ(outcome.body(), "made");
   const Received request = server.only_request();
-  EXPECT_EQ(request.line, "POST /a/%2e%2e/b?q=%20 HTTP/1.1");
+  EXPECT_EQ(request.line, "POST /a/%2E%2E/b?q=%20 HTTP/1.1");
   EXPECT_EQ(request.body, std::string("a\0b", 3));
   EXPECT_EQ(request.header("Authorization"), "Bearer k");
   EXPECT_EQ(request.header("Host"), server.address());

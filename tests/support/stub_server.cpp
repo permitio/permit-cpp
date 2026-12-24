@@ -15,6 +15,7 @@
 #include <optional>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -78,6 +79,23 @@ bool would_block() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == 
 void start_sockets() {}
 #endif
 
+sockaddr_in local_address(int port) {
+  sockaddr_in address{};
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  address.sin_port = htons(static_cast<std::uint16_t>(port));
+  return address;
+}
+
+void connect_to(Handle handle, int port) {
+  const sockaddr_in address = local_address(port);
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): as the socket API wants it.
+  const auto* const any = reinterpret_cast<const sockaddr*>(&address);
+  if (connect(handle, any, sizeof address) != 0) {
+    throw std::runtime_error("127.0.0.1 does not take a connection");
+  }
+}
+
 /// Owns a socket that never blocks.
 class Socket {
  public:
@@ -97,9 +115,7 @@ class Socket {
 
   /// Takes a free port of 127.0.0.1 and returns its number.
   int bind_to_free_port() const {
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    sockaddr_in address = local_address(0);
     socklen_t size = sizeof address;
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): as the socket API wants it.
     auto* const any = reinterpret_cast<sockaddr*>(&address);
@@ -117,17 +133,7 @@ class Socket {
 /// takes only sockets.
 class Alarm {
  public:
-  Alarm() {
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    address.sin_port = htons(static_cast<std::uint16_t>(socket_.bind_to_free_port()));
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): as the socket API wants it.
-    const auto* const any = reinterpret_cast<const sockaddr*>(&address);
-    if (connect(socket_.handle(), any, sizeof address) != 0) {
-      throw std::runtime_error("the alarm of the stub server does not work");
-    }
-  }
+  Alarm() { connect_to(socket_.handle(), socket_.bind_to_free_port()); }
   void ring() const { send(socket_.handle(), "x", 1, send_flags); }
   void stop() const {
     char byte = 0;
@@ -184,13 +190,20 @@ std::optional<Received> take_request(std::string& input) {
 struct Step {
   std::string bytes{};
   bool closes = false;
+  /// The port of the other end of a tunnel, or 0.
+  int tunnel = 0;
 };
 
-std::string reply_of(int status, const std::string& body, const HeaderList& headers) {
-  std::string bytes = "HTTP/1.1 " + std::to_string(status) + " Status\r\n";
+std::string head_of(int status, const HeaderList& headers) {
+  std::string head = "HTTP/1.1 " + std::to_string(status) + " Status\r\n";
   for (const auto& [name, value] : headers) {
-    bytes.append(name).append(": ").append(value).append("\r\n");
+    head.append(name).append(": ").append(value).append("\r\n");
   }
+  return head;
+}
+
+std::string reply_of(int status, const std::string& body, const HeaderList& headers) {
+  std::string bytes = head_of(status, headers);
   if (status == 204 || status == 304) return bytes + "\r\n";
   bytes.append("Content-Length: ").append(std::to_string(body.size())).append("\r\n\r\n");
   return bytes + body;
@@ -199,13 +212,20 @@ std::string reply_of(int status, const std::string& body, const HeaderList& head
 struct Connection {
   Connection(Handle handle, std::size_t its_number) : socket(handle), number(its_number) {}
 
+  [[nodiscard]] short events() const {
+    return static_cast<short>(output.empty() && !closes ? POLLIN : POLLIN | POLLOUT);
+  }
+
   Socket socket;
+  /// 0 for the way out of a tunnel.
   std::size_t number;
   std::string input{};
   std::string output{};
   std::size_t sent = 0;
   /// After the output.
   bool closes = false;
+  /// The other side of a tunnel.
+  Connection* other = nullptr;
 };
 
 /// What the thread of the server and the test share.
@@ -262,6 +282,9 @@ class StubServer::Loop {
     }
     alarm_.ring();
   }
+  void plan(Step step) {
+    change([&](State& state) { state.steps.push_back(std::move(step)); });
+  }
   /// Waits until `ready` returns true.
   [[nodiscard]] bool wait(const std::function<bool(const State&)>& ready) {
     std::unique_lock<std::mutex> hold(mutex_);
@@ -275,23 +298,35 @@ class StubServer::Loop {
       all.push_back({alarm_.handle(), POLLIN, 0});
       all.push_back({listener_.handle(), POLLIN, 0});
       for (const Connection& connection : connections_) {
-        const bool sends = connection.sent < connection.output.size();
-        all.push_back(
-            {connection.socket.handle(), static_cast<short>(sends ? POLLIN | POLLOUT : POLLIN), 0});
+        all.push_back({connection.socket.handle(), connection.events(), 0});
       }
       if (poll_all(all) < 0) continue;
       alarm_.stop();
       if (!obey()) return;
 
-      // The connections did not change since the poll, or they are all gone.
-      std::size_t index = 2;
-      for (auto connection = connections_.begin(); connection != connections_.end(); ++index) {
-        const auto next = std::next(connection);
-        if (all.at(index).revents != 0 && !serve(*connection)) connections_.erase(connection);
-        connection = next;
-      }
+      serve_all(all);
       if (all.at(1).revents != 0) accept_all();
-      report([this](State& state) { state.open = connections_.size(); });
+      report([this](State& state) {
+        state.open = static_cast<std::size_t>(
+            std::count_if(connections_.begin(), connections_.end(),
+                          [](const Connection& each) { return each.number != 0; }));
+      });
+    }
+  }
+
+  void serve_all(const std::vector<pollfd>& all) {
+    // Since the poll, all connections may be gone, and a tunnel can add one at the end.
+    auto connection = connections_.begin();
+    for (std::size_t index = 2; index < all.size() && connection != connections_.end(); ++index) {
+      const auto next = std::next(connection);
+      if (all.at(index).revents != 0 && !serve(*connection)) {
+        if (connection->other != nullptr) {
+          connection->other->closes = true;
+          connection->other->other = nullptr;
+        }
+        connections_.erase(connection);
+      }
+      connection = next;
     }
   }
 
@@ -321,20 +356,44 @@ class StubServer::Loop {
 
   /// Reads and writes as much as it can. Returns false if the connection ends.
   bool serve(Connection& connection) {
+    const bool is_open = read(connection);
+    if (connection.other != nullptr) {
+      connection.other->output += std::exchange(connection.input, "");
+    } else {
+      answer(connection);
+    }
+    return write(connection) && is_open;
+  }
+
+  /// Returns false if nothing more can come.
+  static bool read(Connection& connection) {
     std::array<char, 65536> buffer{};
     while (true) {
       const auto size =
           recv(connection.socket.handle(), buffer.data(), static_cast<Size>(buffer.size()), 0);
-      if (size == 0 || (size < 0 && !would_block())) return false;
-      if (size < 0) break;
+      if (size < 0) return would_block();
+      if (size == 0) return false;
       connection.input.append(buffer.data(), static_cast<std::size_t>(size));
     }
+  }
+
+  void answer(Connection& connection) {
     while (std::optional<Received> request = take_request(connection.input)) {
       request->connection = connection.number;
       const Step step = next_step(*std::move(request));
       connection.output += step.bytes;
       connection.closes = connection.closes || step.closes;
+      if (step.tunnel != 0) {
+        const Handle way_out = socket(AF_INET, SOCK_STREAM, 0);
+        connect_to(way_out, step.tunnel);
+        connection.other = &connections_.emplace_back(way_out, 0);
+        connection.other->other = &connection;
+      }
     }
+  }
+
+  /// Returns false if the connection broke, or if it closes after its output.
+  static bool write(Connection& connection) {
     while (connection.sent < connection.output.size()) {
       const std::string_view rest = std::string_view(connection.output).substr(connection.sent);
       const auto size =
@@ -392,15 +451,26 @@ StubServer::~StubServer() {
 StubServer& StubServer::then(int status, const std::string& body, const HeaderList& headers) {
   return then_raw(reply_of(status, body, headers));
 }
-StubServer& StubServer::then_raw(std::string bytes) { return plan(std::move(bytes), false); }
-StubServer& StubServer::then_close_after_reply() { return plan(reply_of(200, "{}", {}), true); }
-StubServer& StubServer::then_drop() { return plan("", true); }
-StubServer& StubServer::then_cut() {
-  return plan("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"key\":", true);
+StubServer& StubServer::then_raw(std::string bytes) {
+  loop_->plan({std::move(bytes)});
+  return *this;
 }
-StubServer& StubServer::then_stall() { return plan("", false); }
-StubServer& StubServer::plan(std::string bytes, bool closes) {
-  loop_->change([&](State& state) { state.steps.push_back({std::move(bytes), closes}); });
+StubServer& StubServer::then_close_after_reply() {
+  loop_->plan({reply_of(200, "{}", {}), true});
+  return *this;
+}
+StubServer& StubServer::then_drop() {
+  loop_->plan({"", true});
+  return *this;
+}
+StubServer& StubServer::then_cut() {
+  loop_->plan({"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{\"key\":", true});
+  return *this;
+}
+StubServer& StubServer::then_stall() { return then_raw(""); }
+StubServer& StubServer::then_tunnel(int port, const HeaderList& headers) {
+  // The reply to a CONNECT has no body.
+  loop_->plan({head_of(200, headers) + "\r\n", false, port});
   return *this;
 }
 StubServer& StubServer::always(int status, const std::string& body) {

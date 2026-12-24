@@ -1,0 +1,52 @@
+#include <gtest/gtest.h>
+#include <chrono>
+#include <optional>
+#include <thread>
+
+#include "core/curl_transport.h"
+
+namespace permit::test {
+namespace {
+
+using namespace std::chrono_literals;
+using detail::CurlTransport;
+using detail::Deadline;
+using detail::Lifetime;
+using detail::NoReply;
+
+/// Returns why a request to slow.test failed. The test runs with the library of
+/// support/slow_dns.cpp.
+std::optional<NoReply::Cause> call_slow_host(CurlTransport& transport,
+                                             std::chrono::milliseconds limit,
+                                             const Lifetime& lifetime) {
+  try {
+    static_cast<void>(transport.send({"GET", "http://slow.test/", {}}, Deadline(limit), lifetime));
+  } catch (const NoReply& error) {
+    return error.cause();
+  }
+  return std::nullopt;
+}
+
+TEST(SlowDnsTest, ANameLookupEndsAtTheTimeLimit) {
+  CurlTransport transport({});
+  const auto start = Deadline::Clock::now();
+  EXPECT_EQ(call_slow_host(transport, 300ms, {}), NoReply::Cause::timeout);
+  EXPECT_LT(Deadline::Clock::now() - start, 1s);
+}
+
+TEST(SlowDnsTest, ACloseEndsANameLookup) {
+  CurlTransport transport({});
+  Lifetime lifetime;
+  const auto start = Deadline::Clock::now();
+  std::thread closer([&] {
+    std::this_thread::sleep_for(200ms);
+    lifetime.close();
+    transport.wake();
+  });
+  EXPECT_EQ(call_slow_host(transport, 10s, lifetime), NoReply::Cause::closed);
+  EXPECT_LT(Deadline::Clock::now() - start, 1s);
+  closer.join();
+}
+
+}  // namespace
+}  // namespace permit::test
