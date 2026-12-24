@@ -119,19 +119,16 @@ TEST(ObjectReaderTest, AnOptionalFieldCanBeMissingOrNull) {
               ThrowsMessage<InvalidReply>("Thing.number must be a text"));
 }
 
-TEST(ObjectReaderTest, AFieldOfARequestKeepsNullOnlyIfItCanBeCleared) {
+TEST(ObjectReaderTest, AFieldOfARequestIsNotSetForNull) {
   const Json json = read_body(R"({"a":"x","none":null})");
   const ObjectReader in(json, "Thing");
-  Field<std::string> plain;
-  in.optional("none", plain);
-  EXPECT_FALSE(plain.is_set());
-  in.optional("a", plain);
-  EXPECT_EQ(plain.value(), "x");
-  ClearableField<std::string> clearable;
-  in.optional("b", clearable);
-  EXPECT_FALSE(clearable.is_set());
-  in.optional("none", clearable);
-  EXPECT_TRUE(clearable.is_null());
+  ClearableField<std::string> field;
+  in.optional("b", field);
+  EXPECT_FALSE(field.is_set());
+  in.optional("none", field);
+  EXPECT_FALSE(field.is_set());
+  in.optional("a", field);
+  EXPECT_EQ(field.value(), "x");
 }
 
 TEST(ObjectReaderTest, AFieldWithADefaultKeepsIt) {

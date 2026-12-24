@@ -132,14 +132,11 @@ class ObjectReader {
   void optional(std::string_view name, std::optional<T>& out) const {
     if (const Json* value = find(name)) out = Codec<T>::read(*value, Where{model_, name});
   }
-  /// For a model that is also sent. Null is kept only if the field can be cleared.
+  /// For a model that is also sent. Null is not kept: sending the model back must not clear what
+  /// somebody else set in the meantime.
   template <class T, bool Clearable>
   void optional(std::string_view name, Field<T, Clearable>& out) const {
-    if (const Json* value = find(name)) {
-      out = Codec<T>::read(*value, Where{model_, name});
-    } else if constexpr (Clearable) {
-      if (members_->count(name) != 0) out = nullptr;
-    }
+    if (const Json* value = find(name)) out = Codec<T>::read(*value, Where{model_, name});
   }
   /// A field that is missing or null keeps the default of the model.
   template <class T>
