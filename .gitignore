@@ -52,8 +52,7 @@ credentials*
 .npmrc
 .pypirc
 
-# Workflow tools and previews
+# Workflow tools
 .cache/
 node_modules/
 .pnpm-store/
-slack-previews/

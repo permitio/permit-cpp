@@ -26,7 +26,7 @@ pnpm test
 - Keep C++ tests in `tests/`. Use local fixtures, synthetic users and fake keys.
   Never log request headers, response bodies or credentials.
 - Keep automation under `.github/scripts` and its private package at the repository
-  root. Audit the lockfile before installing, disable lifecycle scripts and use mock
-  notification tests and previews.
+  root. Audit the lockfile before installing and disable lifecycle scripts. Test Slack
+  messages with `dry-run: true` of the shared action, without a post.
 - Follow [SECURITY.md](SECURITY.md) for private disclosures. This repository has no
   package publishing job.
