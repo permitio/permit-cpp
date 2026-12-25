@@ -10,12 +10,21 @@ namespace {
 using detail::Deadline;
 using namespace std::chrono_literals;
 
-TEST(DeadlineTest, TheTimeThatIsLeftIsRoundedUp) {
+TEST(DeadlineTest, KnowsItsLimitAndTheTimeThatIsLeft) {
   const Deadline deadline(10s);
   EXPECT_EQ(deadline.limit(), 10s);
   EXPECT_GT(deadline.left(), 9s);
   EXPECT_LE(deadline.left(), 10s);
   EXPECT_FALSE(deadline.passed());
+}
+
+TEST(DeadlineTest, TheTimeThatIsLeftIsRoundedUp) {
+  for (int i = 0; i < 20; ++i) {
+    const Deadline deadline(2ms);
+    while (deadline.left() > 0ms) {
+    }
+    EXPECT_TRUE(deadline.passed()) << "some time was left";
+  }
 }
 
 TEST(DeadlineTest, NothingIsLeftAfterTheEnd) {
