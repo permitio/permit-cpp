@@ -9,6 +9,8 @@ namespace permit {
 struct AuthZenSubject {
   AuthZenSubject(std::string subject_type, std::string subject_id)
       : type(std::move(subject_type)), id(std::move(subject_id)) {}
+  AuthZenSubject(std::string subject_type, const char* subject_id)
+      : type(std::move(subject_type)), id(detail::text_of(subject_id)) {}
   std::string type;
   std::string id;
   JsonObject properties{};
@@ -19,6 +21,8 @@ struct AuthZenResource {
   explicit AuthZenResource(std::string resource_type) : type(std::move(resource_type)) {}
   AuthZenResource(std::string resource_type, std::string resource_id)
       : type(std::move(resource_type)), id(std::move(resource_id)) {}
+  AuthZenResource(std::string resource_type, const char* resource_id)
+      : type(std::move(resource_type)), id(detail::text_of(resource_id)) {}
   std::string type;
   std::optional<std::string> id{};
   std::optional<std::string> tenant{};
@@ -79,6 +83,8 @@ struct Resource {
   Resource(const char* type_or_object) : Resource(detail::text_of(type_or_object)) {}
   Resource(std::string_view resource_type, std::string_view object_key)
       : type(resource_type), key(object_key) {}
+  Resource(std::string_view resource_type, const char* object_key)
+      : type(resource_type), key(detail::text_of(object_key)) {}
   std::string type;
   std::optional<std::string> key{};
   std::optional<std::string> tenant{};

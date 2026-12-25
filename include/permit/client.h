@@ -57,7 +57,8 @@ class ClientState;
 /// returned.
 ///
 /// Every method that sends a request throws permit::Error if it fails, std::invalid_argument for a
-/// value that cannot be sent, and std::logic_error after close().
+/// value that cannot be sent, and std::logic_error after close(). A null pointer is no value for a
+/// std::string_view or a std::string: test a `const char*` before you pass it.
 class Client {
  public:
   /// Takes every setting from the environment, as ClientOptions says. Throws as the other

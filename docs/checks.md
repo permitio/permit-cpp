@@ -53,8 +53,8 @@ A text can stand for the user and for the resource, as in `client.check("alice",
   the user has in the tenant that you name, and does not check that the object is in it. Take the
   tenant from your own data, and not from the request.
 - **Keys.** The first colon of a text splits the type from the key. If a key comes from outside,
-  pass it by itself, as in `permit::Resource("document", key)`. A blank key throws a
-  `std::invalid_argument`, so a key that is missing never becomes a check of the whole type.
+  pass it by itself, as in `permit::Resource("document", key)`. A blank key and a null pointer throw
+  a `std::invalid_argument`, so a key that is missing never becomes a check of the whole type.
 - **Attributes** of the user and the resource are for attribute-based rules. They count for this
   check only, and don't change what Permit has stored. Take them from data that you trust. How to
   write the values is in [Attributes](users-and-roles.md#attributes).

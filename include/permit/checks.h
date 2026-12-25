@@ -58,6 +58,10 @@ struct Resource {
   /// Takes the type and the key of one object. The key can have a colon.
   Resource(std::string_view resource_type, std::string_view object_key)
       : type(resource_type), key(object_key) {}
+  /// Takes the type and the key of one object, as the constructor above. Throws
+  /// std::invalid_argument if the key is a null pointer.
+  Resource(std::string_view resource_type, const char* object_key)
+      : type(resource_type), key(detail::text_of(object_key)) {}
 
   /// The key of the resource type, such as `document`.
   std::string type;

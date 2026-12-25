@@ -45,14 +45,22 @@ TEST(ResourceTest, AColonAtAnEndLeavesAnEmptyText) {
 }
 
 TEST(ResourceTest, TwoTextsAreTakenAsTheyAre) {
-  const Resource readme("document", "a:b");
-  EXPECT_EQ(readme.type, "document");
-  EXPECT_THAT(readme.key, Optional(std::string("a:b")));
+  const std::string type = "document";
+  const std::string key = "a:b";
+  for (const Resource& readme :
+       {Resource("document", "a:b"), Resource("document", key),
+        Resource("document", std::string_view(key)), Resource(type, key), Resource(type, "a:b")}) {
+    EXPECT_EQ(readme.type, "document");
+    EXPECT_THAT(readme.key, Optional(key));
+  }
 }
 
 TEST(ResourceTest, ANullPointerThrows) {
   const char* const nothing = nullptr;
+  const std::string type = "document";
   EXPECT_THROW(static_cast<void>(Resource(nothing)), std::invalid_argument);
+  EXPECT_THROW(static_cast<void>(Resource("document", nothing)), std::invalid_argument);
+  EXPECT_THROW(static_cast<void>(Resource(type, nothing)), std::invalid_argument);
 }
 
 TEST(UserPermissionsQueryTest, TakesAFilterInBraces) {
@@ -90,6 +98,28 @@ TEST(AuthZenSubjectTest, ComparesEveryField) {
   with_properties.properties = {{"level", 3}};
   expect_only_equal_to_itself<AuthZenSubject>(
       {"user", "john"}, {{"robot", "john"}, {"user", "jane"}, with_properties});
+}
+
+TEST(AuthZenSubjectTest, TakesAnyKindOfText) {
+  const std::string id = "john";
+  EXPECT_EQ(AuthZenSubject("user", id), AuthZenSubject("user", "john"));
+  EXPECT_EQ(AuthZenSubject("user", id).id, "john");
+}
+
+TEST(AuthZenSubjectTest, ANullPointerAsTheIdThrows) {
+  const char* const nothing = nullptr;
+  EXPECT_THROW(static_cast<void>(AuthZenSubject("user", nothing)), std::invalid_argument);
+}
+
+TEST(AuthZenResourceTest, TakesAnyKindOfText) {
+  const std::string id = "budget";
+  EXPECT_EQ(AuthZenResource("document", id), AuthZenResource("document", "budget"));
+  EXPECT_THAT(AuthZenResource("document", id).id, Optional(id));
+}
+
+TEST(AuthZenResourceTest, ANullPointerAsTheIdThrows) {
+  const char* const nothing = nullptr;
+  EXPECT_THROW(static_cast<void>(AuthZenResource("document", nothing)), std::invalid_argument);
 }
 
 TEST(AuthZenResourceTest, ComparesEveryField) {

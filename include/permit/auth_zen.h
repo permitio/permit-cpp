@@ -14,6 +14,10 @@ struct AuthZenSubject {
   /// Takes the type, and the ID, which is the key of the user.
   AuthZenSubject(std::string subject_type, std::string subject_id)
       : type(std::move(subject_type)), id(std::move(subject_id)) {}
+  /// Takes the type and the ID, as the constructor above. Throws std::invalid_argument if the ID is
+  /// a null pointer.
+  AuthZenSubject(std::string subject_type, const char* subject_id)
+      : type(std::move(subject_type)), id(detail::text_of(subject_id)) {}
 
   /// The type, such as `user`.
   std::string type;
@@ -38,6 +42,10 @@ struct AuthZenResource {
   /// Takes the type and the key of one object.
   AuthZenResource(std::string resource_type, std::string resource_id)
       : type(std::move(resource_type)), id(std::move(resource_id)) {}
+  /// Takes the type and the key of one object, as the constructor above. Throws
+  /// std::invalid_argument if the key is a null pointer.
+  AuthZenResource(std::string resource_type, const char* resource_id)
+      : type(std::move(resource_type)), id(detail::text_of(resource_id)) {}
 
   /// The key of the resource type.
   std::string type;

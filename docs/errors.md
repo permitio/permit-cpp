@@ -93,6 +93,12 @@ not hide them. Nothing is sent:
 that comes from a request can be blank. Look at it before the call, or catch `std::exception` where
 you answer the request.
 
+Test a `const char*`, such as the result of `std::getenv`, before you pass it as a text. The
+standard library makes a `std::string` or a `std::string_view` of it before the SDK sees it, and a
+null pointer crashes the program there. Only these places throw a `std::invalid_argument` for one:
+the key of a `User` or a `Resource`, the ID of an AuthZEN subject or resource, an attribute, and an
+optional field of a request model.
+
 ## Time limits
 
 A call takes at most 30 seconds. That covers all of its attempts and the waits between them. Set a
