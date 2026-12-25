@@ -106,6 +106,13 @@ std::optional<std::string> header_of(CURL* easy, const char* name) {
   return std::string(found->value);
 }
 
+/// Before libcurl uses a kept connection again, it looks if the server has ended it. But 8.22 and
+/// 8.23 look only if their last look or request is a second ago.
+bool looks_too_late() {
+  const unsigned int version = curl_version_info(CURLVERSION_NOW)->version_num;
+  return version >= 0x081600 && version < 0x081800;
+}
+
 bool is_tls_failure(CURLcode result) {
   return result == CURLE_SSL_CONNECT_ERROR || result == CURLE_PEER_FAILED_VERIFICATION ||
          result == CURLE_SSL_CACERT_BADFILE;
@@ -162,6 +169,15 @@ class CurlTransport::Slot {
   void rest() noexcept { idle_since_ = Clock::now(); }
   [[nodiscard]] bool is_too_old() const noexcept {
     return Clock::now() - idle_since_ > longest_idle_time;
+  }
+  /// Returns whether the server has ended the connection while no call used the slot, if libcurl
+  /// does not look itself.
+  [[nodiscard]] bool has_ended() const noexcept {
+    if (!looks_too_late_) return false;
+    // Only the end of the connection can be read now, because each request got its whole reply.
+    curl_waitfd connection{connection_, CURL_WAIT_POLLIN, 0};
+    curl_multi_poll(multi_.get(), &connection, 1, 0, nullptr);
+    return connection.revents != 0;
   }
 
  private:
@@ -314,8 +330,11 @@ class CurlTransport::Slot {
       check(performed, cause_of(false, attempt_.is_sent, deadline.left()));
       int waiting = 0;
       while (const CURLMsg* const message = curl_multi_info_read(multi, &waiting)) {
+        if (message->msg != CURLMSG_DONE) continue;
+        // Later, libcurl does not tell it any more.
+        connection_ = info<curl_socket_t>(easy_.get(), CURLINFO_ACTIVESOCKET);
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access): `msg` says which one is there.
-        if (message->msg == CURLMSG_DONE) return message->data.result;
+        return message->data.result;
       }
       if (deadline.passed()) throw NoReply(Cause::timeout, "the time limit ended");
       constexpr std::chrono::milliseconds longest(1000);
@@ -353,6 +372,8 @@ class CurlTransport::Slot {
   std::unique_ptr<CURLM, EndMulti> multi_{curl_multi_init()};
   std::unique_ptr<CURL, EndEasy> easy_{curl_easy_init()};
   Attempt attempt_{};
+  curl_socket_t connection_ = CURL_SOCKET_BAD;
+  bool looks_too_late_ = looks_too_late();
   Clock::time_point idle_since_{};
 };
 
@@ -381,9 +402,12 @@ CurlTransport::Slots::iterator CurlTransport::take() {
   {
     const std::scoped_lock hold(mutex_);
     move_old_slots_to(ended);
-    if (!idle_.empty()) {
-      busy_.splice(busy_.end(), idle_, std::prev(idle_.end()));
-      return std::prev(busy_.end());
+    while (!idle_.empty()) {
+      const auto last = std::prev(idle_.end());
+      const bool has_ended = last->has_ended();
+      Slots& next = has_ended ? ended : busy_;
+      next.splice(next.end(), idle_, last);
+      if (!has_ended) return last;
     }
   }
   Slots fresh;

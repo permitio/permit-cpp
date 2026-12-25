@@ -149,5 +149,6 @@ one check. The program does this 10 times.
 | 50 ms | 0 of 1,000 |
 
 libcurl looks at a connection right before it uses it, and opens a new one if the server has closed
-it. A request can still meet a connection that ends at the same moment. A check is then sent again.
-A create throws `ConnectionError`, because the server may have done the work.
+it. libcurl 8.22 and 8.23 do not look at one that was used less than a second ago, so with them the
+SDK looks itself. A request can still meet a connection that ends at the same moment. A check is
+then sent again. A create throws `ConnectionError`, because the server may have done the work.
