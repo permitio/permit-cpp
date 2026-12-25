@@ -64,7 +64,10 @@ TEST_F(UserInvitesServiceTest, ABlankFilterThrowsBeforeTheLoop) {
   of_role.role = "";
   UserInviteListOptions of_tenant;
   of_tenant.tenant = " ";
+  UserInviteListOptions with_a_text;
+  with_a_text.search = "";
   EXPECT_THROW(static_cast<void>(invites.all(of_role)), std::invalid_argument);
+  EXPECT_THROW(static_cast<void>(invites.all(with_a_text)), std::invalid_argument);
   EXPECT_THROW(static_cast<void>(invites.all(of_tenant)), std::invalid_argument);
   EXPECT_THAT(server.requests(), IsEmpty());
 }
@@ -95,6 +98,22 @@ TEST_F(UserInvitesServiceTest, UpdateSendsNothingWhileAFieldIsNotNamed) {
   EXPECT_THAT(server.requests(), IsEmpty());
 }
 
+TEST_F(UserInvitesServiceTest, ABlankObjectDoesNotBecomeARoleInTheTenant) {
+  UserInviteCreate invite("a@example.com", "r", "t", UserInviteStatus::pending);
+  invite.resource_instance_id = "";
+  UserInviteUpdate changes = complete_changes();
+  changes.resource_instance_id = " ";
+  EXPECT_THAT([&] { client.user_invites().create(invite); },
+              ThrowsMessage<std::invalid_argument>(
+                  "UserInviteCreate.resource_instance_id is blank. Give it a value, or leave it "
+                  "out"));
+  EXPECT_THAT([&] { client.user_invites().update("1", changes); },
+              ThrowsMessage<std::invalid_argument>(
+                  "UserInviteUpdate.resource_instance_id is blank. Give it a value, or nullptr to "
+                  "clear it"));
+  EXPECT_THAT(server.requests(), IsEmpty());
+}
+
 TEST_F(UserInvitesServiceTest, ApproveReturnsTheUser) {
   server.then(200, user_json);
   const UserRead user =
@@ -103,6 +122,18 @@ TEST_F(UserInvitesServiceTest, ApproveReturnsTheUser) {
   EXPECT_EQ(server.only_request().line, "POST /v2/facts/p/e/user_invites/1/approve");
   EXPECT_EQ(server.only_request().body,
             R"({"attributes":null,"email":"a@example.com","key":"anna"})");
+}
+
+TEST_F(UserInvitesServiceTest, ARefusedApprovalKeepsTheTextOfTheApiInTheDetails) {
+  server.then(400, R"({"detail": "This invite is for bob@example.com"})");
+  try {
+    client.user_invites().approve("1", UserInviteApprove("a@example.com", "anna"));
+    FAIL() << "nothing was thrown";
+  } catch (const ApiError& error) {
+    EXPECT_THAT(error.what(), AllOf(HasSubstr("approve_user_invite"), HasSubstr("status 400"),
+                                    Not(HasSubstr("bob@example.com"))));
+    EXPECT_EQ(error.details().detail, "This invite is for bob@example.com");
+  }
 }
 
 TEST_F(UserInvitesServiceTest, AsksTheApiAlsoWithFactsThroughThePdp) {
@@ -124,21 +155,11 @@ TEST_F(UserInvitesServiceTest, AClosedClientDoesNotLookAtTheArguments) {
   UserInviteUpdate changes = complete_changes();
   changes.first_name.reset();
   const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
-TEST_F(UserInvitesServiceTest, ARefusedApprovalKeepsTheTextOfTheApiInTheDetails) {
-  server.then(400, R"({"detail": "This invite is for bob@example.com"})");
-  try {
-    client.user_invites().approve("1", UserInviteApprove("a@example.com", "anna"));
-    FAIL() << "nothing was thrown";
-  } catch (const ApiError& error) {
-    EXPECT_THAT(error.what(), AllOf(HasSubstr("approve_user_invite"), HasSubstr("status 400"),
-                                    Not(HasSubstr("bob@example.com"))));
-    EXPECT_EQ(error.details().detail, "This invite is for bob@example.com");
-  }
-}
-
   EXPECT_THAT([&] { static_cast<void>(invites.list(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(invites.all(options)); }, is_closed);
   EXPECT_THAT([&] { invites.update("1", changes); }, is_closed);
+  const UserInviteCreate invite("a@example.com", "r", "", UserInviteStatus::pending);
+  EXPECT_THAT([&] { invites.create(invite); }, is_closed);
 }
 
 }  // namespace

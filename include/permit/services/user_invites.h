@@ -18,18 +18,18 @@ class Caller;
 }
 
 /// The page and the filters of UserInvitesService::list and UserInvitesService::all. A filter that
-/// is not set, which is `std::nullopt`, does not filter.
+/// is not set, which is `std::nullopt`, does not filter. A blank one throws std::invalid_argument.
 struct UserInviteListOptions {
   /// The first page is 1.
   int page = 1;
   /// The number of invites on a page, at most 100. If it is not set, `list` reads 30, and `all`
   /// reads pages of 100.
   std::optional<int> per_page{};
-  /// Lists only the invites to this role. A blank text throws std::invalid_argument.
+  /// Lists only the invites to this role.
   std::optional<std::string> role{};
   /// Lists only the invites whose email, key or name has this text.
   std::optional<std::string> search{};
-  /// Lists only the invites to this tenant. A blank text throws std::invalid_argument.
+  /// Lists only the invites to this tenant.
   std::optional<std::string> tenant{};
 };
 
@@ -54,7 +54,8 @@ class UserInvitesService {
 
   /// Creates an invite, and returns it as the API stored it. The API sends no email.
   ///
-  /// It takes the IDs of the role and the tenant, and not their keys.
+  /// It takes the IDs of the role, the tenant and the resource instance, and not their keys. For a
+  /// role in the tenant, do not set UserInviteCreate::resource_instance_id.
   UserInviteRead create(const UserInviteCreate& invite) const;
 
   /// Changes an invite, and returns it after the change.

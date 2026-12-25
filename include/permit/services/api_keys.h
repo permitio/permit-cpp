@@ -18,7 +18,7 @@ class Caller;
 }
 
 /// The page and the filters of ApiKeysService::list and ApiKeysService::all. A filter that is not
-/// set, which is `std::nullopt`, does not filter.
+/// set, which is `std::nullopt`, does not filter. A blank one throws std::invalid_argument.
 struct ApiKeyListOptions {
   /// The first page is 1.
   int page = 1;

@@ -20,7 +20,7 @@ Call list_call(std::string_view config, std::string_view user, std::string_view 
   call.query.add_key("resource", options.resource)
       .add_key("resource_instance_id", options.resource_instance)
       .add_key("role", options.role);
-  if (options.status) call.query.add("status", options.status->value());
+  if (options.status) call.query.add_key("status", options.status->value());
   return call;
 }
 

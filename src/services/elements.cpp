@@ -29,7 +29,7 @@ Call list_call(std::string_view config, const Secret& elements_token,
   call.query.add_key("resource", options.resource)
       .add_key("resource_instance_id", options.resource_instance)
       .add_key("role", options.role);
-  if (options.status) call.query.add("status", options.status->value());
+  if (options.status) call.query.add_key("status", options.status->value());
   call.query.add_key("tenant", options.tenant);
   return call;
 }
@@ -114,7 +114,7 @@ Page<OperationApprovalListItem> ElementsService::list_operation_approvals(
   Call call = as_user(routes::list_operation_approvals, elements_token, {config});
   call.query.add_key("resource", options.resource)
       .add_key("resource_instance", options.resource_instance);
-  if (options.status) call.query.add("status", options.status->value());
+  if (options.status) call.query.add_key("status", options.status->value());
   return api_->list<OperationApprovalListItem>(std::move(call), detail::paging(options));
 }
 

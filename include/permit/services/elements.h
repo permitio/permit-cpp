@@ -31,7 +31,8 @@ struct ElementsAccessRequestListOptions {
   std::optional<int> per_page{};
   /// Lists only requests with this status.
   std::optional<RequestStatus> status{};
-  /// Lists only requests in this tenant, by its key or ID.
+  /// Lists only requests in this tenant, by its key or ID. Set it also for the tenant that the user
+  /// logged in to.
   std::optional<std::string> tenant{};
   /// Lists only requests for this role, by its key or ID.
   std::optional<std::string> role{};
@@ -96,14 +97,16 @@ class ElementsService {
   /// Returns one page of the access requests that the user can see.
   ///
   /// A user with level 1 or 2 in the configuration sees the requests of other users too. A user
-  /// with level 3 sees only their own.
+  /// with level 3 sees only their own. To list the requests of one tenant, set
+  /// ElementsAccessRequestListOptions::tenant, also if it is the one that the user logged in to.
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] Page<AccessRequestListItem> list_access_requests(
       std::string_view config, const Secret& elements_token,
       const ElementsAccessRequestListOptions& options = {}) const;
   /// Returns all access requests that the user can see and that match, from the page of the options
-  /// on. Only a loop over them sends requests.
+  /// on. Only a loop over them sends requests. For one tenant, set the filter as for
+  /// list_access_requests().
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] Paged<AccessRequestListItem> all_access_requests(

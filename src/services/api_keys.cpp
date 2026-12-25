@@ -15,8 +15,8 @@ namespace routes = detail::routes;
 
 Call list_call(const ApiKeyListOptions& options) {
   Call call = Call::to_api(routes::list_api_keys);
-  if (options.object_type) call.query.add("object_type", options.object_type->value());
-  call.query.add("proj_id", options.project_id);
+  if (options.object_type) call.query.add_key("object_type", options.object_type->value());
+  call.query.add_key("proj_id", options.project_id);
   return call;
 }
 

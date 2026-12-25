@@ -14,7 +14,7 @@ namespace routes = detail::routes;
 Call list_call(const UserInviteListOptions& options) {
   Call call = Call::in_scope(routes::list_user_invites);
   call.query.add_key("role", options.role)
-      .add("search", options.search)
+      .add_key("search", options.search)
       .add_key("tenant", options.tenant);
   return call;
 }
@@ -36,6 +36,7 @@ UserInviteRead UserInvitesService::get(std::string_view invite) const {
 }
 
 UserInviteRead UserInvitesService::create(const UserInviteCreate& invite) const {
+  api_->require_open();
   Call call = Call::in_scope(routes::create_user_invite);
   call.body = Codec<UserInviteCreate>::write(invite);
   return api_->read<UserInviteRead>(call);
