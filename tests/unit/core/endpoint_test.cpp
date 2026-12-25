@@ -95,9 +95,9 @@ INSTANTIATE_TEST_SUITE_P(Host, RefusedEndpointTest,
                                          "http://localhost:+1", "http://localhost:7766x",
                                          "http://localhost:", "http://localhost:1:2",
                                          "http://.example.com", "http://a..example.com", "http://.",
-                                         "http://a%2Fhunter2", "http://a,b", "http://[::1",
-                                         "http://[]", "http://[localhost]", "http://[::1]x",
-                                         "http://[::1]:0", "http://[::1%25eth0]", "http://::1"));
+                                         "http://a%2Fhunter2", "http://a,b", "http://[]",
+                                         "http://[localhost]", "http://[::1]x", "http://[::1]:0",
+                                         "http://[::1%25eth0]", "http://::1"));
 
 // libcurl reads 10.0.1 as 10.0.0.1, and a number that starts with 0 as octal: 127.0.0.010 is
 // 127.0.0.8.
@@ -127,6 +127,8 @@ TEST(EndpointTest, SaysWhatIsWrong) {
   EXPECT_THAT([] { static_cast<void>(api("https://a@b")); },
               says("must not have a user name or a password"));
   EXPECT_THAT([] { static_cast<void>(api("https://b:0")); }, says("needs a valid host"));
+  // It is not a parameter above, because CMake 3.22 can't read a name with an open bracket.
+  EXPECT_THAT([] { static_cast<void>(api("http://[::1")); }, says("needs a valid host"));
   EXPECT_THAT([] { static_cast<void>(api("https://b?x")); }, says("must not have a query"));
   EXPECT_THAT([] { static_cast<void>(api("https://b/50%")); },
               says("without two hexadecimal digits"));
