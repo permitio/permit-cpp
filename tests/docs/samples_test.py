@@ -46,10 +46,10 @@ INCLUDES = """\
 
 #include <permit/permit.h>
 """
-PROJECT = f"""\
+PROJECT = """\
 cmake_minimum_required(VERSION 3.22...4.4)
 project(permit_docs LANGUAGES CXX)
-add_subdirectory("{ROOT.as_posix()}" permit)
+find_package(Permit REQUIRED CONFIG)
 if(NOT MSVC)
   # A sample can name a value that only its reader uses.
   add_compile_options(-Wall -Wextra -Werror -Wno-unused-variable)
@@ -205,7 +205,12 @@ def programs() -> dict[tuple[str, str, int], list[str]]:
     for file in example_files():
         project += f'add_executable(example_{file.stem} "{file.as_posix()}")\n'
     write(BUILD / "source/CMakeLists.txt", project)
-    run("cmake", "-S", BUILD / "source", "-B", BUILD / "built", "-DCMAKE_BUILD_TYPE=Debug")
+    debug, installed = "-DCMAKE_BUILD_TYPE=Debug", BUILD / "installed"
+    run("cmake", "-S", ROOT, "-B", BUILD / "sdk", debug, "-DBUILD_TESTING=OFF")
+    cmake_build(BUILD / "sdk")
+    run("cmake", "--install", BUILD / "sdk", "--config", "Debug", "--prefix", installed)
+    package = f"-DPermit_ROOT={installed}"
+    run("cmake", "-S", BUILD / "source", "-B", BUILD / "built", debug, package)
     cmake_build(BUILD / "built")
     return commands
 
@@ -506,8 +511,6 @@ class RunTest(unittest.TestCase):
         ):
             write(BUILD / name / "CMakeLists.txt", text)
             write(BUILD / name / "main.cpp", samples()[key].code)
-            if name == "package":
-                run("cmake", "--install", BUILD / "built", "--prefix", BUILD / "installed")
             run("cmake", "-S", BUILD / name, "-B", BUILD / name / "built", option)
         cmake_build(BUILD / "package/built")
         code, output, _ = self.run_program([str(BUILD / "package/built/my_app")], {})
