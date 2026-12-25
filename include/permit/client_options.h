@@ -14,8 +14,11 @@ namespace permit {
 
 /// A project and an environment, by key or ID.
 struct Scope {
+  /// Creates one without a project. A client does not take it.
   Scope() = default;
+  /// Takes a project, for calls that need no environment.
   explicit Scope(std::string project_key) : project(std::move(project_key)) {}
+  /// Takes a project and an environment.
   Scope(std::string project_key, std::string environment_key)
       : project(std::move(project_key)), environment(std::move(environment_key)) {}
 
@@ -43,14 +46,20 @@ enum class SyncPolicy {
 
 /// How long the PDP waits until a change of a fact counts in its decisions.
 struct SyncWait {
+  /// Takes the longest wait. The settings of the PDP say what happens after it.
   explicit SyncWait(std::chrono::milliseconds limit) : timeout(limit) {}
+  /// Takes the longest wait, and what the PDP answers after it.
   SyncWait(std::chrono::milliseconds limit, SyncPolicy what_then)
       : timeout(limit), policy(what_then) {}
 
+  /// The longest wait. The time limit of the call is longer by it.
   std::chrono::milliseconds timeout;
+  /// What the PDP answers after it. If it is not set, the settings of the PDP decide.
   std::optional<SyncPolicy> policy{};
 };
 
+/// The level of a line for the logger: `debug` for a request, and `warning` for a setting that
+/// looks wrong.
 enum class LogLevel { debug, warning };
 
 /// Gets one line for each attempt of a call, and warnings about the settings.
@@ -67,8 +76,11 @@ struct ClientOptions {
 
   /// The time limit of a whole call, with its retries.
   std::chrono::milliseconds timeout{30000};
+  /// Another limit for calls to the API, and for facts through the PDP.
   std::optional<std::chrono::milliseconds> api_timeout{};
+  /// Another limit for checks.
   std::optional<std::chrono::milliseconds> pdp_timeout{};
+  /// How often a call is sent again.
   RetryPolicy retry{};
 
   /// If it is not set, the client reads the scope of the API key once.
@@ -80,6 +92,8 @@ struct ClientOptions {
 
   /// Sends the changes of users, tenants, roles, instances and relationships through the PDP.
   bool facts_via_pdp = false;
+  /// How long the PDP waits for such a change. If it is not set, the settings of the PDP decide.
+  /// It needs `facts_via_pdp`.
   std::optional<SyncWait> wait_for_sync{};
 
   /// A PEM file with the certificates to trust, in place of those of the system. With the libcurl
@@ -92,6 +106,8 @@ struct ClientOptions {
   ///
   /// If it is not set, only `https:` URLs of other hosts use the proxy of the environment.
   std::optional<std::string> proxy{};
+  /// Gets the log. Several threads can call it at the same time, and an exception from it is
+  /// ignored.
   Logger logger{};
 };
 

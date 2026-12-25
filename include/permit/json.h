@@ -76,16 +76,22 @@ class Json {
 
   /// A single character does not compile, because it could be a text or a number.
   Json(char) = delete;
+  /// Does not compile either.
   Json(wchar_t) = delete;
+  /// Does not compile either.
   Json(char16_t) = delete;
+  /// Does not compile either.
   Json(char32_t) = delete;
 #ifdef __cpp_char8_t
+  /// Does not compile either.
   Json(char8_t) = delete;
 #endif
   /// Does not compile. Write JsonArray{...} or JsonObject{...}.
   Json(std::initializer_list<Json>) = delete;
 
+  /// Shares the content of a list or an object.
   Json(const Json&) = default;
+  /// Shares the content of a list or an object.
   Json& operator=(const Json&) = default;
   /// Leaves null in `other`.
   Json(Json&& other) noexcept : value_(std::exchange(other.value_, {})) {}
@@ -94,6 +100,7 @@ class Json {
     value_ = std::exchange(other.value_, {});
     return *this;
   }
+  /// Lets go of the content.
   ~Json() = default;
 
   /// Reads a JSON text. Throws std::invalid_argument for a text that is not valid JSON, that has a

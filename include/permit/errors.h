@@ -15,6 +15,7 @@ namespace permit {
 /// A call that failed. what() names the operation and says what to do. It never holds a secret.
 class Error : public std::runtime_error {
  public:
+  /// For the SDK, and for the tests of an application.
   Error(const std::string& operation, const std::string& message)
       : std::runtime_error(message), operation_(std::make_shared<const std::string>(operation)) {}
 
@@ -27,36 +28,49 @@ class Error : public std::runtime_error {
 
 /// One field that the API refused.
 struct FieldError {
+  /// Where the field is, such as `body.email`.
   std::string location;
+  /// What is wrong with it.
   std::string message;
+  /// The kind of the problem, if the reply names it.
   std::optional<std::string> type{};
 };
 
 /// What an error reply says.
 struct ApiErrorDetails {
+  /// The HTTP status.
   int status = 0;
   /// The error code of the API, such as `DUPLICATE_ENTITY`.
   std::optional<std::string> code{};
+  /// What went wrong, in words.
   std::optional<std::string> detail{};
+  /// More about the error, in the form that the API gives. It is null if there is none.
   Json additional_info{};
   /// The ID to give to the support of Permit.
   std::optional<std::string> request_id{};
+  /// The fields that the API refused.
   std::vector<FieldError> errors{};
+  /// The time to wait before another call, if the reply names it.
   std::optional<std::chrono::milliseconds> retry_after{};
 };
 
 /// The API or the PDP answered with an error status.
 class ApiError : public Error {
  public:
+  /// For the SDK, and for the tests of an application.
   ApiError(const std::string& operation, const std::string& message, ApiErrorDetails details)
       : Error(operation, message),
         details_(std::make_shared<const ApiErrorDetails>(std::move(details))) {}
 
+  /// The HTTP status.
   [[nodiscard]] int status() const noexcept { return details_->status; }
+  /// The error code of the API, such as `DUPLICATE_ENTITY`.
   [[nodiscard]] const std::optional<std::string>& code() const noexcept { return details_->code; }
+  /// The ID to give to the support of Permit.
   [[nodiscard]] const std::optional<std::string>& request_id() const noexcept {
     return details_->request_id;
   }
+  /// Everything that the reply says.
   [[nodiscard]] const ApiErrorDetails& details() const noexcept { return *details_; }
 
  private:
@@ -114,13 +128,16 @@ class TimeoutError final : public ConnectionError {
 /// which the client does not follow.
 class UnexpectedResponseError final : public Error {
  public:
+  /// For the SDK, and for the tests of an application.
   UnexpectedResponseError(const std::string& operation, const std::string& message, int status,
                           std::optional<std::string> request_id)
       : Error(operation, message),
         status_(status),
         request_id_(std::make_shared<const std::optional<std::string>>(std::move(request_id))) {}
 
+  /// The HTTP status.
   [[nodiscard]] int status() const noexcept { return status_; }
+  /// The ID to give to the support of Permit.
   [[nodiscard]] const std::optional<std::string>& request_id() const noexcept {
     return *request_id_;
   }

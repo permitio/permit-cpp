@@ -11,8 +11,10 @@ namespace permit {
 /// It has no stream operator and no conversion. Call reveal() where you need the text.
 class Secret {
  public:
+  /// Takes the text to hide.
   explicit Secret(std::string value) : value_(std::move(value)) {}
 
+  /// Returns the text. Don't write it to a log.
   [[nodiscard]] const std::string& reveal() const noexcept { return value_; }
 
   friend bool operator==(const Secret& left, const Secret& right) {

@@ -23,6 +23,7 @@ struct ListOptions {
 /// One page of a list.
 template <class T>
 struct Page {
+  /// The items of this page.
   std::vector<T> items;
   /// The number of items on all pages, if the API gives it.
   std::optional<std::int64_t> total_count{};
@@ -38,17 +39,26 @@ struct Page {
 template <class T>
 class Paged {
  public:
+  /// Stands on one item. A copy shares the place in the list, so use only one of them.
   class iterator {
    public:
+    /// It reads the list once, from the start to the end.
     using iterator_category = std::input_iterator_tag;
+    /// The type of an item.
     using value_type = T;
+    /// Not used, but the standard library asks for it.
     using difference_type = std::ptrdiff_t;
+    /// What `->` returns.
     using pointer = const T*;
+    /// What `*` returns.
     using reference = const T&;
 
+    /// Creates the end of every list.
     iterator() = default;
 
+    /// Returns the item. It is valid until the next `++`.
     reference operator*() const { return state_->items[state_->index]; }
+    /// Returns the item. It is valid until the next `++`.
     pointer operator->() const { return &**this; }
     /// If it throws, the iterator still stands on the same item, and the next `++` asks for the
     /// same page again.
@@ -60,6 +70,7 @@ class Paged {
       }
       return *this;
     }
+    /// Does the same, and returns nothing.
     void operator++(int) { ++*this; }
 
     /// Two iterators are equal only at the end.
@@ -100,6 +111,7 @@ class Paged {
 
     std::shared_ptr<State> state_;
   };
+  /// The items can't be changed.
   using const_iterator = iterator;
 
   /// For the services of the SDK. `read` returns the page with the given number.
@@ -111,6 +123,7 @@ class Paged {
     return iterator(
         std::make_shared<typename iterator::State>(typename iterator::State{read_, first_page_}));
   }
+  /// Returns the end. It sends nothing.
   [[nodiscard]] iterator end() const { return iterator(); }
 
  private:

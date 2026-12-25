@@ -68,8 +68,11 @@ class Client {
   /// that checks the API key.
   explicit Client(const ClientOptions& options);
   // No move: a client that was moved from would be a client that crashes.
+  /// Creates another name for the same client.
   Client(const Client&) = default;
+  /// Makes this another name for the same client.
   Client& operator=(const Client&) = default;
+  /// Closes the connections if this is the last copy.
   ~Client() = default;
 
   /// Returns whether the user may do the action on the resource.

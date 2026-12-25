@@ -2,8 +2,8 @@
 #define PERMIT_PERMIT_H
 
 /// @file
-/// Every header of the SDK. For shorter build times, include <permit/client.h> and the headers of
-/// the services that you use, such as <permit/services/users.h>.
+/// Every header of the SDK. For shorter build times, include `<permit/client.h>` and the headers of
+/// the services that you use, such as `<permit/services/users.h>`.
 
 #include <permit/auth_zen.h>
 #include <permit/checks.h>
