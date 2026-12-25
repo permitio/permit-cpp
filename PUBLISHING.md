@@ -16,7 +16,9 @@ release.
    There are no release candidates.
 2. Write the notes in the [changelog](CHANGELOG.md) under a heading with this number, such as
    `## 1.1.0`. Use whole addresses for links, because the page of the release shows the same text.
-3. Set the number in the commands of the [security policy](SECURITY.md#verify-a-release).
+3. Set the number in the installation part of the [README](README.md#install) and in the commands of
+   the [security policy](SECURITY.md#verify-a-release). `CI` compares both with
+   `include/permit/version.h`.
 4. Merge to `main` and wait until `CI` is green.
 5. [Rehearse](#rehearse-a-release) this commit, and then release it.
 
@@ -73,8 +75,8 @@ takes the archive that the jobs before it tested.
 
 ## After the release
 
-The vcpkg port and the README have the checksum of the archive, which is known only now. Open a pull
-request with both:
+The vcpkg port has the checksum of the archive, which is known only now. Open a pull request with
+it:
 
 ```sh
 git switch --create port-1.1.0 origin/main
@@ -83,9 +85,8 @@ git commit --message "Update the vcpkg port to 1.1.0"
 ```
 
 `scripts/update_port.sh` downloads the archive, checks that it is the one of the release, and writes
-the port in `ports/` and the list of versions in `versions/`. Then set the version and the SHA-256
-from `SHA256SUMS` in the installation part of the [README](README.md). `CI` of the pull request
-installs the new version from this repository, which is a [registry][registry] of vcpkg.
+the port in `ports/` and the list of versions in `versions/`. `CI` of the pull request installs the
+new version from this repository, which is a [registry][registry] of vcpkg.
 
 Merge the pull request with **Squash and merge**. An entry in `versions/` never changes after that.
 

@@ -313,13 +313,23 @@ test('the approved job checks the approval first, and publishes what the others 
   ]);
 });
 
-test('the changelog of this checkout has notes that also work on the page of the release', () => {
+/** Returns the version of this checkout. */
+function current() {
   const header = readFileSync('include/permit/version.h', 'utf8');
   const version = /PERMIT_VERSION "(.*)"/u.exec(header)?.[1];
   assert.ok(version);
+  return version;
+}
+
+test('the commands that verify a release name the version of this checkout', () => {
+  const named = readFileSync('SECURITY.md', 'utf8').matchAll(/(?:v|permit-cpp-)(\d+\.\d+\.\d+)/gu);
+  assert.deepEqual([...new Set([...named].map(([, version]) => version))], [current()]);
+});
+
+test('the changelog of this checkout has notes that also work on the page of the release', () => {
   const { status, stdout } = spawnSync(
     'bash',
-    [join(import.meta.dirname, 'release-notes.sh'), version],
+    [join(import.meta.dirname, 'release-notes.sh'), current()],
     { encoding: 'utf8' },
   );
   assert.equal(status, 0);
