@@ -2,6 +2,7 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,7 @@ namespace {
 using testing::ElementsAre;
 using testing::Field;
 using testing::SizeIs;
+using testing::ThrowsMessage;
 
 using ApiKeysServiceTest = ServiceTest;
 
@@ -63,6 +65,16 @@ TEST_F(ApiKeysServiceTest, RotateSecretIsSentOnceWithoutAReply) {
   server.then_drop();
   EXPECT_THROW(client.api_keys().rotate_secret("1"), ConnectionError);
   EXPECT_THAT(server.requests(), SizeIs(1));
+}
+
+TEST_F(ApiKeysServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+  const ApiKeysService keys = client.api_keys();
+  client.close();
+  ApiKeyListOptions options;
+  options.project_id = "\xff";
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(keys.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(keys.all(options)); }, is_closed);
 }
 
 }  // namespace

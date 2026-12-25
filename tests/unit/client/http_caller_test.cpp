@@ -644,6 +644,8 @@ TEST_F(HttpCallerTest, AClosedClientSaysSoBeforeEveryOtherTest) {
   EXPECT_THAT([&] { old->run(Call::fact(routes::get_user, {" "})); }, closed);
   EXPECT_THAT([&] { static_cast<void>(old->list<Json>(Call::fact(routes::list_users), {0})); },
               closed);
+  EXPECT_THAT([&] { static_cast<void>(old->all<Json>(Call::fact(routes::list_users), {0})); },
+              closed);
   EXPECT_THAT([&] { old->require_open(); }, closed);
   EXPECT_THAT([&] { static_cast<void>(old->with_wait(SyncWait(1s))); }, closed);
   EXPECT_THAT([&] { static_cast<void>(client().scope()); }, closed);

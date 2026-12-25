@@ -41,8 +41,8 @@ class Caller : public std::enable_shared_from_this<Caller> {
   static constexpr int max_per_page = 100;
   static constexpr int max_per_page_of_role_assignments = 1000;
 
-  /// Throws std::logic_error if the client is closed. send() does it too, so only a method that can
-  /// return without a request needs it.
+  /// Throws std::logic_error if the client is closed. Each method here that starts a call does it
+  /// first. A service needs it if it tests an argument before, or can return without a request.
   virtual void require_open() const = 0;
   /// The time limit of a new call.
   [[nodiscard]] virtual Deadline deadline(const Call& call) const = 0;
@@ -75,6 +75,7 @@ class Caller : public std::enable_shared_from_this<Caller> {
   /// Reads all pages while a loop runs.
   template <class T>
   [[nodiscard]] Paged<T> all(Call call, ListOptions options, int most = max_per_page) const {
+    require_open();
     options.per_page = std::min(options.per_page.value_or(most), most);
     check_paging(call, options);
     return Paged<T>(

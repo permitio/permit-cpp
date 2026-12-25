@@ -21,10 +21,12 @@ Call list_call(const ApiKeyListOptions& options) {
 }  // namespace
 
 Page<ApiKeyRead> ApiKeysService::list(const ApiKeyListOptions& options) const {
+  api_->require_open();
   return api_->list<ApiKeyRead>(list_call(options), detail::paging(options));
 }
 
 Paged<ApiKeyRead> ApiKeysService::all(const ApiKeyListOptions& options) const {
+  api_->require_open();
   return api_->all<ApiKeyRead>(list_call(options), detail::paging(options));
 }
 

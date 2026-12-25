@@ -109,6 +109,7 @@ ProxyConfigRead ProxyConfigsService::get(std::string_view proxy_config) const {
 }
 
 ProxyConfigRead ProxyConfigsService::create(const ProxyConfigCreate& proxy_config) const {
+  api_->require_open();
   require_clear_secret(proxy_config);
   return api_->read<ProxyConfigRead>(
       with_config(Call::in_scope(routes::create_proxy_config), proxy_config));
@@ -116,6 +117,7 @@ ProxyConfigRead ProxyConfigsService::create(const ProxyConfigCreate& proxy_confi
 
 ProxyConfigRead ProxyConfigsService::update(std::string_view proxy_config,
                                             const ProxyConfigUpdate& changes) const {
+  api_->require_open();
   return api_->read<ProxyConfigRead>(
       with_config(Call::in_scope(routes::update_proxy_config, {proxy_config}), changes));
 }

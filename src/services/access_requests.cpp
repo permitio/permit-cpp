@@ -38,6 +38,7 @@ Json detail::approval(std::string_view operation, const AccessRequestReview& rev
 Page<AccessRequestListItem> AccessRequestsService::list(
     std::string_view config, std::string_view user, std::string_view tenant,
     const AccessRequestListOptions& options) const {
+  api_->require_open();
   return api_->list<AccessRequestListItem>(list_call(config, user, tenant, options),
                                            detail::paging(options));
 }
@@ -45,6 +46,7 @@ Page<AccessRequestListItem> AccessRequestsService::list(
 Paged<AccessRequestListItem> AccessRequestsService::all(
     std::string_view config, std::string_view user, std::string_view tenant,
     const AccessRequestListOptions& options) const {
+  api_->require_open();
   return api_->all<AccessRequestListItem>(list_call(config, user, tenant, options),
                                           detail::paging(options));
 }
@@ -67,6 +69,7 @@ AccessRequestRead AccessRequestsService::create(std::string_view config, std::st
 AccessRequestRead AccessRequestsService::approve(std::string_view config, std::string_view user,
                                                  std::string_view tenant, std::string_view request,
                                                  const AccessRequestReview& review) const {
+  api_->require_open();
   Call call = Call::in_scope(routes::approve_access_request, {config, user, tenant, request});
   call.body = detail::approval(call.route.operation, review);
   return api_->read<AccessRequestRead>(call);

@@ -45,6 +45,7 @@ ElementsLogin ElementsService::login_as(std::string_view user, std::string_view 
 Page<AccessRequestListItem> ElementsService::list_access_requests(
     std::string_view config, const Secret& elements_token,
     const ElementsAccessRequestListOptions& options) const {
+  api_->require_open();
   return api_->list<AccessRequestListItem>(list_call(config, elements_token, options),
                                            detail::paging(options));
 }
@@ -52,6 +53,7 @@ Page<AccessRequestListItem> ElementsService::list_access_requests(
 Paged<AccessRequestListItem> ElementsService::all_access_requests(
     std::string_view config, const Secret& elements_token,
     const ElementsAccessRequestListOptions& options) const {
+  api_->require_open();
   return api_->all<AccessRequestListItem>(list_call(config, elements_token, options),
                                           detail::paging(options));
 }
@@ -75,6 +77,7 @@ AccessRequestRead ElementsService::approve_access_request(std::string_view confi
                                                           const Secret& elements_token,
                                                           std::string_view request,
                                                           const AccessRequestReview& review) const {
+  api_->require_open();
   Call call = as_user(routes::approve_elements_access_request, elements_token, {config, request});
   call.body = detail::approval(call.route.operation, review);
   return api_->read<AccessRequestRead>(call);
@@ -107,6 +110,7 @@ AccessRequestRead ElementsService::update_access_request_reviewer(
 Page<OperationApprovalListItem> ElementsService::list_operation_approvals(
     std::string_view config, const Secret& elements_token,
     const OperationApprovalListOptions& options) const {
+  api_->require_open();
   Call call = as_user(routes::list_operation_approvals, elements_token, {config});
   call.query.add_key("resource", options.resource)
       .add_key("resource_instance", options.resource_instance);

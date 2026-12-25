@@ -84,6 +84,9 @@ never edit them.
   larger pages.
 - **Several requests.** Take one `deadline` for the whole method. The first request is `send`, and
   each further one `send_next`.
+- **A closed client.** After `close()`, each call says that the client is closed, before it looks at
+  an argument. The `Caller` does this first. A method that tests an argument itself, also with
+  `call.query`, or that can return without a request, starts with `api_->require_open()`.
 - **Errors.** Do not catch anything: the `Caller` turns each failure into a public exception. Throw
   `std::invalid_argument` only for what `refuses` of the operation in `ir.json` lists.
 - **Credentials.** No exception, no log line and no `<<` may show one, also if the server sends it

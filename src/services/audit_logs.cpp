@@ -52,10 +52,12 @@ Call list_call(const AuditLogListOptions& options) {
 }  // namespace
 
 Page<AuditLogRead> AuditLogsService::list(const AuditLogListOptions& options) const {
+  api_->require_open();
   return api_->list<AuditLogRead>(list_call(options), detail::paging(options));
 }
 
 Paged<AuditLogRead> AuditLogsService::all(const AuditLogListOptions& options) const {
+  api_->require_open();
   return api_->all<AuditLogRead>(list_call(options), detail::paging(options));
 }
 

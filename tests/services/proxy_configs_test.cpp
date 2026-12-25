@@ -150,5 +150,16 @@ TEST_F(ProxyConfigsServiceTest, HidesTheHeadersInAnError) {
       ThrowsMessage<ApiError>(HasSubstr("cannot use [REDACTED], [REDACTED], [REDACTED] or eu")));
 }
 
+TEST_F(ProxyConfigsServiceTest, AClosedClientDoesNotLookAtTheSecret) {
+  const ProxyConfigsService configs = client.proxy_configs();
+  client.close();
+  ProxyConfigUpdate changes = change_to(ProxyConfigSecret::bearer("token"));
+  changes.auth_mechanism = AuthMechanism::basic;
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { configs.create(ProxyConfigCreate("stripe", "Stripe")); }, is_closed);
+  EXPECT_THAT([&] { configs.create(stripe(ProxyConfigSecret::stored("user:pw7"))); }, is_closed);
+  EXPECT_THAT([&] { configs.update("stripe", changes); }, is_closed);
+}
+
 }  // namespace
 }  // namespace permit::test

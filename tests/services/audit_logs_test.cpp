@@ -88,5 +88,14 @@ TEST_F(AuditLogsServiceTest, AllGivesTheAuditLogsUpToTheLimitOfTheApi) {
             "GET /v2/pdps/p/e/audit_logs?action=read&page=2&per_page=100");
 }
 
+TEST_F(AuditLogsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+  const AuditLogsService audit_logs = client.audit_logs();
+  client.close();
+  const AuditLogListOptions options = between(Timestamp(seconds(5)), std::nullopt);
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(audit_logs.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(audit_logs.all(options)); }, is_closed);
+}
+
 }  // namespace
 }  // namespace permit::test

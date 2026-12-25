@@ -23,6 +23,7 @@ using testing::Not;
 using testing::Property;
 using testing::ResultOf;
 using testing::Throws;
+using testing::ThrowsMessage;
 
 using ElementsServiceTest = ServiceTest;
 
@@ -124,6 +125,26 @@ TEST_F(ElementsServiceTest, NoErrorShowsTheTokenOfTheUser) {
               hides_the_token);
   EXPECT_THAT([&] { static_cast<void>(elements.get_operation_approval("c", token, "o")); },
               hides_the_token);
+}
+
+TEST_F(ElementsServiceTest, AClosedClientDoesNotLookAtTheArguments) {
+  const ElementsService elements = client.elements();
+  client.close();
+  const Secret token("token-of-anna-0123456789");
+  ElementsAccessRequestListOptions requests;
+  requests.role = " ";
+  OperationApprovalListOptions approvals;
+  approvals.resource = " ";
+  AccessRequestReview review;
+  review.role = "viewer";
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(elements.list_access_requests("c", token, requests)); },
+              is_closed);
+  EXPECT_THAT([&] { static_cast<void>(elements.all_access_requests("c", token, requests)); },
+              is_closed);
+  EXPECT_THAT([&] { static_cast<void>(elements.list_operation_approvals("c", token, approvals)); },
+              is_closed);
+  EXPECT_THAT([&] { elements.approve_access_request("c", token, "r|1", review); }, is_closed);
 }
 
 }  // namespace

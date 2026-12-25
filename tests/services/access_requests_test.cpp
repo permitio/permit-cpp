@@ -17,6 +17,7 @@ using testing::HasSubstr;
 using testing::IsEmpty;
 using testing::Property;
 using testing::Throws;
+using testing::ThrowsMessage;
 
 using AccessRequestsServiceTest = ServiceTest;
 
@@ -76,6 +77,19 @@ TEST_F(AccessRequestsServiceTest, UpdateReviewerTakesARole) {
   review.role = "viewer";
   client.access_requests().update_reviewer("c", "a", "acme", "r|1", review);
   EXPECT_EQ(server.only_request().body, R"({"role":"viewer"})");
+}
+
+TEST_F(AccessRequestsServiceTest, AClosedClientDoesNotLookAtTheArguments) {
+  const AccessRequestsService requests = client.access_requests();
+  client.close();
+  AccessRequestListOptions options;
+  options.role = " ";
+  AccessRequestReview review;
+  review.role = "viewer";
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(requests.list("c", "a", "acme", options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(requests.all("c", "a", "acme", options)); }, is_closed);
+  EXPECT_THAT([&] { requests.approve("c", "a", "acme", "r|1", review); }, is_closed);
 }
 
 }  // namespace
