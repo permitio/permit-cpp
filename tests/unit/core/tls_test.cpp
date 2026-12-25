@@ -158,8 +158,9 @@ TEST(TlsTest, TheFileReplacesTheDefaultFolder) {
               HasSubstr("ca_file"));
   if (!detail::curl_features().has_https_proxy) return;
   const std::string proxy = "https://127.0.0.1:" + std::to_string(server.port());
+  // With a proxy that it trusts, libcurl fails later and with another reason: there is no tunnel.
   EXPECT_THAT(reason_of_no_reply(other, {ProxyFrom::code, proxy, other.certificate()}),
-              HasSubstr("ca_file"));
+              StartsWith(curl_easy_strerror(CURLE_PEER_FAILED_VERIFICATION)));
 }
 
 /// Returns the exit code of a process that keeps the default action of SIGPIPE. libcurl can find
