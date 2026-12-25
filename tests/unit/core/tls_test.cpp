@@ -12,30 +12,11 @@
 #include <thread>
 
 #include "core/curl_transport.h"
+#include "support/curl_defaults.h"
 #include "support/folder.h"
 #include "support/stub_server.h"
 
 namespace permit::test {
-namespace {
-
-/// The folder with certificates that libcurl has as its default. Empty for that of its build.
-std::string& default_folder() {
-  static std::string folder;
-  return folder;
-}
-
-}  // namespace
-
-/// The transport of these tests calls it in place of curl_easy_reset, see CMakeLists.txt.
-extern "C" void reset_with_folder(CURL* easy) {
-  curl_easy_reset(easy);
-  if (default_folder().empty()) return;
-  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): libcurl has no other function for it.
-  curl_easy_setopt(easy, CURLOPT_CAPATH, default_folder().c_str());
-  curl_easy_setopt(easy, CURLOPT_PROXY_CAPATH, default_folder().c_str());
-  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
-}
-
 namespace {
 
 using namespace std::chrono_literals;
@@ -161,19 +142,15 @@ TEST(TlsTest, AProxySeesNeitherTheKeyNorGivesItsOwnHeaders) {
 
 // The TLS library of Windows reads no folder with certificates, and Windows has no SIGPIPE.
 #ifndef _WIN32
-/// As long as it lives, libcurl trusts the certificate of one server by default, as that of many
-/// systems trusts those in a folder.
-class DefaultFolder {
- public:
-  explicit DefaultFolder(const TlsServer& server) { default_folder() = server.trusted(); }
-  DefaultFolder(const DefaultFolder&) = delete;
-  DefaultFolder& operator=(const DefaultFolder&) = delete;
-  ~DefaultFolder() { default_folder().clear(); }
-};
-
 TEST(TlsTest, TheFileReplacesTheDefaultFolder) {
   const TlsServer server("IP:127.0.0.1");
-  const DefaultFolder folder(server);
+  // The libcurl of many systems trusts the certificates in a folder by default.
+  const CurlDefaults trusts_the_server([&](CURL* easy) {
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): libcurl has no other function for it.
+    curl_easy_setopt(easy, CURLOPT_CAPATH, server.trusted().c_str());
+    curl_easy_setopt(easy, CURLOPT_PROXY_CAPATH, server.trusted().c_str());
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
+  });
   EXPECT_EQ(reason_of_no_reply(server, {}), "there was a reply");
 
   const TlsServer other("IP:127.0.0.1", "other");

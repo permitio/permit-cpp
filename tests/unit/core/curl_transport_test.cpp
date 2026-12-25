@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "support/curl_defaults.h"
 #include "support/stub_server.h"
 
 namespace permit::test {
@@ -239,6 +240,21 @@ TEST_F(CurlTransportTest, AServerThatSaysNothingEndsAtTheTimeLimit) {
     return outcome.took;
   }));
 }
+
+#ifndef _WIN32
+/// libcurl has the same error for a slow transfer, for a connection that the system gave up, and
+/// for the end of the time limit.
+TEST_F(CurlTransportTest, AConnectionThatIsGivenUpBeforeTheTimeLimitIsLost) {
+  const CurlDefaults gives_up_after_a_second([](CURL* easy) {
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): libcurl has no other function for it.
+    curl_easy_setopt(easy, CURLOPT_LOW_SPEED_LIMIT, 1000L);
+    curl_easy_setopt(easy, CURLOPT_LOW_SPEED_TIME, 1L);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
+  });
+  server.then_stall();
+  EXPECT_EQ(attempt(transport, get(), 20s).cause, Cause::lost);
+}
+#endif
 
 TEST_F(CurlTransportTest, SendsNothingWithoutTime) {
   EXPECT_EQ(attempt(transport, get(), 0ms).cause, Cause::timeout);

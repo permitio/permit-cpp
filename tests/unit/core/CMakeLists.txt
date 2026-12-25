@@ -29,13 +29,14 @@ set_source_files_properties(
   tls_test.cpp TARGET_DIRECTORY permit_tests PROPERTIES COMPILE_DEFINITIONS "${tls_definitions}")
 target_link_libraries(permit_tests PRIVATE CURL::libcurl)
 if(NOT WIN32)
-  # tls_test.cpp has the function reset_with_folder, so that a test can choose the folder with
-  # certificates that libcurl has as its default. That needs an own copy of the transport.
+  # curl_defaults.cpp has the function reset_with_defaults, so that a test can choose the defaults
+  # of libcurl. That needs an own copy of the transport.
   set(transport "${PROJECT_SOURCE_DIR}/src/core/curl_transport.cpp")
-  target_sources(permit_tests PRIVATE "${transport}")
+  target_sources(permit_tests PRIVATE "${transport}"
+                                      "${PROJECT_SOURCE_DIR}/tests/support/curl_defaults.cpp")
   set_source_files_properties(
     "${transport}" TARGET_DIRECTORY permit_tests
-    PROPERTIES COMPILE_DEFINITIONS "curl_easy_reset=reset_with_folder")
+    PROPERTIES COMPILE_DEFINITIONS "curl_easy_reset=reset_with_defaults")
 endif()
 
 if(TARGET permit_slow_dns)
