@@ -211,13 +211,18 @@ TEST(TlsTest, AProxySeesNeitherTheKeyNorGivesItsOwnHeaders) {
   EXPECT_EQ(request.header("Authorization"), "");
 }
 
-/// Returns the exit code of a process that keeps the default action of SIGPIPE.
+/// Returns the exit code of a process that keeps the default action of SIGPIPE. The server ends
+/// only the TLS session, and libcurl 8.24 finds that out when it sends the next request.
 int call_after_the_server_closed() {
   static_cast<void>(signal(SIGPIPE, SIG_DFL));
   const TlsServer server("IP:127.0.0.1");
   CurlTransport transport({ProxyFrom::nowhere, "", server.certificate()});
   for (int call = 0; call < 3; ++call) {
-    if (server.get(transport, "127.0.0.1").status != 200) return 1;
+    try {
+      if (server.get(transport, "127.0.0.1").status != 200) return 1;
+    } catch (const NoReply& error) {
+      if (call == 0 || error.cause() != NoReply::Cause::lost) return 2;
+    }
     std::this_thread::sleep_for(100ms);
   }
   return 0;
