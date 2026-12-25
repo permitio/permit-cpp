@@ -14,6 +14,11 @@ target_sources(
           support_test.cpp
           url_test.cpp)
 
+# Measures many callers at once. It is no test: docs/http-client.md says how to run it.
+add_executable(permit_load load.cpp "${PROJECT_SOURCE_DIR}/tests/support/stub_server.cpp")
+permit_internal_program(permit_load)
+target_link_libraries(permit_load PRIVATE GTest::gtest)
+
 # The TLS tests start `openssl s_server`. The one of LibreSSL cannot take a free port.
 find_program(PERMIT_OPENSSL openssl)
 if(PERMIT_OPENSSL AND NOT WIN32)
