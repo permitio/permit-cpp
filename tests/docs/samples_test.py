@@ -352,6 +352,20 @@ class FactsTest(unittest.TestCase):
 
         self.assertEqual(writes, set(names(tables("docs/http-client.md")[0][0][0])))
 
+    def test_the_removals_that_fail_when_repeated_are_those_of_the_headers(self) -> None:
+        fail = set()
+        for file in (ROOT / "include/permit/services").glob("*.h"):
+            header = file.read_text(encoding="utf-8")
+            for comment, method in re.findall(r"((?:^ +///.*\n)+).*?(\w+)\(", header, re.M):
+                text = re.sub(r"\s*/// ?", " ", comment)
+                if re.search(r"(also if|although) an earlier (attempt|request)", text):
+                    fail.add(f"{file.stem}().{method}")
+        page = prose_of("docs/http-client.md")
+        named = re.search(r"These throw `NotFoundError`.*?\. ", page, re.S)
+        assert named is not None
+
+        self.assertEqual(fail, set(names(named[0])) - {"NotFoundError"})
+
     def test_versions_are_those_of_the_build(self) -> None:
         readme, build = text_of("README.md"), text_of("CMakeLists.txt")
         version = re.search(r'PERMIT_VERSION "([\d.]+)"', text_of("include/permit/version.h"))

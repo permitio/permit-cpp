@@ -162,9 +162,11 @@ second request could do:
 - **After a time limit** nothing is sent again.
 - **Deletes.** If an attempt to delete one object by its key fails without a clear answer, and the
   next one finds no such object, the delete succeeds. The same is true for
-  `tenants().remove_user`. Any other removal throws a `permit::NotFoundError` then, although the
-  first attempt can have done the work. Examples are `users().unassign_role`,
-  `condition_set_rules().remove` and `policy_guards().delete_rule`.
+  `tenants().remove_user`. Some removals that take a struct or a list throw a
+  `permit::NotFoundError` then, although the first attempt can have done the work. Examples are
+  `users().unassign_role`, `condition_set_rules().remove` and `tenants().bulk_delete`. The others
+  skip what is not there. [The HTTP client](http-client.md#what-is-sent-again) names each one that
+  throws.
 
 A `create` that throws a `permit::ServerError` or a `permit::ConnectionError` can have done its
 work. Read the object to find out.

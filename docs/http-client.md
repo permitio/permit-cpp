@@ -54,10 +54,13 @@ operation has one of these rules:
 - If the reply has `Retry-After`, the wait is that long. After more than 60 seconds, or more time
   than the call has left, the call throws the error at once.
 - If an earlier attempt to delete one object by its key may have done the work, a reply that the
-  object is not there counts as success. The same is true for `tenants().remove_user`. Every other
-  removal takes a struct or a list, such as `users().unassign_role` and
-  `condition_set_rules().remove`. It throws `NotFoundError` then, although an earlier attempt may
-  have done the work.
+  object is not there counts as success. The same is true for `tenants().remove_user`.
+- Every other removal takes a struct or a list. These throw `NotFoundError` then, although an
+  earlier attempt may have done the work: `condition_set_rules().remove`,
+  `policy_guards().delete_rule`, `policy_guards().disassociate_project`,
+  `resource_roles().delete_role_derivation`, `role_assignments().unassign`,
+  `tenants().bulk_delete` and `users().unassign_role`. `groups().remove_role_from_group` can throw
+  it or succeed. The others succeed, because they skip what is not there.
 - A time limit, `close()`, a body that is too large, and a proxy that asks for a password end the
   call.
 

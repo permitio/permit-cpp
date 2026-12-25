@@ -88,7 +88,10 @@ class RoleAssignmentsService {
   /// tenant or resource instance.
   RoleAssignmentRead assign(const RoleAssignmentCreate& assignment) const;
 
-  /// Removes a role from a user. Throws NotFoundError if the user does not have this role there.
+  /// Removes a role from a user.
+  ///
+  /// Throws NotFoundError if the user does not have this role there, also if an earlier attempt of
+  /// this call may have removed it.
   void unassign(const RoleAssignmentRemove& assignment) const;
 
   /// Makes assignments, at least one, as assign() does, and returns how many of them are new. If

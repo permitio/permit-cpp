@@ -121,7 +121,10 @@ class UsersService {
   /// tenant or resource instance.
   RoleAssignmentRead assign_role(std::string_view user, const UserRoleCreate& role) const;
 
-  /// Removes a role from a user. Throws NotFoundError if the user does not have this role there.
+  /// Removes a role from a user.
+  ///
+  /// Throws NotFoundError if the user does not have this role there, also if an earlier attempt of
+  /// this call may have removed it.
   void unassign_role(std::string_view user, const UserRoleRemove& role) const;
 
   /// Returns the role assignments of a user, with those on resource instances, or none if there is
