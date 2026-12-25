@@ -1,5 +1,7 @@
 #include <permit/services/api_keys.h>
 
+#include <stdexcept>
+
 #include "client/caller.h"
 #include "generated/codecs.h"
 #include "generated/routes.h"
@@ -31,6 +33,12 @@ Paged<ApiKeyRead> ApiKeysService::all(const ApiKeyListOptions& options) const {
 }
 
 ApiKeyRead ApiKeysService::get(std::string_view api_key_id) const {
+  api_->require_open();
+  if (api_key_id == "scope") {
+    throw std::invalid_argument(
+        "get_api_key: api_key_id is scope, which the API reads as Client::get_scope. Use the ID "
+        "of an API key");
+  }
   return api_->read<ApiKeyRead>(Call::to_api(routes::get_api_key, {api_key_id}));
 }
 

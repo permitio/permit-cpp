@@ -52,7 +52,10 @@ class ApiKeysService {
   /// a loop over them sends requests.
   [[nodiscard]] Paged<ApiKeyRead> all(const ApiKeyListOptions& options = {}) const;
 
-  /// Returns an API key with its secret. Throws NotFoundError if there is no such key.
+  /// Returns an API key with its secret.
+  ///
+  /// Throws std::invalid_argument for the ID `scope`, because the API reads this path as
+  /// Client::get_scope. Throws NotFoundError if there is no such key.
   [[nodiscard]] ApiKeyRead get(std::string_view api_key_id) const;
 
   /// Returns the API key of an environment with its secret. A PDP of the environment uses this key.

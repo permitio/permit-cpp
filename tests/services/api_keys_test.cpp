@@ -15,6 +15,7 @@ namespace {
 
 using testing::ElementsAre;
 using testing::Field;
+using testing::IsEmpty;
 using testing::SizeIs;
 using testing::ThrowsMessage;
 
@@ -60,6 +61,15 @@ TEST_F(ApiKeysServiceTest, NoCallLooksTheScopeUp) {
                           Field(&Received::line, "POST /v2/api-key/1/rotate-secret")));
 }
 
+// The API reads the path of this ID as the scope of the key of the client.
+TEST_F(ApiKeysServiceTest, GetRefusesTheIdScope) {
+  EXPECT_THAT([&] { static_cast<void>(client.api_keys().get("scope")); },
+              ThrowsMessage<std::invalid_argument>(
+                  "get_api_key: api_key_id is scope, which the API reads as Client::get_scope. Use "
+                  "the ID of an API key"));
+  EXPECT_THAT(server.requests(), IsEmpty());
+}
+
 // Each rotation revokes the secret of the one before, and nobody saw the first one.
 TEST_F(ApiKeysServiceTest, RotateSecretIsSentOnceWithoutAReply) {
   server.then_drop();
@@ -67,7 +77,7 @@ TEST_F(ApiKeysServiceTest, RotateSecretIsSentOnceWithoutAReply) {
   EXPECT_THAT(server.requests(), SizeIs(1));
 }
 
-TEST_F(ApiKeysServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+TEST_F(ApiKeysServiceTest, AClosedClientDoesNotLookAtTheArguments) {
   const ApiKeysService keys = client.api_keys();
   client.close();
   ApiKeyListOptions options;
@@ -75,6 +85,7 @@ TEST_F(ApiKeysServiceTest, AClosedClientDoesNotLookAtTheFilters) {
   const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
   EXPECT_THAT([&] { static_cast<void>(keys.list(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(keys.all(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(keys.get("scope")); }, is_closed);
 }
 
 }  // namespace
