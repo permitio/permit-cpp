@@ -310,7 +310,8 @@ class CurlTransport::Slot {
     while (true) {
       if (lifetime.closed()) throw NoReply(Cause::closed, "the client was closed");
       int running = 0;
-      check(curl_multi_perform(multi, &running), Cause::lost);
+      const CURLMcode performed = curl_multi_perform(multi, &running);
+      check(performed, cause_of(false, attempt_.is_sent, deadline.left()));
       int waiting = 0;
       while (const CURLMsg* const message = curl_multi_info_read(multi, &waiting)) {
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access): `msg` says which one is there.
@@ -319,7 +320,8 @@ class CurlTransport::Slot {
       if (deadline.passed()) throw NoReply(Cause::timeout, "the time limit ended");
       constexpr std::chrono::milliseconds longest(1000);
       const auto wait = static_cast<int>(std::min(deadline.left(), longest).count());
-      check(curl_multi_poll(multi, nullptr, 0, wait, nullptr), Cause::lost);
+      check(curl_multi_poll(multi, nullptr, 0, wait, nullptr),
+            cause_of(false, attempt_.is_sent, deadline.left()));
     }
   }
 
