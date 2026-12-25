@@ -1,6 +1,7 @@
 #ifndef PERMIT_CORE_CURL_TRANSPORT_H
 #define PERMIT_CORE_CURL_TRANSPORT_H
 
+#include <chrono>
 #include <list>
 #include <mutex>
 #include <string>
@@ -39,6 +40,10 @@ class CurlTransport final : public Transport {
   Slots idle_{};
   Slots busy_{};
 };
+
+/// Returns why a request got no reply. `timed_out` is what libcurl says, and `left` is the time
+/// that the call still has.
+NoReply::Cause cause_of(bool timed_out, bool is_sent, std::chrono::milliseconds left) noexcept;
 
 /// What the libcurl of this process can do.
 struct CurlFeatures {

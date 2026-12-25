@@ -20,6 +20,7 @@ namespace permit::test {
 namespace {
 
 using namespace std::chrono_literals;
+using detail::cause_of;
 using detail::curl_features;
 using detail::CurlFeatures;
 using detail::CurlTransport;
@@ -512,6 +513,22 @@ TEST_F(TunnelTest, TheEnvironmentCanExceptAHost) {
   EXPECT_FALSE(attempt(transport, with_key("https://" + server.address()), 300ms).reply);
   EXPECT_EQ(server.connections(), 1U);
   EXPECT_EQ(proxy.connections(), 0U);
+}
+
+TEST(CauseOfTest, ARequestThatLeftIsLostAndNoOther) {
+  EXPECT_EQ(cause_of(false, true, 10s), Cause::lost);
+  EXPECT_EQ(cause_of(false, false, 10s), Cause::not_sent);
+  EXPECT_EQ(cause_of(false, true, 0ms), Cause::lost);
+  EXPECT_EQ(cause_of(false, false, 0ms), Cause::not_sent);
+}
+
+/// The system can give a connection up long before the time limit of a call.
+TEST(CauseOfTest, OnlyTheEndOfTheTimeIsATimeLimit) {
+  EXPECT_EQ(cause_of(true, false, 0ms), Cause::timeout);
+  EXPECT_EQ(cause_of(true, true, 0ms), Cause::timeout);
+  EXPECT_EQ(cause_of(true, false, 20ms), Cause::timeout);
+  EXPECT_EQ(cause_of(true, false, 10s), Cause::not_sent);
+  EXPECT_EQ(cause_of(true, true, 10s), Cause::lost);
 }
 
 TEST(CurlFeaturesTest, KnowsTheLibcurlOfThisProcess) {

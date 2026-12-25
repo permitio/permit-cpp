@@ -153,7 +153,7 @@ class CurlTransport::Slot {
     const CURLcode result = run(deadline, lifetime);
     if (attempt_.failure) std::rethrow_exception(attempt_.failure);
     is_good = result == CURLE_OK;
-    return reply_of(result);
+    return reply_of(result, deadline);
   }
 
   void wake() const noexcept { curl_multi_wakeup(multi_.get()); }
@@ -318,7 +318,7 @@ class CurlTransport::Slot {
     }
   }
 
-  HttpReply reply_of(CURLcode result) {
+  HttpReply reply_of(CURLcode result, const Deadline& deadline) {
     CURL* const easy = easy_.get();
     const auto status = static_cast<int>(info<long>(easy, CURLINFO_RESPONSE_CODE));
     const long connect_status = info<long>(easy, CURLINFO_HTTP_CONNECTCODE);
@@ -332,11 +332,11 @@ class CurlTransport::Slot {
     if (result != CURLE_OK && !attempt_.is_cut) {
       // The code of libcurl does not tell if the request left: for a second try it opens a new
       // connection, and the code is the one of that.
-      const Cause cause = attempt_.is_sent ? Cause::lost : Cause::not_sent;
+      const Cause cause =
+          cause_of(result == CURLE_OPERATION_TIMEDOUT, attempt_.is_sent, deadline.left());
       if (connect_status != 0 && !is_success(connect_status)) {
         throw NoReply(cause, "the proxy refused with status " + std::to_string(connect_status));
       }
-      if (result == CURLE_OPERATION_TIMEDOUT) throw NoReply(Cause::timeout, reason_of(result));
       throw NoReply(cause, reason_of(result));
     }
     return {status, std::move(attempt_.body), header_of(easy, "X-Request-ID"),
@@ -416,6 +416,13 @@ void CurlTransport::close_idle() noexcept {
   Slots ended;
   const std::scoped_lock hold(mutex_);
   ended.swap(idle_);
+}
+
+Cause cause_of(bool timed_out, bool is_sent, std::chrono::milliseconds left) noexcept {
+  // The clock of libcurl can be a little ahead. If more time is left, the system gave up.
+  constexpr std::chrono::milliseconds most(50);
+  if (timed_out && left <= most) return Cause::timeout;
+  return is_sent ? Cause::lost : Cause::not_sent;
 }
 
 CurlFeatures curl_features() {
