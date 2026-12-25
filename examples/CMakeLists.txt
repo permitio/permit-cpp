@@ -5,6 +5,7 @@ foreach(
         api_keys
         audit_logs
         auth_zen
+        check
         condition_set_rules
         condition_sets
         elements
