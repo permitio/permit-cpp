@@ -1,6 +1,7 @@
 #ifndef PERMIT_PAGE_H
 #define PERMIT_PAGE_H
 
+#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -83,7 +84,8 @@ class Paged {
     friend class Paged;
     struct State {
       std::function<Page<T>(int)> read;
-      int next_page = 1;
+      // Wider than a page number, so that it can count past the largest one.
+      std::int64_t next_page = 1;
       std::vector<T> items{};
       std::size_t index = 0;
       int repeated = 0;
@@ -93,8 +95,8 @@ class Paged {
     void load() {
       // A route that ignores the page number gives the same page forever. One repeated page can
       // also mean that new items moved a page back, so only the second one ends the list.
-      while (state_->repeated < 2) {
-        std::vector<T> items = state_->read(state_->next_page).items;
+      while (state_->repeated < 2 && state_->next_page <= INT_MAX) {
+        std::vector<T> items = state_->read(static_cast<int>(state_->next_page)).items;
         ++state_->next_page;
         if (items.empty()) break;
         if (items == state_->items) {

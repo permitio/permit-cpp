@@ -2902,6 +2902,7 @@ std::ostream& operator<<(std::ostream& out, const UserUpdate& value);
 ==> permit/page.h <==
 #ifndef PERMIT_PAGE_H
 #define PERMIT_PAGE_H
+#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -2951,15 +2952,15 @@ class Paged {
     friend class Paged;
     struct State {
       std::function<Page<T>(int)> read;
-      int next_page = 1;
+      std::int64_t next_page = 1;
       std::vector<T> items{};
       std::size_t index = 0;
       int repeated = 0;
     };
     explicit iterator(std::shared_ptr<State> state) : state_(std::move(state)) { load(); }
     void load() {
-      while (state_->repeated < 2) {
-        std::vector<T> items = state_->read(state_->next_page).items;
+      while (state_->repeated < 2 && state_->next_page <= INT_MAX) {
+        std::vector<T> items = state_->read(static_cast<int>(state_->next_page)).items;
         ++state_->next_page;
         if (items.empty()) break;
         if (items == state_->items) {

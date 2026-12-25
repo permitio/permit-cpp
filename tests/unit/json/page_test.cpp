@@ -5,6 +5,7 @@
 #include <permit/errors.h>
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -83,6 +84,23 @@ TEST(PagedTest, EndsWhenAPageRepeatsTwice) {
   Source source{{{"a", "b"}, {"a", "b"}, {"a", "b"}, {"c"}}};
   EXPECT_THAT(read(source.list()), ElementsAre("a", "b"));
   EXPECT_THAT(source.asked, ElementsAre(1, 2, 3));
+}
+
+TEST(PagedTest, EndsAfterTheLargestPageNumber) {
+  constexpr int largest = std::numeric_limits<int>::max();
+  Source empty{{}};
+  EXPECT_THAT(read(empty.list(largest)), IsEmpty());
+  EXPECT_THAT(empty.asked, ElementsAre(largest));
+
+  std::vector<int> asked;
+  const Paged<std::string> same_on_each_page(
+      [&asked](int page) -> Page<std::string> {
+        asked.push_back(page);
+        return {{"a"}};
+      },
+      largest);
+  EXPECT_THAT(read(same_on_each_page), ElementsAre("a"));
+  EXPECT_THAT(asked, ElementsAre(largest));
 }
 
 TEST(PagedTest, AsksForTheSamePageAgainAfterAnError) {
