@@ -88,6 +88,14 @@ TEST(FieldTest, AnIntegerThatDoesNotFitThrowsAndChangesNothing) {
   EXPECT_EQ(count.value(), 3);
 }
 
+// Only the address sanitizer of the preset `dev` is sure to see a mistake here.
+TEST(FieldTest, TakesAPartOfItsValue) {
+  Field<JsonObject> object;
+  object = {{"outer", JsonObject{{"inner", 1}, {"other", "a"}}}};
+  if (const auto& old = object.value()) object = old->at("outer").as_object();
+  EXPECT_THAT(object.value(), Optional(JsonObject{{"inner", 1}, {"other", "a"}}));
+}
+
 TEST(FieldTest, EqualIfTheStateAndTheValueAre) {
   const ClearableField<std::string> not_set;
   ClearableField<std::string> null;

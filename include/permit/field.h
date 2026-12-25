@@ -50,7 +50,8 @@ class Field {
       if (value > static_cast<std::uint64_t>(INT64_MAX))
         throw std::invalid_argument("an integer is above 2^63 - 1");
     }
-    value_ = std::forward<U>(value);
+    // A new value first, because `value` can be a part of the old one.
+    value_ = std::optional<T>(std::forward<U>(value));
     is_set_ = true;
     return *this;
   }
