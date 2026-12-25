@@ -54,8 +54,11 @@ wait is for the user, and a role can come later. To wait for a role, assign it b
 | `permit::SyncPolicy::ignore` | The call returns as usual. |
 | None | The settings of the container decide. By default that is `ignore`. |
 
-The time is added to the [time limit](errors.md#time-limits) of the call. For another wait in one
-place, ask the service for a copy:
+The time is added to the [time limit](errors.md#time-limits) of the call. Keep it well below 60
+seconds: by default, the container ends a call after that time with status 502, even if Permit has
+made the change. The call can then throw a `permit::ServerError`.
+
+For another wait in one place, ask the service for a copy:
 
 ```cpp
 using namespace std::chrono_literals;
@@ -77,6 +80,14 @@ A call of this copy that can't wait, such as `remove`, throws a `std::logic_erro
 - **The environment** is always that of the API key that the container has. The setting `scope` does
   not apply. On a client from `with_scope`, these calls throw a `std::logic_error`, because the PDP
   would change the wrong environment. Use a client without `facts_via_pdp` for another one.
+- **Several values in a filter** need a container of version 0.9.17 or later. An older one uses
+  only the last value, and the call gives no error: a list of the role assignments of two users then
+  has only those of the second. This is about `users`, `roles` and `tenants` of
+  `role_assignments`, and `search` of `resource_instances`. With an older container, make one call
+  for each value.
+- **Keys.** These calls also refuse a key that has a `\`, `?` or `#`, that has a percent escape such
+  as `%20`, or that ends with a semicolon. They throw a `std::invalid_argument` and send nothing.
+  Without `facts_via_pdp`, the client takes them.
 - **Other PDPs.** The writes that wait reach the container, and others with the same PDP
   configuration. Except for the removal of a role, Permit does not send them to PDPs of the
   environment with another configuration. Those can use the old data until they read all their data
