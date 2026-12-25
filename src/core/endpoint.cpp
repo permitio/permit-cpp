@@ -129,6 +129,15 @@ std::string_view host_of(std::string_view authority) {
   return is_valid ? host : std::string_view();
 }
 
+/// Looks for a `%` that does not start an escape such as `%20`.
+bool has_broken_escape(std::string_view path) {
+  for (std::size_t at = path.find('%'); at != std::string_view::npos; at = path.find('%', at + 1)) {
+    const std::string_view digits = path.substr(at + 1, 2);
+    if (digits.size() < 2 || !to_integer<unsigned int>(digits, 16)) return true;
+  }
+  return false;
+}
+
 /// Looks for an empty segment and for `.` and `..` in a path that starts with a slash.
 bool has_special_segment(std::string_view path) {
   while (!path.empty()) {
@@ -171,6 +180,9 @@ Endpoint Endpoint::parse(Kind kind, std::string_view setting, std::string_view u
   if (host.empty()) refuse(setting, "needs a valid host, and a port from 1 to 65535 or none");
   if (rest.find_first_of("?#") != std::string_view::npos) {
     refuse(setting, "must not have a query or a fragment");
+  }
+  if (has_broken_escape(rest)) {
+    refuse(setting, "has a % without two hexadecimal digits after it");
   }
   if (has_special_segment(rest)) {
     refuse(setting, "must not have an empty segment, . or .. in its path");

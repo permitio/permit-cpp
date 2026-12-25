@@ -85,6 +85,8 @@ INSTANTIATE_TEST_SUITE_P(
                     "https://api.permit.io/hunter2/..", "https://api.permit.io/hunter2 ",
                     " https://api.permit.io", "https://api.permit.io\n",
                     "https://api.permit.io/\r\nhunter2", "https://api.permit.io/{hunter2}",
+                    "https://api.permit.io/%zz", "https://api.permit.io/%2hunter2",
+                    "https://api.permit.io/a%20b/%2", "https://api.permit.io/%",
                     "https://\xC3\xA9.example.com"));
 
 INSTANTIATE_TEST_SUITE_P(Host, RefusedEndpointTest,
@@ -126,6 +128,8 @@ TEST(EndpointTest, SaysWhatIsWrong) {
               says("must not have a user name or a password"));
   EXPECT_THAT([] { static_cast<void>(api("https://b:0")); }, says("needs a valid host"));
   EXPECT_THAT([] { static_cast<void>(api("https://b?x")); }, says("must not have a query"));
+  EXPECT_THAT([] { static_cast<void>(api("https://b/50%")); },
+              says("without two hexadecimal digits"));
   EXPECT_THAT([] { static_cast<void>(api("https://b/../c")); },
               says("must not have an empty segment"));
 }
