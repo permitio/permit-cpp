@@ -18,7 +18,7 @@ const permit::Client client(options);
 | `pdp_url` | `PERMIT_PDP_URL` | `http://localhost:7766` | The PDP that answers the checks |
 | `api_url` | `PERMIT_API_URL` | `https://api.permit.io` | The Permit API |
 | `timeout` | | 30 seconds | The [time limit](errors.md#time-limits) of a whole call, with its repeats |
-| `api_timeout` | | `timeout` | Another limit for calls to the Permit API |
+| `api_timeout` | | `timeout` | Another limit for calls to the Permit API, and for [facts through the PDP](facts-through-the-pdp.md) |
 | `pdp_timeout` | | `timeout` | Another limit for checks |
 | `retry` | | 3 repeats, at most 5 seconds between two | How often a failed request is [sent again](errors.md#repeats) |
 | `scope` | | That of the API key | The [project and environment](#project-and-environment) for the Permit API |

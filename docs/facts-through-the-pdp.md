@@ -54,9 +54,12 @@ wait is for the user, and a role can come later. To wait for a role, assign it b
 | `permit::SyncPolicy::ignore` | The call returns as usual. |
 | None | The settings of the container decide. By default that is `ignore`. |
 
-The time is added to the [time limit](errors.md#time-limits) of the call. Keep it well below 60
-seconds: by default, the container ends a call after that time with status 502, even if Permit has
-made the change. The call can then throw a `permit::ServerError`.
+The time is added to the [time limit](errors.md#time-limits) of the call. That is `api_timeout`,
+also through the PDP. `pdp_timeout` is only for checks.
+
+Keep the time to wait well below 60 seconds: by default, the container ends a call after that time
+with status 502, even if Permit has made the change. The call can then throw a
+`permit::ServerError`.
 
 For another wait in one place, ask the service for a copy:
 

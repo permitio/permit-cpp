@@ -110,9 +110,9 @@ const permit::Client client(options);
 const permit::Client quick = client.with_timeout(std::chrono::milliseconds(500));
 ```
 
-The limits are durations of `std::chrono`. `api_timeout` and `pdp_timeout` set the limit for one of
-the two servers. `with_timeout` returns a client with another limit, on the same connections. A
-limit of 0 throws a `std::invalid_argument`, because every call has a limit.
+The limits are durations of `std::chrono`. `pdp_timeout` sets another limit for checks, and
+`api_timeout` one for the other calls. `with_timeout` returns a client with another limit, on the
+same connections. A limit of 0 throws a `std::invalid_argument`, because every call has a limit.
 
 A repeated `remove` succeeds if the object is not there any more, because an earlier attempt can
 have removed it. Without such an attempt it throws a `permit::NotFoundError`. A removal that takes a

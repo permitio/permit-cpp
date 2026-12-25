@@ -232,8 +232,8 @@ bool may_read(const permit::Client& client, const std::string& user,
 A mistake in the call itself, such as a blank key, throws a `std::invalid_argument` and sends
 nothing. It is no `permit::Error`, so a `catch` for failed calls does not hide it.
 
-A call takes at most 30 seconds, with all of its attempts and waits. Set a shorter limit for the PDP
-where a user waits for the check. The client repeats a failed request up to 3 times if that is safe:
+A call takes at most 30 seconds, with all of its attempts and waits. Set a shorter limit for a check
+that a user waits for. The client repeats a failed request up to 3 times if that is safe:
 
 ```cpp
 permit::ClientOptions options;

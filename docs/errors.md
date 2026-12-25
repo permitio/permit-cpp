@@ -102,14 +102,14 @@ optional field of a request model.
 ## Time limits
 
 A call takes at most 30 seconds. That covers all of its attempts and the waits between them. Set a
-shorter limit for the PDP where a user waits for the check:
+shorter limit for checks where a user waits for the answer:
 
 ```cpp
 using namespace std::chrono_literals;
 
 permit::ClientOptions options;
 options.timeout = 10s;     // For the Permit API and the PDP.
-options.pdp_timeout = 2s;  // Another one for the PDP. There is an api_timeout too.
+options.pdp_timeout = 2s;  // Another one for checks. There is an api_timeout too.
 const permit::Client client(options);
 
 // The same connections, with another limit for this check.
