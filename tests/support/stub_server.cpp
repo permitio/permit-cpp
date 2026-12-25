@@ -252,6 +252,12 @@ std::string Received::header(std::string_view name) const {
   return {};
 }
 
+std::ostream& operator<<(std::ostream& out, const Received& request) {
+  out << request.line;
+  if (!request.body.empty()) out << " with " << request.body;
+  return out;
+}
+
 class StubServer::Loop {
  public:
   Loop() : port_(listener_.bind_to_free_port()) {

@@ -41,6 +41,15 @@ TEST(StubServerTest, ClosesItsConnections) {
   }
 }
 
+TEST(StubServerTest, AFailedTestShowsTheRequest) {
+  Received request;
+  request.line = "DELETE /v2/x";
+  request.headers = {{"Authorization", "Bearer key"}};
+  EXPECT_EQ(testing::PrintToString(request), "DELETE /v2/x");
+  request.body = R"({"key":"a"})";
+  EXPECT_EQ(testing::PrintToString(request), R"(DELETE /v2/x with {"key":"a"})");
+}
+
 TEST(FakeTransportTest, FollowsThePlan) {
   FakeTransport transport;
   transport.then({201, "made"}).then_throw(NoReply(NoReply::Cause::lost, "it broke"));

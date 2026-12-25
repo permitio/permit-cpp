@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <ostream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,6 +27,9 @@ struct Received {
   /// Returns the value of a header in any case, or an empty text.
   [[nodiscard]] std::string header(std::string_view name) const;
 };
+
+/// Prints the line and the body, for the message of a test that fails.
+std::ostream& operator<<(std::ostream& out, const Received& request);
 
 /// An HTTP server on 127.0.0.1 with a free port and an own thread. Each request takes the next step
 /// of the plan, whatever its connection is. A request without a step fails the test.
