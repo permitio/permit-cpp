@@ -1,9 +1,2 @@
 [files]
-# The OpenAPI snapshot retains server-side names. Its contents are checked separately.
-extend-exclude = [
-  "client/OAI*.cpp",
-  "client/OAI*.h",
-  ".openapi-generator/FILES",
-  ".openapi-generator/client.sha256",
-  "pnpm-lock.yaml",
-]
+extend-exclude = ["pnpm-lock.yaml", ".github/python/requirements.txt"]
