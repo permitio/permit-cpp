@@ -34,7 +34,6 @@ interface Ci extends Workflow {
   jobs: Record<string, Job> & {
     ci: Job & { needs: string[]; steps: Step[] };
     alert: Job;
-    stop: Job & { steps: Step[] };
   };
 }
 
@@ -79,8 +78,7 @@ test('CI protects every PR and requires every relevant job', () => {
   assert.equal(jobs.ci.name, 'CI');
   assert.equal(jobs.ci.if, 'always()');
   assert.equal(jobs.alert.needs, 'ci');
-  const others = ['alert', 'ci', 'stop'];
-  const gates = Object.keys(jobs).filter((name) => !others.includes(name));
+  const gates = Object.keys(jobs).filter((name) => !/^(?:ci|alert|stop-after-.*)$/u.test(name));
   assert.deepEqual(jobs.ci.needs.toSorted(), gates.toSorted());
 });
 
@@ -113,55 +111,24 @@ test('a cancelled, failed or unexpectedly skipped check blocks CI', () => {
   }
 });
 
-test('the first failure stops the other jobs', (context) => {
-  const script = jobs.stop.steps[0]?.run;
-  assert.ok(script);
-  for (const [name, job] of Object.entries(jobs)) {
-    assert.notEqual(job.strategy?.['fail-fast'], false, name);
+test('the first failure of a job stops the whole run', () => {
+  const stops = Object.entries(jobs).filter(([name]) => name.startsWith('stop-after-'));
+  const watched = stops.flatMap(([name, { needs = [], if: condition, permissions, steps }]) => {
+    // It runs only after a failure, so that it never cancels a good run.
+    assert.equal(condition, 'failure() && github.event.pull_request.head.repo.fork != true', name);
+    assert.deepEqual(permissions, { actions: 'write' }, name);
+    // Nothing else runs next to this permission.
+    assert.equal(steps?.length, 1, name);
+    assert.match(steps[0]?.run ?? '', /^gh run cancel "\$GITHUB_RUN_ID" [^\n]*$/u, name);
+    if (typeof needs === 'string') assert.equal(name, `stop-after-${needs}`);
+    return needs;
+  });
+  // A failure of `rows` counts for `build`, which needs it.
+  assert.equal(jobs['build']?.needs, 'rows');
+  assert.deepEqual(['rows', ...watched].toSorted(), jobs.ci.needs.toSorted());
+  for (const [name, { strategy }] of Object.entries(jobs)) {
+    assert.equal(strategy?.['fail-fast'], undefined, name);
   }
-  const folder = scratch(context);
-  const cancelled = join(folder, 'cancelled');
-  program(folder, 'sleep', '[[ ! -e "$FOLDER/slept" ]] || exit 1\ntouch "$FOLDER/slept"');
-  program(
-    folder,
-    'gh',
-    `if [[ $* == *--method* ]]; then
-  [[ $* == *"$RUN/cancel" ]]
-  touch "$FOLDER/cancelled"
-  exit "$MAY_CANCEL"
-fi
-[[ $JOBS != none ]]
-jq --raw-output "\${@: -1}" <<<"$JOBS"`,
-  );
-  const watch = (list: Record<string, string>[] | undefined, mayCancel = '0') => {
-    rmSync(join(folder, 'slept'), { force: true });
-    rmSync(cancelled, { force: true });
-    const { status, stdout } = spawnSync('bash', ['-euo', 'pipefail', '-c', script], {
-      encoding: 'utf8',
-      env: {
-        PATH: `${folder}:${process.env['PATH']}`,
-        FOLDER: folder,
-        RUN: 'repos/example/runs/1',
-        ATTEMPT: '1',
-        MAY_CANCEL: mayCancel,
-        JOBS: list === undefined ? 'none' : JSON.stringify({ jobs: list }),
-      },
-    });
-    return { status, stdout, cancelled: existsSync(cancelled) };
-  };
-  const running = { name: 'Fuzz', status: 'in_progress' };
-  const passed = { name: 'Coverage', status: 'completed', conclusion: 'success' };
-  const waiting = { name: 'CI', status: 'queued' };
-  for (const conclusion of ['failure', 'timed_out']) {
-    const failed = { name: 'Coverage', status: 'completed', conclusion };
-    assert.equal(watch([running, failed, waiting]).cancelled, true, conclusion);
-  }
-  assert.equal(watch([running, passed, waiting]).cancelled, false);
-  assert.equal(watch([passed, { ...waiting, status: 'in_progress' }]).cancelled, false);
-  assert.match(watch(undefined).stdout, /Trying again/u);
-  const fork = watch([{ ...passed, conclusion: 'failure' }], '1');
-  assert.equal(fork.status, 0);
-  assert.match(fork.stdout, /::warning::/u);
 });
 
 test('a pull request builds one row for each system, and main builds all of them', (context) => {
@@ -252,7 +219,13 @@ test('only these jobs can write', () => {
     'reference.yml deploy pages',
     'security.yml gitleaks security-events',
     'tests.yml review pull-requests',
-    'tests.yml stop actions',
+    'tests.yml stop-after-build actions',
+    'tests.yml stop-after-checks actions',
+    'tests.yml stop-after-coverage actions',
+    'tests.yml stop-after-fuzz actions',
+    'tests.yml stop-after-lint actions',
+    'tests.yml stop-after-package actions',
+    'tests.yml stop-after-sanitize actions',
   ]);
 });
 

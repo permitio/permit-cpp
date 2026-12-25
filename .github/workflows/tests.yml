@@ -17,40 +17,11 @@ defaults:
   run:
     shell: bash --noprofile --norc -euo pipefail {0}
 
-jobs:
-  # The first job that fails stops all others. This job has the right to do that, so it runs no code
-  # of the repository. The gate does not wait for it, and it ends when the gate starts.
-  stop:
-    name: Stop at the first failure
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    permissions:
-      actions: write
-    steps:
-      - name: Watch the other jobs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          ATTEMPT: ${{ github.run_attempt }}
-        run: |
-          while sleep 20; do
-            if ! state=$(gh api --paginate "$RUN/attempts/$ATTEMPT/jobs?per_page=100" --jq '
-              .jobs[] | if .conclusion == "failure" or .conclusion == "timed_out" then "failed"
-                elif .name == "CI" and (.status == "in_progress" or .status == "completed")
-                  then "done"
-                else empty end'); then
-              echo 'The list of jobs did not come. Trying again.'
-            elif [[ $state == *failed* ]]; then
-              echo 'A job failed, so the others stop now.'
-              # The token of a pull request from a fork can only read.
-              gh api --silent --method POST "$RUN/cancel" ||
-                echo '::warning::The other jobs go on, because this token cannot stop them.'
-              exit
-            elif [[ $state == *done* ]]; then
-              exit
-            fi
-          done
+env:
+  # A test program stops at its first failure, as ctest and the Python tests do.
+  GTEST_FAIL_FAST: '1'
 
+jobs:
   rows:
     name: Choose the systems
     runs-on: ubuntu-24.04
@@ -194,10 +165,10 @@ jobs:
           python3 -B api-specs/kit.py cases --check
       - name: Test the spec kit and the emitter of the models
         run: |
-          python3 -B -m unittest discover -s api-specs/tests -t api-specs
-          PYTHONPATH=api-specs python3 -B -m unittest discover -s tests/emitter
+          python3 -B -m unittest discover --failfast -s api-specs/tests -t api-specs
+          PYTHONPATH=api-specs python3 -B -m unittest discover --failfast -s tests/emitter
       - name: Compare the public API with the last one, and test the documents
-        run: python3 -B -m unittest discover -s tests/docs -p '*_test.py'
+        run: python3 -B -m unittest discover --failfast -s tests/docs -p '*_test.py'
       - name: Compare the copies of other projects with their checksums
         run: python3 -B scripts/check_third_party.py
       - name: Build the API reference without a warning
@@ -311,6 +282,107 @@ jobs:
           SCAN_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           SCAN_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash .github/scripts/scan-commits.sh
+
+  # The first failure of a long job stops the run, and CI fails at once. A job can wait only for
+  # whole jobs, so each long one has its own, and the short ones share the last. The token of a
+  # fork cannot stop a run.
+  stop-after-build:
+    name: Stop after a failure
+    needs: build
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  stop-after-sanitize:
+    name: Stop after a failure
+    needs: sanitize
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  stop-after-coverage:
+    name: Stop after a failure
+    needs: coverage
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  stop-after-lint:
+    name: Stop after a failure
+    needs: lint
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  stop-after-package:
+    name: Stop after a failure
+    needs: package
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  stop-after-fuzz:
+    name: Stop after a failure
+    needs: fuzz
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  stop-after-checks:
+    name: Stop after a failure
+    needs: [quality, workflows, review, scan]
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
 
   ci:
     name: CI
