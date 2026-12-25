@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdlib>
 #include <fstream>
 #include <stdexcept>
 #include <utility>
@@ -158,13 +157,6 @@ std::vector<std::string> warnings_of(const Settings& settings) {
 }
 
 }  // namespace
-
-std::optional<std::string> read_variable(const char* name) {
-  // NOLINTNEXTLINE(concurrency-mt-unsafe): it is safe as long as nobody changes the environment.
-  const char* const value = std::getenv(name);
-  if (value == nullptr) return std::nullopt;
-  return value;
-}
 
 void require_scope(std::string_view start, const Scope& scope) {
   const auto check = [&](std::string_view name, const std::string& key) {

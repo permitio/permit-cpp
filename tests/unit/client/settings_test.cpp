@@ -3,7 +3,6 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <chrono>
-#include <cstdlib>
 #include <fstream>
 #include <functional>
 #include <map>
@@ -292,11 +291,6 @@ TEST(SettingsTest, WarnsAboutFactsThroughTheCloudPdp) {
   EXPECT_THAT(read(options).warnings, IsEmpty());
   options.facts_via_pdp = true;
   EXPECT_THAT(read(options).warnings, ElementsAre(HasSubstr("facts_via_pdp")));
-}
-
-TEST(SettingsTest, ReadsTheVariablesOfTheProcess) {
-  EXPECT_FALSE(detail::read_variable("PERMIT_NO_SUCH_VARIABLE_FOR_SURE"));
-  EXPECT_TRUE(detail::read_variable("PATH"));
 }
 
 }  // namespace

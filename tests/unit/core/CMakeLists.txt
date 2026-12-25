@@ -4,6 +4,7 @@ target_sources(
           curl_transport_test.cpp
           deadline_test.cpp
           endpoint_test.cpp
+          environment_test.cpp
           error_body_test.cpp
           failures_test.cpp
           filter_text_test.cpp

@@ -2,7 +2,6 @@
 #define PERMIT_CLIENT_SETTINGS_H
 
 #include <chrono>
-#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -12,13 +11,9 @@
 #include <permit/json.h>
 
 #include "core/endpoint.h"
+#include "core/environment.h"
 
 namespace permit::detail {
-
-/// Reads one variable of the environment, or nothing if there is none with this name.
-using Environment = std::function<std::optional<std::string>(const char* name)>;
-/// Reads a variable of this process.
-std::optional<std::string> read_variable(const char* name);
 
 /// What a client works with: the options, the environment and the defaults, put together and
 /// checked.
