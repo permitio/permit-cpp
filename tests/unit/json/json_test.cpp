@@ -176,6 +176,23 @@ TEST(JsonTest, CopiesShareTheirContent) {
   EXPECT_EQ(&copy.as_array(), &value.as_array());
 }
 
+// Only the address sanitizer of the preset `dev` is sure to see a mistake here.
+TEST(JsonTest, TakesAPartOfItself) {
+  const std::string text =
+      R"({"array":[1,[2]],"boolean":true,"null":null,"number":1.50,)"
+      R"("object":{"a":{"b":1}},"string":"a text with more than 23 characters"})";
+  const Json parts = Json::parse(text);
+  for (const auto& [name, part] : parts.as_object()) {
+    SCOPED_TRACE(name);
+    Json object = Json::parse(text);
+    object = object.as_object().at(name);
+    EXPECT_EQ(object, part);
+    Json list = Json::parse('[' + part.dump() + ']');
+    list = list.as_array().at(0);
+    EXPECT_EQ(list, part);
+  }
+}
+
 TEST(JsonTest, AMovedValueLeavesNull) {
   static_assert(std::is_nothrow_move_constructible_v<Json> &&
                 std::is_nothrow_move_assignable_v<Json>);

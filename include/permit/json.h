@@ -21,6 +21,9 @@ class Json;
 /// A JSON list.
 using JsonArray = std::vector<Json>;
 /// A JSON object. Its names are sorted.
+///
+/// To replace a JsonObject or a JsonArray by a part of itself, copy the part first, as in
+/// `object = permit::JsonObject(object.at("address").as_object())`. A Json does this by itself.
 using JsonObject = std::map<std::string, Json, std::less<>>;
 
 namespace detail {
@@ -91,8 +94,8 @@ class Json {
 
   /// Shares the content of a list or an object.
   Json(const Json&) = default;
-  /// Shares the content of a list or an object.
-  Json& operator=(const Json&) = default;
+  /// Shares the content of a list or an object. `other` can be a part of this value.
+  Json& operator=(const Json& other) { return *this = Json(other); }
   /// Leaves null in `other`.
   Json(Json&& other) noexcept : value_(std::exchange(other.value_, {})) {}
   /// Leaves null in `other`.
