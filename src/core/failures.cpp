@@ -110,9 +110,19 @@ ApiErrorDetails details_of(const Redactor& redactor, const HttpReply& reply,
   details.status = reply.status;
   details.code = clean(redactor, body.code);
   details.additional_info = redactor.clean_json(body.additional_info);
+/// Returns whether the API refused to approve an invite. Its text can have personal data that the
+/// call does not have, so only the details have it.
+bool is_refused_approval(const Failures& failures, const HttpReply& reply) {
+  return failures.route.operation == "approve_user_invite" && reply.status == 400;
+}
+
   details.request_id = clean(redactor, body.id);
   if (!details.request_id) details.request_id = clean(redactor, reply.request_id);
   details.errors.reserve(body.fields.size());
+  if (is_refused_approval(failures, reply)) {
+    return "Check that the invite is not approved already, and that the email is that of the "
+           "invite";
+  }
   for (const FieldError& field : body.fields) {
     details.errors.push_back({redactor.clean(field.location), redactor.clean(field.message),
                               clean(redactor, field.type)});
@@ -132,10 +142,10 @@ ApiErrorDetails details_of(const Redactor& redactor, const HttpReply& reply,
 }
 
 /// Returns such as `status 409 DUPLICATE_ENTITY: It exists (request 1a2b)`.
-std::string message_of(const ApiErrorDetails& details) {
+std::string message_of(const ApiErrorDetails& details, bool with_detail) {
   std::string message = "status " + std::to_string(details.status);
   if (details.code) message.append(" ").append(*details.code);
-  if (details.detail) message.append(": ").append(*details.detail);
+  if (details.detail && with_detail) message.append(": ").append(*details.detail);
   if (details.request_id) message.append(" (request ").append(*details.request_id).append(")");
   return message;
 }
@@ -162,7 +172,7 @@ void Failures::throw_status(const HttpReply& reply) const {
                          ? "it is a redirect, which the SDK does not follow. Check the PDP URL"
                          : "it is a redirect, which the SDK does not follow. Check the API URL");
   }
-  std::string message = text_of(*this, message_of(details));
+  std::string message = text_of(*this, message_of(details, !is_refused_approval(*this, reply)));
   if (const std::string_view hint = hint_for(*this, reply, body); !hint.empty()) {
     message.append(". ").append(hint);
   }

@@ -86,8 +86,9 @@ class UserInvitesService {
   /// Returns the user, without the role that this call assigned. UsersService::get returns the user
   /// with it. For a role on a resource instance, use UsersService::get_assigned_roles.
   ///
-  /// Throws ApiError with the status 400 if the invite is approved already. Throws NotFoundError if
-  /// there is no such invite.
+  /// Throws ApiError with the status 400 if the invite is approved already, or if the email is not
+  /// that of the invite. The text of the API is then only in ApiErrorDetails::detail and not in
+  /// what(), because it can have personal data. Throws NotFoundError if there is no such invite.
   UserRead approve(std::string_view invite, const UserInviteApprove& approval) const;
 
  private:

@@ -79,6 +79,10 @@ try {
 can change in any version, so your code should look at the class, the `status()` or the `code()`. No
 text has the API key in it. Give the `request_id()` to the support of Permit.
 
+`what()` can have the text of the API, which can name a user. If you log it, treat it like other
+data of your users. After status 400 of `user_invites().approve` the text of the API is only in
+`details().detail`, because it can have personal data.
+
 ### Mistakes in the call
 
 These are classes of the standard library and no `permit::Error`, so a `catch` for failed calls does

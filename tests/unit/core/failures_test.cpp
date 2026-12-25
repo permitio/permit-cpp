@@ -34,6 +34,13 @@ constexpr Route get_user{"get_user", "GET", "/v2/users/{user_id}", "", Resend::i
                          false,      false};
 constexpr Route all_tenants{
     "check_in_all_tenants", "POST", "/allowed/all-tenants", "", Resend::if_failed, false, true};
+constexpr Route approve{"approve_user_invite",
+                        "POST",
+                        "/v2/user_invites/{user_invite_id}/approve",
+                        "",
+                        Resend::if_refused,
+                        false,
+                        false};
 constexpr Route container_route{
     "list_role_assignments", "GET", "/local/role_assignments", "", Resend::if_failed, false, true};
 
@@ -224,6 +231,25 @@ TEST(FailuresTest, A404OfAnUnknownPathNamesTheApiUrl) {
   EXPECT_THAT(message({400, unknown}), Not(HasSubstr(hint)));
   EXPECT_THAT(message({404, unknown}, pdp()), Not(HasSubstr(hint)));
 }
+TEST(FailuresTest, ARefusedApprovalHasTheTextOfTheApiOnlyInItsDetails) {
+  const HttpReply reply{
+      400, R"({"id": "req-1", "error_code": "INVITE_REFUSED", "title": "For bea@example.com",
+               "message": "It is for bea@example.com",
+               "additional_info": {"errors": [{"loc": ["bea@example.com"], "msg": "Bea"}]}})"};
+  EXPECT_EQ(
+      message(reply, api(), approve),
+      "approve_user_invite: status 400 INVITE_REFUSED (request req-1). Check that the invite is"
+      " not approved already, and that the email is that of the invite");
+  try {
+    fail(reply, api(), approve);
+  } catch (const ApiError& error) {
+    EXPECT_THAT(error.details().detail, Optional(HasSubstr("It is for bea@example.com")));
+  }
+  // Another status of this call, and this status of another call, say what the API says.
+  EXPECT_THAT(message({404, reply.body}, api(), approve), HasSubstr("bea@example.com"));
+  EXPECT_THAT(message(reply), HasSubstr("bea@example.com"));
+}
+
 
 TEST(FailuresTest, SaysThatOnlyTheContainerHasTheOperation) {
   const std::string hint = "Only the PDP container has this operation, not the cloud PDP";

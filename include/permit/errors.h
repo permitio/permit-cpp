@@ -42,7 +42,8 @@ struct ApiErrorDetails {
   int status = 0;
   /// The error code of the API, such as `DUPLICATE_ENTITY`.
   std::optional<std::string> code{};
-  /// What went wrong, in words.
+  /// What went wrong, in words. After status 400 of UserInvitesService::approve it can have
+  /// personal data, and what() does not repeat it.
   std::optional<std::string> detail{};
   /// More about the error, in the form that the API gives. It is null if there is none.
   Json additional_info{};

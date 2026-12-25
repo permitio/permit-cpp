@@ -6,13 +6,18 @@
 #include <string>
 #include <vector>
 
+#include <permit/errors.h>
+
 #include "support/service_test.h"
 
 namespace permit::test {
 namespace {
 
+using testing::AllOf;
 using testing::ElementsAre;
+using testing::HasSubstr;
 using testing::IsEmpty;
+using testing::Not;
 using testing::ThrowsMessage;
 
 using UserInvitesServiceTest = ServiceTest;
@@ -119,6 +124,18 @@ TEST_F(UserInvitesServiceTest, AClosedClientDoesNotLookAtTheArguments) {
   UserInviteUpdate changes = complete_changes();
   changes.first_name.reset();
   const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+TEST_F(UserInvitesServiceTest, ARefusedApprovalKeepsTheTextOfTheApiInTheDetails) {
+  server.then(400, R"({"detail": "This invite is for bob@example.com"})");
+  try {
+    client.user_invites().approve("1", UserInviteApprove("a@example.com", "anna"));
+    FAIL() << "nothing was thrown";
+  } catch (const ApiError& error) {
+    EXPECT_THAT(error.what(), AllOf(HasSubstr("approve_user_invite"), HasSubstr("status 400"),
+                                    Not(HasSubstr("bob@example.com"))));
+    EXPECT_EQ(error.details().detail, "This invite is for bob@example.com");
+  }
+}
+
   EXPECT_THAT([&] { static_cast<void>(invites.list(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(invites.all(options)); }, is_closed);
   EXPECT_THAT([&] { invites.update("1", changes); }, is_closed);
