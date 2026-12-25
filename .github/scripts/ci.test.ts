@@ -220,6 +220,22 @@ test('every action is pinned, and no checkout keeps its token', () => {
   }
 });
 
+test('a job that installs from the vcpkg registry has the whole history', () => {
+  // vcpkg takes a listed version from its own commit, and a later one can have changed the port.
+  const jobsWithRegistry = workflows.flatMap(({ file, jobs: all }) =>
+    Object.entries(all)
+      .filter(([, { steps = [] }]) => steps.some(({ run }) => run?.includes('scripts/rehearse.sh')))
+      .map(([name, { steps = [] }]) => {
+        const checkout = steps.find(({ uses }) => uses?.startsWith('actions/checkout@'));
+        return [`${file} ${name}`, checkout?.with?.['fetch-depth']];
+      }),
+  );
+  assert.deepEqual(jobsWithRegistry, [
+    ['publish.yml consume', 0],
+    ['tests.yml package', 0],
+  ]);
+});
+
 test('only these jobs can write', () => {
   const writes = workflows.flatMap(({ file, permissions, jobs: all }) => {
     assert.ok(!Object.values(permissions).includes('write'), file);
