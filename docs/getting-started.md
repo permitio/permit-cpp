@@ -170,9 +170,9 @@ The text of each exception says what to look at. These are the usual ones:
 | `check: status 403` | The PDP runs with another API key than your program. |
 | `check: status 500` | The PDP has not loaded its policy yet. Wait some seconds, or look at the log of the container. |
 
-If the answer is `Denied` and you expect the other one, compare the key of the user, the tenant and
-the resource with the dashboard. A user has a role in one tenant, and not in the others. After a
-change, the PDP needs a moment to get it.
+If a user may not read the report and you expect the other answer, compare the key of the user, the
+tenant and the resource with the dashboard. A user has a role in one tenant, and not in the others.
+After a change, the PDP needs a moment to get it.
 
 CMake says `Found unsuitable version` for `CURL` if your libcurl is too old. See
 [libcurl](../README.md#libcurl).
