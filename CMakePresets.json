@@ -43,7 +43,7 @@
       "displayName": "Line coverage for gcovr",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_CXX_FLAGS": "--coverage"
+        "CMAKE_CXX_FLAGS": "--coverage -fprofile-update=atomic"
       }
     },
     {
