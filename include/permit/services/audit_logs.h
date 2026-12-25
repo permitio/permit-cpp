@@ -20,7 +20,7 @@ class Caller;
 }
 
 /// The page and the filters of AuditLogsService::list and AuditLogsService::all. A filter that is
-/// not set, which is `std::nullopt`, does not filter.
+/// not set, which is `std::nullopt`, does not filter. A blank one throws std::invalid_argument.
 struct AuditLogListOptions {
   /// The first page is 1.
   int page = 1;
@@ -50,12 +50,10 @@ struct AuditLogListOptions {
   std::optional<std::string> tenant{};
   /// Lists only decisions with one result: true for allowed, and false for denied.
   std::optional<bool> decision{};
-  /// Lists only decisions from this time on. It needs `to` too, because the API ignores one time
-  /// without the other. The API takes whole seconds, so a time within a second is moved back to its
-  /// start.
+  /// Lists only decisions from this time on. The API takes whole seconds, so a time within a second
+  /// is moved back to its start.
   std::optional<Timestamp> from{};
-  /// Lists only decisions up to this time. It needs `from` too. A time within a second is moved on
-  /// to its end.
+  /// Lists only decisions up to this time. A time within a second is moved on to its end.
   std::optional<Timestamp> to{};
   /// Lists only the decisions of one PDP, by the ID of the PDP configuration.
   std::optional<std::string> pdp_id{};
@@ -78,8 +76,7 @@ class AuditLogsService {
   /// after them with status 400, also if the page starts before. Use the filters to read others,
   /// such as `from` and `to`.
   ///
-  /// Throws std::invalid_argument if only one of `from` and `to` is set, or if `to` is before
-  /// `from`.
+  /// Throws std::invalid_argument if `to` is before `from`.
   [[nodiscard]] Page<AuditLogRead> list(const AuditLogListOptions& options = {}) const;
   /// Returns all audit logs that match, from the page of the options on, with the newest first.
   /// Only a loop over them sends requests.

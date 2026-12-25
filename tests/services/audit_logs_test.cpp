@@ -25,45 +25,44 @@ using testing::ThrowsMessage;
 
 using AuditLogsServiceTest = ServiceTest;
 
-AuditLogListOptions between(std::optional<Timestamp> from, std::optional<Timestamp> to) {
+AuditLogListOptions wrong_order() {
   AuditLogListOptions options;
-  options.from = from;
-  options.to = to;
+  options.from = Timestamp(microseconds(5'000'002));
+  options.to = Timestamp(microseconds(5'000'001));
   return options;
 }
 
 TEST_F(AuditLogsServiceTest, SendsTheWholeSecondsThatHoldTheTimes) {
-  const auto query_of = [&](microseconds from, microseconds to) {
+  const auto query_of = [&](std::optional<microseconds> from, std::optional<microseconds> to) {
+    AuditLogListOptions options;
+    if (from) options.from = Timestamp(*from);
+    if (to) options.to = Timestamp(*to);
     server.then(200, R"({"data": []})");
-    EXPECT_THAT(client.audit_logs().list(between(Timestamp(from), Timestamp(to))).items, IsEmpty());
+    EXPECT_THAT(client.audit_logs().list(options).items, IsEmpty());
     return server.requests().back().line;
   };
   const std::string start = "GET /v2/pdps/p/e/audit_logs?";
   EXPECT_EQ(query_of(microseconds(5'999'999), microseconds(7'000'001)),
             start + "timestamp_from=5&timestamp_to=8&page=1");
   EXPECT_EQ(query_of(seconds(5), seconds(5)), start + "timestamp_from=5&timestamp_to=5&page=1");
-  // The API ignores both times if one of them is 0.
+  // The API ignores both times if one of them is missing or 0.
   EXPECT_EQ(query_of(microseconds(-9'500'000), microseconds(-1)),
             start + "timestamp_from=1&timestamp_to=1&page=1");
+  EXPECT_EQ(query_of(microseconds(5'999'999), std::nullopt),
+            start + "timestamp_from=5&timestamp_to=253402300799&page=1");
+  EXPECT_EQ(query_of(std::nullopt, microseconds(7'000'001)),
+            start + "timestamp_from=1&timestamp_to=8&page=1");
 }
 
-TEST_F(AuditLogsServiceTest, RefusesTimesThatTheApiWouldIgnore) {
+TEST_F(AuditLogsServiceTest, RefusesTimesInTheWrongOrder) {
   const AuditLogsService audit_logs = client.audit_logs();
-  const Timestamp time(seconds(5));
-  const auto refuses = [&](const AuditLogListOptions& options, const std::string& message) {
-    const auto is_refused = ThrowsMessage<std::invalid_argument>(message);
-    EXPECT_THAT([&] { static_cast<void>(audit_logs.list(options)); }, is_refused);
-    // The iterator refuses them before the loop.
-    EXPECT_THAT([&] { static_cast<void>(audit_logs.all(options)); }, is_refused);
-  };
-  const std::string one_alone =
-      "list_audit_logs: only one of from and to is set. Set both, because the API ignores one "
-      "alone";
-  refuses(between(time, std::nullopt), one_alone);
-  refuses(between(std::nullopt, time), one_alone);
-  // Also within one second, where the whole seconds are in the right order.
-  refuses(between(time + microseconds(2), time + microseconds(1)),
-          "list_audit_logs: to is before from");
+  // They are within one second, so the whole seconds are in the right order.
+  const AuditLogListOptions options = wrong_order();
+  const auto is_refused =
+      ThrowsMessage<std::invalid_argument>("list_audit_logs: to is before from");
+  EXPECT_THAT([&] { static_cast<void>(audit_logs.list(options)); }, is_refused);
+  // The iterator refuses them before the loop.
+  EXPECT_THAT([&] { static_cast<void>(audit_logs.all(options)); }, is_refused);
   EXPECT_THAT(server.requests(), IsEmpty());
 }
 
@@ -91,7 +90,7 @@ TEST_F(AuditLogsServiceTest, AllGivesTheAuditLogsUpToTheLimitOfTheApi) {
 TEST_F(AuditLogsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
   const AuditLogsService audit_logs = client.audit_logs();
   client.close();
-  const AuditLogListOptions options = between(Timestamp(seconds(5)), std::nullopt);
+  const AuditLogListOptions options = wrong_order();
   const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
   EXPECT_THAT([&] { static_cast<void>(audit_logs.list(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(audit_logs.all(options)); }, is_closed);
