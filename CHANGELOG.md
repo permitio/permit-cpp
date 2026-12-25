@@ -25,13 +25,15 @@ client for Qt that was in this repository before, and from your own HTTP calls.
 - A list comes as one `Page`, and `all()` reads the pages as a loop needs them. Models are structs
   with typed members. An update tells null from a value that you leave out.
 - Every call that fails throws a `permit::Error`, also when a reply is not what the SDK expects.
-  Common statuses have a class of their own, such as `NotFoundError`.
+  Common statuses have a class of their own, such as `NotFoundError`. A value that cannot be sent
+  throws `std::invalid_argument`.
 - Each call has one time limit for all its attempts, 30 seconds by default. The SDK sends a request
   again only where this cannot do the same thing twice. See [the HTTP
   client](https://github.com/permitio/permit-cpp/blob/main/docs/http-client.md).
 - `facts_via_pdp` sends users, tenants, role assignments and other facts through the PDP container,
   and `wait_for_sync` asks it to wait until a change reaches it.
-- Exceptions, log lines and the output of `<<` show no API key and no personal data of a user.
+- No exception, log line or output of `<<` shows an API key. `<<` also hides the email, the name and
+  the attributes of a user. An exception has the answer of the API, which can name a user.
 - Each release has a tag, an archive and a signature that nobody can change. [Verify a
   release](https://github.com/permitio/permit-cpp/blob/main/SECURITY.md#verify-a-release) says how
   to check them.
