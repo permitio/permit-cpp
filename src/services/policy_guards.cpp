@@ -53,6 +53,7 @@ void PolicyGuardsService::delete_scope(std::string_view scope) const {
 TaskResultPolicyGuardScopeRead PolicyGuardsService::associate_project(
     std::string_view scope, const PolicyGuardScopeAssociate& project,
     std::chrono::milliseconds wait) const {
+  api_->require_open();
   Call call = Call::to_api(routes::associate_policy_guard_scope, {scope});
   call.body = Codec<PolicyGuardScopeAssociate>::write(project);
   wait_for_task(call, wait);
@@ -81,6 +82,7 @@ Paged<PolicyGuardRuleRead> PolicyGuardsService::all_rules(std::string_view scope
 TaskResultPolicyGuardScopeRead PolicyGuardsService::create_rule(
     std::string_view scope, const PolicyGuardRuleCreate& rule,
     std::chrono::milliseconds wait) const {
+  api_->require_open();
   Call call = Call::to_api(routes::create_policy_guard_rule, {scope});
   call.body = Codec<PolicyGuardRuleCreate>::write(rule);
   wait_for_task(call, wait);

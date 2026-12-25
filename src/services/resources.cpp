@@ -23,10 +23,12 @@ Call list_call(const ResourceListOptions& options) {
 }  // namespace
 
 Page<ResourceRead> ResourcesService::list(const ResourceListOptions& options) const {
+  api_->require_open();
   return api_->list<ResourceRead>(list_call(options), detail::paging(options));
 }
 
 Paged<ResourceRead> ResourcesService::all(const ResourceListOptions& options) const {
+  api_->require_open();
   return api_->all<ResourceRead>(list_call(options), detail::paging(options));
 }
 

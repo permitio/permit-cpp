@@ -14,6 +14,7 @@ namespace {
 using testing::ElementsAre;
 using testing::Field;
 using testing::IsEmpty;
+using testing::ThrowsMessage;
 
 using ResourceActionGroupsServiceTest = ServiceTest;
 
@@ -65,6 +66,16 @@ TEST_F(ResourceActionGroupsServiceTest, RemoveRefusesAKeyThatNamesAnotherObject)
   EXPECT_THROW(groups.remove("doc", ""), std::invalid_argument);
   EXPECT_THROW(groups.remove("doc/action_groups", "editing"), std::invalid_argument);
   EXPECT_THAT(server.requests(), IsEmpty());
+}
+
+TEST_F(ResourceActionGroupsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+  const ResourceActionGroupsService groups = client.resource_action_groups();
+  client.close();
+  ResourceActionGroupListOptions options;
+  options.attributes = {{"risk", nullptr}};
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(groups.list("a", options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(groups.all("a", options)); }, is_closed);
 }
 
 }  // namespace

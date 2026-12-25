@@ -19,6 +19,7 @@ using testing::Field;
 using testing::IsEmpty;
 using testing::Property;
 using testing::Throws;
+using testing::ThrowsMessage;
 
 using RelationshipTuplesServiceTest = ServiceTest;
 
@@ -81,6 +82,18 @@ TEST_F(RelationshipTuplesServiceTest, WaitsOnlyForThePdp) {
   const SyncWait wait(std::chrono::seconds(1));
   EXPECT_THROW(static_cast<void>(client.relationship_tuples().wait_for_sync(wait)),
                std::logic_error);
+}
+
+TEST_F(RelationshipTuplesServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+  const RelationshipTuplesService tuples = client.relationship_tuples();
+  client.close();
+  RelationshipTupleListOptions options;
+  options.tenant = " ";
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(tuples.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(tuples.all(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(tuples.list_detailed(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(tuples.all_detailed(options)); }, is_closed);
 }
 
 }  // namespace

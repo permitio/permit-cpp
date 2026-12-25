@@ -27,24 +27,28 @@ Call list_call(const Route& route, const RelationshipTupleListOptions& options) 
 
 Page<RelationshipTupleRead> RelationshipTuplesService::list(
     const RelationshipTupleListOptions& options) const {
+  api_->require_open();
   return api_->list<RelationshipTupleRead>(list_call(routes::list_relationship_tuples, options),
                                            detail::paging(options));
 }
 
 Paged<RelationshipTupleRead> RelationshipTuplesService::all(
     const RelationshipTupleListOptions& options) const {
+  api_->require_open();
   return api_->all<RelationshipTupleRead>(list_call(routes::list_relationship_tuples, options),
                                           detail::paging(options));
 }
 
 Page<RelationshipTupleDetailedRead> RelationshipTuplesService::list_detailed(
     const RelationshipTupleListOptions& options) const {
+  api_->require_open();
   return api_->list<RelationshipTupleDetailedRead>(
       list_call(routes::list_relationship_tuples_detailed, options), detail::paging(options));
 }
 
 Paged<RelationshipTupleDetailedRead> RelationshipTuplesService::all_detailed(
     const RelationshipTupleListOptions& options) const {
+  api_->require_open();
   return api_->all<RelationshipTupleDetailedRead>(
       list_call(routes::list_relationship_tuples_detailed, options), detail::paging(options));
 }

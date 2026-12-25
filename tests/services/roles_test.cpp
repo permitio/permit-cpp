@@ -92,5 +92,15 @@ TEST_F(RolesServiceTest, TheApiRefusesABulkCallWithoutRoles) {
   EXPECT_EQ(server.only_request().body, R"({"operations":[]})");
 }
 
+TEST_F(RolesServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+  const RolesService roles = client.roles();
+  client.close();
+  RoleListOptions options;
+  options.attributes = {{"tier", nullptr}};
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(roles.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(roles.all(options)); }, is_closed);
+}
+
 }  // namespace
 }  // namespace permit::test

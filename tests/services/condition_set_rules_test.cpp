@@ -2,6 +2,7 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <stdexcept>
 #include <string>
 
 #include "support/service_test.h"
@@ -12,6 +13,7 @@ namespace {
 using testing::ElementsAre;
 using testing::Field;
 using testing::IsEmpty;
+using testing::ThrowsMessage;
 
 using ConditionSetRulesServiceTest = ServiceTest;
 
@@ -38,6 +40,16 @@ TEST_F(ConditionSetRulesServiceTest, CreateReturnsEveryRuleOfTheReply) {
   EXPECT_THAT(client.condition_set_rules().create(rule),
               ElementsAre(Field(&ConditionSetRuleRead::resource_set, "drafts"),
                           Field(&ConditionSetRuleRead::resource_set, "reports")));
+}
+
+TEST_F(ConditionSetRulesServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+  const ConditionSetRulesService rules = client.condition_set_rules();
+  client.close();
+  ConditionSetRuleListOptions options;
+  options.user_set = "\xff";
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(rules.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(rules.all(options)); }, is_closed);
 }
 
 }  // namespace

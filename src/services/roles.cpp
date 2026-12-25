@@ -32,10 +32,12 @@ Call permissions_call(const Route& route, std::string_view role,
 }  // namespace
 
 Page<RoleRead> RolesService::list(const RoleListOptions& options) const {
+  api_->require_open();
   return api_->list<RoleRead>(list_call(options), detail::paging(options));
 }
 
 Paged<RoleRead> RolesService::all(const RoleListOptions& options) const {
+  api_->require_open();
   return api_->all<RoleRead>(list_call(options), detail::paging(options));
 }
 

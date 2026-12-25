@@ -21,11 +21,13 @@ Call list_call(std::string_view resource, const ResourceActionGroupListOptions& 
 
 Page<ResourceActionGroupRead> ResourceActionGroupsService::list(
     std::string_view resource, const ResourceActionGroupListOptions& options) const {
+  api_->require_open();
   return api_->list<ResourceActionGroupRead>(list_call(resource, options), detail::paging(options));
 }
 
 Paged<ResourceActionGroupRead> ResourceActionGroupsService::all(
     std::string_view resource, const ResourceActionGroupListOptions& options) const {
+  api_->require_open();
   return api_->all<ResourceActionGroupRead>(list_call(resource, options), detail::paging(options));
 }
 

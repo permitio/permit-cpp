@@ -65,5 +65,16 @@ TEST_F(PolicyGuardsServiceTest, RefusesAWaitThatIsNegativeOrLongerThanAMinute) {
   EXPECT_THAT(server.requests(), IsEmpty());
 }
 
+TEST_F(PolicyGuardsServiceTest, AClosedClientDoesNotLookAtTheWait) {
+  const PolicyGuardsService guards = client.policy_guards();
+  client.close();
+  const milliseconds wait(-1);
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { guards.associate_project("s", PolicyGuardScopeAssociate("p1"), wait); },
+              is_closed);
+  EXPECT_THAT([&] { guards.create_rule("s", PolicyGuardRuleCreate("doc", "read", true), wait); },
+              is_closed);
+}
+
 }  // namespace
 }  // namespace permit::test

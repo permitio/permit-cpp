@@ -24,24 +24,28 @@ Call list_call(const Route& route, const ResourceInstanceListOptions& options) {
 
 Page<ResourceInstanceRead> ResourceInstancesService::list(
     const ResourceInstanceListOptions& options) const {
+  api_->require_open();
   return api_->list<ResourceInstanceRead>(list_call(routes::list_resource_instances, options),
                                           detail::paging(options));
 }
 
 Paged<ResourceInstanceRead> ResourceInstancesService::all(
     const ResourceInstanceListOptions& options) const {
+  api_->require_open();
   return api_->all<ResourceInstanceRead>(list_call(routes::list_resource_instances, options),
                                          detail::paging(options));
 }
 
 Page<ResourceInstanceDetailedRead> ResourceInstancesService::list_detailed(
     const ResourceInstanceListOptions& options) const {
+  api_->require_open();
   return api_->list<ResourceInstanceDetailedRead>(
       list_call(routes::list_resource_instances_detailed, options), detail::paging(options));
 }
 
 Paged<ResourceInstanceDetailedRead> ResourceInstancesService::all_detailed(
     const ResourceInstanceListOptions& options) const {
+  api_->require_open();
   return api_->all<ResourceInstanceDetailedRead>(
       list_call(routes::list_resource_instances_detailed, options), detail::paging(options));
 }

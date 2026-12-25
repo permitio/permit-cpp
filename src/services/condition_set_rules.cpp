@@ -23,11 +23,13 @@ Call list_call(const ConditionSetRuleListOptions& options) {
 
 Page<ConditionSetRuleRead> ConditionSetRulesService::list(
     const ConditionSetRuleListOptions& options) const {
+  api_->require_open();
   return api_->list<ConditionSetRuleRead>(list_call(options), detail::paging(options));
 }
 
 Paged<ConditionSetRuleRead> ConditionSetRulesService::all(
     const ConditionSetRuleListOptions& options) const {
+  api_->require_open();
   return api_->all<ConditionSetRuleRead>(list_call(options), detail::paging(options));
 }
 

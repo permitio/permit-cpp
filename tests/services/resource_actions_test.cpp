@@ -14,6 +14,7 @@ namespace {
 using testing::ElementsAre;
 using testing::Field;
 using testing::IsEmpty;
+using testing::ThrowsMessage;
 
 using ResourceActionsServiceTest = ServiceTest;
 
@@ -64,6 +65,16 @@ TEST_F(ResourceActionsServiceTest, RemoveRefusesAKeyThatNamesAnotherObject) {
   EXPECT_THROW(actions.remove("doc", ""), std::invalid_argument);
   EXPECT_THROW(actions.remove("doc/actions", "read"), std::invalid_argument);
   EXPECT_THAT(server.requests(), IsEmpty());
+}
+
+TEST_F(ResourceActionsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+  const ResourceActionsService actions = client.resource_actions();
+  client.close();
+  ResourceActionListOptions options;
+  options.attributes = {{"risk", nullptr}};
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(actions.list("a", options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(actions.all("a", options)); }, is_closed);
 }
 
 }  // namespace

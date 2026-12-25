@@ -3,6 +3,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 
 #include "support/service_test.h"
@@ -11,6 +12,7 @@ namespace permit::test {
 namespace {
 
 using testing::IsEmpty;
+using testing::ThrowsMessage;
 
 using ConditionSetsServiceTest = ServiceTest;
 
@@ -47,6 +49,16 @@ TEST_F(ConditionSetsServiceTest, UpdateSendsEmptyConditionsAsAValue) {
   client.condition_sets().update("a|b", changes);
   EXPECT_EQ(server.only_request().line, "PATCH /v2/schema/p/e/condition_sets/a%7Cb");
   EXPECT_EQ(server.only_request().body, R"({"conditions":{}})");
+}
+
+TEST_F(ConditionSetsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+  const ConditionSetsService sets = client.condition_sets();
+  client.close();
+  ConditionSetListOptions options;
+  options.search = "\xff";
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(sets.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(sets.all(options)); }, is_closed);
 }
 
 }  // namespace

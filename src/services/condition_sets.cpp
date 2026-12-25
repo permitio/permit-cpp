@@ -22,10 +22,12 @@ Call list_call(const ConditionSetListOptions& options) {
 }  // namespace
 
 Page<ConditionSetRead> ConditionSetsService::list(const ConditionSetListOptions& options) const {
+  api_->require_open();
   return api_->list<ConditionSetRead>(list_call(options), detail::paging(options));
 }
 
 Paged<ConditionSetRead> ConditionSetsService::all(const ConditionSetListOptions& options) const {
+  api_->require_open();
   return api_->all<ConditionSetRead>(list_call(options), detail::paging(options));
 }
 
