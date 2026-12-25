@@ -106,21 +106,6 @@ std::optional<std::string> header_of(CURL* easy, const char* name) {
   return std::string(found->value);
 }
 
-bool is_not_sent(CURLcode result) {
-  switch (result) {
-    case CURLE_COULDNT_RESOLVE_PROXY:
-    case CURLE_COULDNT_RESOLVE_HOST:
-    case CURLE_COULDNT_CONNECT:
-    case CURLE_SSL_CONNECT_ERROR:
-    case CURLE_PEER_FAILED_VERIFICATION:
-    case CURLE_SSL_CACERT_BADFILE:
-    case CURLE_PROXY:
-      return true;
-    default:
-      return false;
-  }
-}
-
 bool is_tls_failure(CURLcode result) {
   return result == CURLE_SSL_CONNECT_ERROR || result == CURLE_PEER_FAILED_VERIFICATION ||
          result == CURLE_SSL_CACERT_BADFILE;
@@ -345,12 +330,14 @@ class CurlTransport::Slot {
     }
     if (attempt_.was_sent_twice) throw NoReply(Cause::lost, "the connection broke");
     if (result != CURLE_OK && !attempt_.is_cut) {
+      // The code of libcurl does not tell if the request left: for a second try it opens a new
+      // connection, and the code is the one of that.
+      const Cause cause = attempt_.is_sent ? Cause::lost : Cause::not_sent;
       if (connect_status != 0 && !is_success(connect_status)) {
-        throw NoReply(Cause::not_sent,
-                      "the proxy refused with status " + std::to_string(connect_status));
+        throw NoReply(cause, "the proxy refused with status " + std::to_string(connect_status));
       }
       if (result == CURLE_OPERATION_TIMEDOUT) throw NoReply(Cause::timeout, reason_of(result));
-      throw NoReply(is_not_sent(result) ? Cause::not_sent : Cause::lost, reason_of(result));
+      throw NoReply(cause, reason_of(result));
     }
     return {status, std::move(attempt_.body), header_of(easy, "X-Request-ID"),
             header_of(easy, "Retry-After")};

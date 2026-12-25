@@ -195,6 +195,7 @@ struct Step {
   bool closes = false;
   /// The port of the other end of a tunnel, or 0.
   int tunnel = 0;
+  bool stops_listening = false;
 };
 
 std::string head_of(int status, const HeaderList& headers) {
@@ -260,9 +261,9 @@ std::ostream& operator<<(std::ostream& out, const Received& request) {
 
 class StubServer::Loop {
  public:
-  Loop() : port_(listener_.bind_to_free_port()) {
+  Loop() : port_(listener_->bind_to_free_port()) {
     constexpr int waiting_connections = 1024;
-    if (listen(listener_.handle(), waiting_connections) != 0) {
+    if (listen(listener_->handle(), waiting_connections) != 0) {
       throw std::runtime_error("the stub server cannot listen");
     }
     thread_ = std::thread([this] { run(); });
@@ -305,7 +306,8 @@ class StubServer::Loop {
     while (true) {
       std::vector<pollfd> all;
       all.push_back({alarm_.handle(), POLLIN, 0});
-      all.push_back({listener_.handle(), POLLIN, 0});
+      // A poll leaves out an entry without a socket.
+      all.push_back({listener_ ? listener_->handle() : no_handle, POLLIN, 0});
       for (const Connection& connection : connections_) {
         all.push_back({connection.socket.handle(), connection.events(), 0});
       }
@@ -356,8 +358,8 @@ class StubServer::Loop {
   }
 
   void accept_all() {
-    while (true) {
-      const Handle handle = accept(listener_.handle(), nullptr, nullptr);
+    while (listener_) {
+      const Handle handle = accept(listener_->handle(), nullptr, nullptr);
       if (handle == no_handle) return;
       report([&](State& state) { connections_.emplace_back(handle, ++state.accepted); });
     }
@@ -392,6 +394,7 @@ class StubServer::Loop {
       const Step step = next_step(*std::move(request));
       connection.output += step.bytes;
       connection.closes = connection.closes || step.closes;
+      if (step.stops_listening) listener_.reset();
       if (step.tunnel != 0) {
         const Handle way_out = socket(AF_INET, SOCK_STREAM, 0);
         connect_to(way_out, step.tunnel);
@@ -433,7 +436,7 @@ class StubServer::Loop {
   }
 
   Alarm alarm_{};
-  Socket listener_{socket(AF_INET, SOCK_STREAM, 0)};
+  std::optional<Socket> listener_{std::in_place, socket(AF_INET, SOCK_STREAM, 0)};
   int port_;
   std::mutex mutex_{};
   std::condition_variable changed_{};
@@ -470,6 +473,10 @@ StubServer& StubServer::then_close_after_reply() {
 }
 StubServer& StubServer::then_drop() {
   loop_->plan({"", true});
+  return *this;
+}
+StubServer& StubServer::then_leave() {
+  loop_->plan({"", true, 0, true});
   return *this;
 }
 StubServer& StubServer::then_cut() {

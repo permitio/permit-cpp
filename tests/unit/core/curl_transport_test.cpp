@@ -246,6 +246,14 @@ TEST_F(CurlTransportTest, NeverSendsARequestTwice) {
   EXPECT_THAT(server.requests(), SizeIs(2));
 }
 
+/// libcurl opens the new connection before it asks if it may send the request again.
+TEST_F(CurlTransportTest, ARequestThatLeftIsLostAlsoIfNoNewConnectionComesUp) {
+  server.then(200).then_leave();
+  EXPECT_EQ(attempt(transport, post()).status(), 200);
+  EXPECT_EQ(attempt(transport, post()).cause, Cause::lost);
+  EXPECT_THAT(server.requests(), SizeIs(2));
+}
+
 TEST_F(CurlTransportTest, AfterAnIdleConnectionEndedTheNextRequestHasANewOne) {
   server.then_close_after_reply().then(200);
   EXPECT_EQ(attempt(transport, post()).status(), 200);
@@ -478,6 +486,13 @@ TEST_F(TunnelTest, AProxyThatRefusesIsNamedWithItsStatus) {
   const Outcome outcome = attempt(transport, with_key("https://api.test"));
   EXPECT_EQ(outcome.cause, Cause::not_sent);
   EXPECT_EQ(outcome.reason, "the proxy refused with status 403");
+  EXPECT_THAT(proxy.requests(), SizeIs(1));
+}
+
+TEST_F(TunnelTest, ARequestDoesNotLeaveWithoutATunnel) {
+  proxy.then_drop();
+  CurlTransport transport(from_code());
+  EXPECT_EQ(attempt(transport, with_key("https://api.test")).cause, Cause::not_sent);
   EXPECT_THAT(proxy.requests(), SizeIs(1));
 }
 

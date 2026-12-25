@@ -51,6 +51,9 @@ class StubServer {
   StubServer& then_close_after_reply();
   /// Closes the connection without a reply.
   StubServer& then_drop();
+  /// Takes no new connection from now on, and then closes this one without a reply, as a server
+  /// that restarts.
+  StubServer& then_leave();
   /// Sends only a part of a body, and closes the connection.
   StubServer& then_cut();
   /// Never replies. The connection stays open.
