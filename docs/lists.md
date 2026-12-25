@@ -22,7 +22,8 @@ std::cout << page.items.size() << " of " << page.total_count.value_or(0) << '\n'
 - The first page is 1. A page has 30 items if you don't set `per_page`, and at most 100. For role
   assignments, the most is 1000.
 - `total_count` and `page_count` are a `std::optional`, because some lists don't have them. For
-  role assignments, set `include_total_count` in the options, or use `list_detailed`.
+  tenants, roles, resources, condition sets and role assignments, set `include_total_count` in the
+  options.
 - A page without items means that there are no more, except in
   [two lists](#pages-that-can-be-empty).
 
