@@ -54,7 +54,10 @@ class ConditionSetRulesService {
   /// user set, resource set or action.
   std::vector<ConditionSetRuleRead> create(const ConditionSetRuleCreate& rule) const;
 
-  /// Deletes a rule. Throws NotFoundError if there is no such rule.
+  /// Deletes a rule.
+  ///
+  /// Throws NotFoundError if there is no such rule, also if an earlier attempt of this call may
+  /// have deleted it.
   void remove(const ConditionSetRuleRemove& rule) const;
 
  private:

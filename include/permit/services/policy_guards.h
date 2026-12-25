@@ -84,7 +84,8 @@ class PolicyGuardsService {
   /// Removes a project from a guard scope. The permissions that the rules gave stay in the project,
   /// see delete_rule().
   ///
-  /// Throws NotFoundError if there is no such guard scope or project.
+  /// Throws NotFoundError if there is no such guard scope or project, also if an earlier attempt of
+  /// this call may have removed the project.
   ///
   /// Early access: it can change in any version.
   void disassociate_project(std::string_view scope, const PolicyGuardScopeAssociate& project) const;
@@ -138,7 +139,8 @@ class PolicyGuardsService {
   /// it away, use RolesService::remove_permissions or ConditionSetRulesService::remove in each
   /// environment.
   ///
-  /// Throws NotFoundError if there is no such guard scope or rule.
+  /// Throws NotFoundError if there is no such guard scope or rule, also if an earlier attempt of
+  /// this call may have deleted the rule.
   ///
   /// Early access: it can change in any version.
   void delete_rule(std::string_view scope, const PolicyGuardRuleItem& rule) const;

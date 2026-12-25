@@ -143,7 +143,7 @@ second request could do:
 
 | Calls | Sent again after |
 | --- | --- |
-| Checks, reads, `remove`, assigning and unassigning a role, creating a relationship tuple, and most calls that replace something | Status 429, 500, 502, 503 and 504, and a connection that failed. Status 409 too, if an earlier attempt may have done the work |
+| Checks, reads, `remove` and every other removal, assigning a role, creating a relationship tuple, and most calls that replace something | Status 429, 500, 502, 503 and 504, and a connection that failed. Status 409 too, if an earlier attempt may have done the work |
 | `users().sync` | The same, and each status 409 |
 | Any other `create`, `update`, and the other calls that change something | Status 429 only, because the server did not do the work |
 | `api_keys().rotate_secret` | Nothing |
@@ -153,8 +153,11 @@ second request could do:
 - **No time left.** If the wait is longer than the time that the call has left, or than a minute,
   the call throws at once.
 - **After a time limit** nothing is sent again.
-- **Deletes.** If an attempt to delete one object fails without a clear answer, and the next one
-  finds no such object, the delete succeeds. `unassign_role` throws a `permit::NotFoundError` then.
+- **Deletes.** If an attempt to delete one object by its key fails without a clear answer, and the
+  next one finds no such object, the delete succeeds. The same is true for
+  `tenants().remove_user`. Any other removal throws a `permit::NotFoundError` then, although the
+  first attempt can have done the work. Examples are `users().unassign_role`,
+  `condition_set_rules().remove` and `policy_guards().delete_rule`.
 
 A `create` that throws a `permit::ServerError` or a `permit::ConnectionError` can have done its
 work. Read the object to find out.
