@@ -1,0 +1,167 @@
+[
+  {
+    "name": "Ubuntu 22.04, GCC 11, libcurl 7.87.0, CMake 3.22",
+    "runner": "ubuntu-22.04",
+    "python": "3.12",
+    "compiler": "g++-11",
+    "standard": 17,
+    "libcurl": "7.87.0",
+    "pull-request": true
+  },
+  {
+    "name": "Ubuntu 22.04, Clang 14, libcurl 7.87.0, CMake 3.22",
+    "runner": "ubuntu-22.04",
+    "python": "3.12",
+    "compiler": "clang++-14",
+    "standard": 17,
+    "libcurl": "7.87.0"
+  },
+  {
+    "name": "Ubuntu 24.04, GCC 13",
+    "runner": "ubuntu-24.04",
+    "compiler": "g++-13",
+    "standard": 17,
+    "libcurl": "system",
+    "pull-request": true
+  },
+  {
+    "name": "Ubuntu 24.04, Clang 18",
+    "runner": "ubuntu-24.04",
+    "compiler": "clang++-18",
+    "standard": 17,
+    "libcurl": "system"
+  },
+  {
+    "name": "Ubuntu 24.04 on Arm, GCC 13",
+    "runner": "ubuntu-24.04-arm",
+    "compiler": "g++-13",
+    "standard": 17,
+    "libcurl": "system"
+  },
+  {
+    "name": "Ubuntu 24.04 on Arm, Clang 18",
+    "runner": "ubuntu-24.04-arm",
+    "compiler": "clang++-18",
+    "standard": 17,
+    "libcurl": "system"
+  },
+  {
+    "name": "Ubuntu 26.04, GCC 16, C++17, libcurl 8.24.0",
+    "runner": "ubuntu-26.04",
+    "compiler": "g++-16",
+    "standard": 17,
+    "libcurl": "8.24.0"
+  },
+  {
+    "name": "Ubuntu 26.04, GCC 16, C++20, libcurl 8.24.0",
+    "runner": "ubuntu-26.04",
+    "compiler": "g++-16",
+    "standard": 20,
+    "libcurl": "8.24.0"
+  },
+  {
+    "name": "Ubuntu 26.04, GCC 16, C++23, libcurl 8.24.0",
+    "runner": "ubuntu-26.04",
+    "compiler": "g++-16",
+    "standard": 23,
+    "libcurl": "8.24.0"
+  },
+  {
+    "name": "Ubuntu 26.04, Clang 23, C++17, libcurl 8.24.0",
+    "runner": "ubuntu-26.04",
+    "compiler": "clang++-23",
+    "standard": 17,
+    "libcurl": "8.24.0"
+  },
+  {
+    "name": "Ubuntu 26.04, Clang 23, C++20, libcurl 8.24.0",
+    "runner": "ubuntu-26.04",
+    "compiler": "clang++-23",
+    "standard": 20,
+    "libcurl": "8.24.0"
+  },
+  {
+    "name": "Ubuntu 26.04, Clang 23, C++23, libcurl 8.24.0",
+    "runner": "ubuntu-26.04",
+    "compiler": "clang++-23",
+    "standard": 23,
+    "libcurl": "8.24.0",
+    "pull-request": true
+  },
+  {
+    "name": "Rocky Linux 9, libcurl from vcpkg",
+    "runner": "ubuntu-24.04",
+    "container": "rockylinux:9@sha256:03303863808e9cd79f0c58c833db3e5f9cde9f2abe16804a267b05dc54af86e4",
+    "compiler": "g++",
+    "standard": 17,
+    "libcurl": "vcpkg",
+    "triplet": "x64-linux-release"
+  },
+  {
+    "name": "Debian 12",
+    "runner": "ubuntu-24.04",
+    "container": "debian:12@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75",
+    "compiler": "g++",
+    "standard": 17,
+    "libcurl": "system"
+  },
+  {
+    "name": "Debian 13",
+    "runner": "ubuntu-24.04",
+    "container": "debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2",
+    "compiler": "g++",
+    "standard": 17,
+    "libcurl": "system"
+  },
+  {
+    "name": "Alpine 3.23",
+    "runner": "ubuntu-24.04",
+    "container": "alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2",
+    "compiler": "g++",
+    "standard": 17,
+    "libcurl": "system",
+    "pull-request": true
+  },
+  {
+    "name": "macOS 15, Xcode 16.4",
+    "runner": "macos-15",
+    "xcode": "16.4",
+    "compiler": "clang++",
+    "standard": 17,
+    "libcurl": "system",
+    "pull-request": true
+  },
+  {
+    "name": "macOS 26, Xcode 26.6",
+    "runner": "macos-26",
+    "xcode": "26.6",
+    "compiler": "clang++",
+    "standard": 17,
+    "libcurl": "system"
+  },
+  {
+    "name": "Windows Server 2022, Visual Studio 2022",
+    "runner": "windows-2022",
+    "generator": "Visual Studio 17 2022",
+    "standard": 17,
+    "libcurl": "vcpkg",
+    "triplet": "x64-windows",
+    "pull-request": true
+  },
+  {
+    "name": "Windows Server 2025, Visual Studio 2026",
+    "runner": "windows-2025",
+    "generator": "Visual Studio 18 2026",
+    "standard": 17,
+    "libcurl": "vcpkg",
+    "triplet": "x64-windows"
+  },
+  {
+    "name": "Windows 11 on Arm, Visual Studio 2026",
+    "runner": "windows-11-arm",
+    "generator": "Visual Studio 18 2026",
+    "standard": 17,
+    "libcurl": "vcpkg",
+    "triplet": "arm64-windows"
+  }
+]

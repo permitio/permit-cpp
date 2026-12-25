@@ -46,7 +46,9 @@ class ConsumerError(Exception):
 def run(*command: str | Path, env: dict[str, str] | None = None) -> None:
     """Runs a command and shows it. A failure stops everything."""
     print("+", *command, flush=True)
-    subprocess.run(command, check=True, env={**os.environ, **(env or {})})
+    # CMake would take an empty CMAKE_GENERATOR for a name.
+    given = {name: value for name, value in os.environ.items() if value}
+    subprocess.run(command, check=True, env={**given, **(env or {})})
 
 
 def build(source: Path, folder: Path, *options: str, env: dict[str, str] | None = None) -> None:

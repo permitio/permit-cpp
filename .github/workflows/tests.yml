@@ -18,46 +18,228 @@ defaults:
     shell: bash --noprofile --norc -euo pipefail {0}
 
 jobs:
-  build:
-    name: Build and test with ${{ matrix.compiler }}
+  # The first job that fails stops all others. This job has the right to do that, so it runs no code
+  # of the repository. The gate does not wait for it, and it ends when the gate starts.
+  stop:
+    name: Stop at the first failure
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        compiler: [g++-13, clang++-18]
-    env:
-      CXX: ${{ matrix.compiler }}
+    timeout-minutes: 90
+    permissions:
+      actions: write
+    steps:
+      - name: Watch the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          while sleep 20; do
+            if ! state=$(gh api --paginate "$RUN/attempts/$ATTEMPT/jobs?per_page=100" --jq '
+              .jobs[] | if .conclusion == "failure" or .conclusion == "timed_out" then "failed"
+                elif .name == "CI" and (.status == "in_progress" or .status == "completed")
+                  then "done"
+                else empty end'); then
+              echo 'The list of jobs did not come. Trying again.'
+            elif [[ $state == *failed* ]]; then
+              echo 'A job failed, so the others stop now.'
+              # The token of a pull request from a fork can only read.
+              gh api --silent --method POST "$RUN/cancel" ||
+                echo '::warning::The other jobs go on, because this token cannot stop them.'
+              exit
+            elif [[ $state == *done* ]]; then
+              exit
+            fi
+          done
+
+  rows:
+    name: Choose the systems
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rows: ${{ steps.choose.outputs.rows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Qt development libraries
+      - id: choose
+        run: bash .github/scripts/build-rows.sh
+
+  build:
+    name: ${{ matrix.name }}
+    needs: rows
+    runs-on: ${{ matrix.runner }}
+    # Each container in build-rows.json has a digest, and ci.test.ts checks that.
+    container: ${{ matrix.container }} # zizmor: ignore[unpinned-images]
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.rows.outputs.rows) }}
+    # Windows also has another Bash, which only this short name leaves aside.
+    defaults:
+      run:
+        shell: bash
+    env:
+      CMAKE_GENERATOR: ${{ matrix.generator }}
+      CXX: ${{ matrix.compiler }}
+      LIBCURL: ${{ matrix.libcurl }}
+      STANDARD: ${{ matrix.standard }}
+      TRIPLET: ${{ matrix.triplet }}
+    steps:
+      - name: Install Git and Bash in the container
+        if: matrix.container
+        shell: sh
         run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y \
-            ninja-build qt6-base-dev libxkbcommon-dev zlib1g-dev
-      - name: Build with warnings as errors and verify the installed SDK
-        run: bash .github/scripts/build.sh
-      - name: Compile the README example against the installed SDK
-        run: bash .github/scripts/check-example.sh
-      - name: Run offline tests and require complete results
-        run: |
-          ctest --test-dir build --output-on-failure --no-tests=error --timeout 60 \
-            --output-junit "$RUNNER_TEMP/tests.xml"
-          bash .github/scripts/check-tests.sh "$RUNNER_TEMP/tests.xml"
-      - name: Retain the test report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          set -eu
+          if command -v apk; then
+            apk add --no-cache bash git
+          elif command -v dnf; then
+            dnf install --assumeyes git
+          else
+            apt-get update
+            apt-get install --yes --no-install-recommends ca-certificates git
+          fi
+          # The files belong to another user than the one of the container.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: tests-${{ matrix.compiler }}
-          path: ${{ runner.temp }}/tests.xml
-          if-no-files-found: error
-          retention-days: 7
-          overwrite: true
+          persist-credentials: false
+      - name: Select Xcode
+        if: matrix.xcode
+        env:
+          XCODE: ${{ matrix.xcode }}
+        run: |
+          sudo xcode-select --switch "/Applications/Xcode_$XCODE.app"
+          clang++ --version
+      - name: Install the compiler and the packages
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/install-linux.sh
+      - name: Restore libcurl
+        if: matrix.libcurl != 'system'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/libcurl
+            .cache/vcpkg/archives
+          key: >-
+            libcurl-${{ matrix.runner }}-${{ matrix.triplet || matrix.libcurl }}-${{
+            hashFiles('.github/scripts/install-libcurl.sh', '.github/vcpkg/vcpkg.json') }}
+      - name: Build libcurl
+        if: matrix.libcurl != 'system' && matrix.libcurl != 'vcpkg'
+        run: bash .github/scripts/install-libcurl.sh
+      - name: Install libcurl with vcpkg
+        if: matrix.libcurl == 'vcpkg'
+        run: bash .github/scripts/install-vcpkg.sh
+      # The tests play their cases with a Python that is newer than the one of the system.
+      - if: matrix.python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build, test and install
+        run: bash .github/scripts/build-and-test.sh
+
+  sanitize:
+    name: Sanitizers (${{ matrix.preset }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        preset: [asan, tsan]
+    env:
+      CXX: clang++-23
+      PRESET: ${{ matrix.preset }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/install-linux.sh
+      - run: cmake --preset "$PRESET"
+      - run: cmake --build --preset "$PRESET" --parallel 4
+      - run: ctest --preset "$PRESET" --stop-on-failure
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CXX: g++-13
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/install-linux.sh
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: pip install --require-hashes --requirement .github/python/requirements.txt
+      - run: bash .github/scripts/coverage.sh
+
+  lint:
+    name: Static analysis, generated files and API reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/install-linux.sh
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Compare the generated files with the specs
+        run: |
+          python3 -B api-specs/kit.py check
+          python3 -B api-specs/kit.py models --check
+          python3 -B api-specs/kit.py cases --check
+      - name: Test the spec kit and the emitter of the models
+        run: |
+          python3 -B -m unittest discover -s api-specs/tests -t api-specs
+          PYTHONPATH=api-specs python3 -B -m unittest discover -s tests/emitter
+      - name: Compare the public API with the last one, and test the documents
+        run: python3 -B -m unittest discover -s tests/docs -p '*_test.py'
+      - name: Compare the copies of other projects with their checksums
+        run: python3 -B scripts/check_third_party.py
+      - name: Build the API reference without a warning
+        run: |
+          bash .github/scripts/install-doxygen.sh
+          bash scripts/reference.sh
+      - name: Run clang-tidy
+        run: |
+          pip install --require-hashes --requirement .github/python/requirements.txt
+          cmake -S . -B build/lint -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          run-clang-tidy -quiet -j 4 -p build/lint "$PWD/(examples|src|tests)/"
+
+  package:
+    name: Install the archive as a customer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CXX: g++-13
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash .github/scripts/install-linux.sh
+      - run: bash scripts/rehearse.sh
+
+  fuzz:
+    name: Fuzz
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CXX: clang++-23
+      SECONDS_EACH: '60'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/install-linux.sh
+      - run: bash .github/scripts/fuzz.sh
 
   quality:
-    name: Check formatting, generated sources and workflow tooling
+    name: Check formatting, pinned files and workflow tooling
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -82,11 +264,7 @@ jobs:
       - name: Run lint, formatting, type and security checks
         run: node_modules/.bin/prek run --all-files --show-diff-on-failure
       - name: Test workflow behavior
-        run: |
-          report="$RUNNER_TEMP/workflow-tests.xml"
-          node --test --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=junit --test-reporter-destination="$report" .github/scripts/*.test.ts
-          bash .github/scripts/check-tests.sh "$report"
+        run: pnpm run test
 
   workflows:
     name: Audit Actions with online checks
@@ -137,7 +315,18 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [build, quality, workflows, review, scan]
+    needs:
+      - rows
+      - build
+      - sanitize
+      - coverage
+      - lint
+      - package
+      - fuzz
+      - quality
+      - workflows
+      - review
+      - scan
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
