@@ -237,6 +237,11 @@ class CurlTransport::Slot {
       set(easy, CURLOPT_PROXY_CAINFO, settings.ca_file->c_str());
       trust_no_folder(easy, CURLOPT_CAPATH);
       trust_no_folder(easy, CURLOPT_PROXY_CAPATH);
+      // On Windows, libcurl asks if a certificate was revoked. An authority of a company often
+      // publishes no list of those. A certificate that is on a list is still refused.
+      constexpr auto best_effort = static_cast<long>(CURLSSLOPT_REVOKE_BEST_EFFORT);
+      set(easy, CURLOPT_SSL_OPTIONS, best_effort);
+      set(easy, CURLOPT_PROXY_SSL_OPTIONS, best_effort);
     }
     // A proxy never gets the API key in its CONNECT, and its headers are none of the reply.
     set(easy, CURLOPT_HEADEROPT, static_cast<long>(CURLHEADER_SEPARATE));

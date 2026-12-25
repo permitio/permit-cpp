@@ -142,6 +142,9 @@ const permit::Client client(options);
 The file takes the place of the certificates of the system, for the Permit API too. So put the
 public ones into it as well. With the libcurl of macOS, it adds to those of the system.
 
+On Windows, libcurl also checks if a certificate was revoked. With `ca_file`, it accepts one whose
+authority publishes no list of revoked certificates, or a list that cannot be reached.
+
 The client follows no redirect, so set the final address. Use `https:` for a PDP on another machine,
 because each request holds the API key. [The HTTP client](http-client.md) has more about
 connections, proxies and limits.
