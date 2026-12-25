@@ -22,6 +22,12 @@ endif()
 
 add_executable(consumer main.cpp)
 target_link_libraries(consumer PRIVATE Permit::Permit)
+# The headers of the SDK may not give a customer a warning.
+if(MSVC)
+  target_compile_options(consumer PRIVATE /W4 /WX)
+else()
+  target_compile_options(consumer PRIVATE -Wall -Wextra -Werror)
+endif()
 install(TARGETS consumer)
 
 enable_testing()

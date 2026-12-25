@@ -212,6 +212,34 @@ TEST(JsonTest, AMovedValueLeavesNull) {
   EXPECT_EQ(source.dump(), "[1]");
 }
 
+TEST(JsonTest, AMoveReplacesAValueOfAnyType) {
+  const Json values =
+      Json::parse(R"([null,true,1.50,"a text with more than 23 characters",[1],{"a":1}])");
+  for (const Json& before : values.as_array()) {
+    for (const Json& after : values.as_array()) {
+      SCOPED_TRACE(before.dump() + " becomes " + after.dump());
+      Json target = before;
+      Json source = after;
+      target = std::move(source);
+      EXPECT_EQ(target, after);
+      // NOLINTNEXTLINE(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
+      EXPECT_TRUE(source.is_null());
+    }
+  }
+}
+
+TEST(JsonTest, AMoveToItselfKeepsTheValue) {
+  const Json values =
+      Json::parse(R"([true,1.50,"a text with more than 23 characters",[1],{"a":1}])");
+  for (const Json& before : values.as_array()) {
+    Json value = before;
+    // Compilers warn about a move to itself if they see it.
+    Json& same = value;
+    value = std::move(same);
+    EXPECT_EQ(value, before);
+  }
+}
+
 TEST(JsonTest, WhatIsWrittenCanBeRead) {
   const std::string text =
       R"({"a":[1,-2.50,1e3,999999999999999999999999999999,true,false,null,"b"],"c":{"d":{}}})";

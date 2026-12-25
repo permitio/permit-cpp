@@ -578,9 +578,12 @@ class Json {
   Json(std::initializer_list<Json>) = delete;
   Json(const Json&) = default;
   Json& operator=(const Json& other) { return *this = Json(other); }
-  Json(Json&& other) noexcept : value_(std::exchange(other.value_, {})) {}
+  Json(Json&& other) noexcept {
+    value_.swap(other.value_);
+  }
   Json& operator=(Json&& other) noexcept {
-    value_ = std::exchange(other.value_, {});
+    Json taken(std::move(other));
+    value_.swap(taken.value_);
     return *this;
   }
   ~Json() = default;

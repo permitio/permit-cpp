@@ -101,10 +101,14 @@ class Json {
   /// Shares the content of a list or an object. `other` can be a part of this value.
   Json& operator=(const Json& other) { return *this = Json(other); }
   /// Leaves null in `other`.
-  Json(Json&& other) noexcept : value_(std::exchange(other.value_, {})) {}
+  Json(Json&& other) noexcept {
+    // Not std::exchange: GCC 12 and later wrongly warn that its result is not initialized.
+    value_.swap(other.value_);
+  }
   /// Leaves null in `other`.
   Json& operator=(Json&& other) noexcept {
-    value_ = std::exchange(other.value_, {});
+    Json taken(std::move(other));
+    value_.swap(taken.value_);
     return *this;
   }
   /// Lets go of the content.
