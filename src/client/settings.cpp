@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "core/url.h"
+#include "json/body.h"
 #include "json/number.h"
 #include "json/text.h"
 
@@ -76,6 +77,11 @@ void check_default_tenant(const std::optional<std::string>& tenant) {
   if (!tenant) return;
   if (is_blank(*tenant)) refuse(name, "is blank. With std::nullopt there is no default tenant");
   if (!is_valid_utf8(*tenant)) refuse(name, "is not valid UTF-8");
+}
+
+/// Refuses a context that no check could send.
+void check_context(const JsonObject& context) {
+  static_cast<void>(write_body("ClientOptions", JsonObject{{"context", context}}, Numbers::any));
 }
 
 void check_ca_file(const std::optional<std::string>& path) {
@@ -194,6 +200,7 @@ Settings read_settings(const ClientOptions& options, const Environment& environm
   settings.scope = options.scope;
   check_default_tenant(options.default_tenant);
   settings.default_tenant = options.default_tenant;
+  check_context(options.context);
   settings.context = options.context;
 
   if (options.wait_for_sync) {

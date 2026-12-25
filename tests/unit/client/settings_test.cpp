@@ -218,6 +218,21 @@ TEST(SettingsTest, NoDefaultTenantIsPossible) {
             "ClientOptions::default_tenant is not valid UTF-8");
 }
 
+TEST(SettingsTest, ChecksTheContext) {
+  ClientOptions good = with_key();
+  good.context = {{"site", "north"}, {"level", 1e300}};
+  EXPECT_EQ(read(good).context, good.context);
+
+  EXPECT_EQ(refusal_after([](ClientOptions& options) {
+              options.context = {{"site", JsonObject{{"name", "hidden\xFF"}}}};
+            }),
+            "ClientOptions: context.site.name is not valid UTF-8");
+  Json deep;
+  for (int level = 0; level < 200; ++level) deep = JsonArray{deep};
+  EXPECT_THAT(refusal_after([&](ClientOptions& options) { options.context = {{"site", deep}}; }),
+              StartsWith("ClientOptions: context is too deep. At most 200 levels"));
+}
+
 TEST(SettingsTest, ReadsTheUserAndThePasswordOfAProxy) {
   ClientOptions options = with_key();
   options.proxy = "http://us%2Der:p%40ss%3Aw@proxy.test:3128/";
