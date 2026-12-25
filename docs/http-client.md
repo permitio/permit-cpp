@@ -34,7 +34,8 @@ same attempt.
 
 libcurl looks a name up in a thread of its own, because the system has no way to stop a lookup. If
 the time limit or `close()` ends the call before the lookup, this thread stays until the system
-gives up. So don't unload a library that holds the SDK while the program goes on.
+gives up. So don't unload a library that holds the SDK while the program goes on. A libcurl that is
+built with c-ares, such as the one of Alpine, needs no such thread.
 
 ## What is sent again
 

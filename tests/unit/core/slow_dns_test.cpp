@@ -1,3 +1,4 @@
+#include <curl/curl.h>
 #include <gtest/gtest.h>
 #include <chrono>
 #include <optional>
@@ -27,14 +28,23 @@ std::optional<NoReply::Cause> call_slow_host(CurlTransport& transport,
   return std::nullopt;
 }
 
-TEST(SlowDnsTest, ANameLookupEndsAtTheTimeLimit) {
+class SlowDnsTest : public testing::Test {
+ protected:
+  void SetUp() override {
+    if (curl_version_info(CURLVERSION_NOW)->ares != nullptr) {
+      GTEST_SKIP() << "this libcurl looks names up with c-ares, which never calls getaddrinfo";
+    }
+  }
+};
+
+TEST_F(SlowDnsTest, ANameLookupEndsAtTheTimeLimit) {
   CurlTransport transport({});
   const auto start = Deadline::Clock::now();
   EXPECT_EQ(call_slow_host(transport, 300ms, {}), NoReply::Cause::timeout);
   EXPECT_LT(Deadline::Clock::now() - start, 1s);
 }
 
-TEST(SlowDnsTest, ACloseEndsANameLookup) {
+TEST_F(SlowDnsTest, ACloseEndsANameLookup) {
   CurlTransport transport({});
   Lifetime lifetime;
   const auto start = Deadline::Clock::now();

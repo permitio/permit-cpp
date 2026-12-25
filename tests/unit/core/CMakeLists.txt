@@ -36,7 +36,7 @@ endif()
 if(TARGET permit_slow_dns)
   add_executable(permit_slow_dns_tests slow_dns_test.cpp)
   permit_internal_program(permit_slow_dns_tests)
-  target_link_libraries(permit_slow_dns_tests PRIVATE GTest::gtest_main)
+  target_link_libraries(permit_slow_dns_tests PRIVATE CURL::libcurl GTest::gtest_main)
   add_dependencies(permit_slow_dns_tests permit_slow_dns)
   add_test(NAME permit_slow_dns_tests COMMAND permit_slow_dns_tests)
   set_tests_properties(
