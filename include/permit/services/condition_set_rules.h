@@ -18,7 +18,8 @@ class Caller;
 }
 
 /// The page and the filters of ConditionSetRulesService::list and ConditionSetRulesService::all. A
-/// filter that is not set, which is `std::nullopt`, does not filter.
+/// filter that is not set, which is `std::nullopt`, does not filter. A blank one throws
+/// std::invalid_argument.
 struct ConditionSetRuleListOptions {
   /// The first page is 1.
   int page = 1;

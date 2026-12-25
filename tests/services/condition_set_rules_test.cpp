@@ -25,13 +25,14 @@ std::string rule_json(const std::string& resource_set) {
          "updated_at": "2026-01-01T00:00:00Z"})";
 }
 
-// The API decides what an empty key means. Without the filter it would list the rules of all sets.
-TEST_F(ConditionSetRulesServiceTest, ListSendsAnEmptyFilter) {
-  server.then(200, "[]");
+// Without the filter, the API would list the rules of all sets.
+TEST_F(ConditionSetRulesServiceTest, ABlankFilterThrowsBeforeTheLoop) {
   ConditionSetRuleListOptions options;
   options.user_set = "";
-  EXPECT_THAT(client.condition_set_rules().list(options).items, IsEmpty());
-  EXPECT_EQ(server.only_request().line, "GET /v2/facts/p/e/set_rules?user_set=&page=1");
+  EXPECT_THAT([&] { static_cast<void>(client.condition_set_rules().all(options)); },
+              ThrowsMessage<std::invalid_argument>(
+                  "list_set_permissions: user_set is blank. Give it a value, or leave it out"));
+  EXPECT_THAT(server.requests(), IsEmpty());
 }
 
 TEST_F(ConditionSetRulesServiceTest, CreateReturnsEveryRuleOfTheReply) {

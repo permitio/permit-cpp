@@ -13,9 +13,9 @@ namespace routes = detail::routes;
 
 Call list_call(const ConditionSetRuleListOptions& options) {
   Call call = Call::in_scope(routes::list_set_permissions);
-  call.query.add("permission", options.permission)
-      .add("resource_set", options.resource_set)
-      .add("user_set", options.user_set);
+  call.query.add_key("permission", options.permission)
+      .add_key("resource_set", options.resource_set)
+      .add_key("user_set", options.user_set);
   return call;
 }
 

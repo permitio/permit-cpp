@@ -17,7 +17,7 @@ Call list_call(const RoleListOptions& options) {
   Call call = Call::in_scope(routes::list_roles);
   call.query.add_attributes(options.attributes)
       .add_flag("include_total_count", options.include_total_count)
-      .add("search", options.search);
+      .add_key("search", options.search);
   return call;
 }
 

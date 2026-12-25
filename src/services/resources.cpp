@@ -16,7 +16,7 @@ Call list_call(const ResourceListOptions& options) {
   call.query.add_attributes(options.attributes)
       .add_flag("include_built_in", options.include_built_in)
       .add_flag("include_total_count", options.include_total_count)
-      .add("search", options.search);
+      .add_key("search", options.search);
   return call;
 }
 

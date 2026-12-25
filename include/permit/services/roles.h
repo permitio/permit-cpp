@@ -20,7 +20,7 @@ class Caller;
 }
 
 /// The page and the filters of RolesService::list and RolesService::all. A filter that is not set,
-/// which is `std::nullopt`, does not filter.
+/// which is `std::nullopt`, does not filter. A blank one throws std::invalid_argument.
 struct RoleListOptions {
   /// The first page is 1.
   int page = 1;

@@ -34,7 +34,7 @@ TEST_F(GroupsServiceTest, TheUserComesBeforeTheGroup) {
           Field(&Received::line, "DELETE /v2/schema/p/e/groups/team%3Asupport/users/anna")));
 }
 
-TEST_F(GroupsServiceTest, ABlankTenantOrResourceIsRefusedBeforeTheLoop) {
+TEST_F(GroupsServiceTest, ABlankFilterIsRefusedBeforeTheLoop) {
   const GroupsService groups = client.groups();
   GroupListOptions of_a_tenant;
   of_a_tenant.tenant = "";
@@ -42,6 +42,9 @@ TEST_F(GroupsServiceTest, ABlankTenantOrResourceIsRefusedBeforeTheLoop) {
   GroupListOptions of_a_type;
   of_a_type.resource = " ";
   EXPECT_THROW(static_cast<void>(groups.all(of_a_type)), std::invalid_argument);
+  GroupListOptions with_a_text;
+  with_a_text.search = "";
+  EXPECT_THROW(static_cast<void>(groups.all(with_a_text)), std::invalid_argument);
   EXPECT_THAT(server.requests(), IsEmpty());
 }
 
@@ -68,7 +71,17 @@ TEST_F(GroupsServiceTest, JoinGroupIsSentOnlyOnceAfterAnUnclearFailure) {
   EXPECT_THAT(server.requests(), SizeIs(1));
 }
 
-TEST_F(GroupsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+TEST_F(GroupsServiceTest, ARoleOnABlankObjectIsNotSent) {
+  const GroupsService groups = client.groups();
+  const GroupAddRole role("editor", "", "document", "acme");
+  const auto is_refused = ThrowsMessage<std::invalid_argument>(
+      "GroupAddRole.resource_instance is blank. Give it a value");
+  EXPECT_THAT([&] { groups.assign_role_to_group("support", role); }, is_refused);
+  EXPECT_THAT([&] { groups.remove_role_from_group("support", role); }, is_refused);
+  EXPECT_THAT(server.requests(), IsEmpty());
+}
+
+TEST_F(GroupsServiceTest, AClosedClientDoesNotLookAtTheArguments) {
   const GroupsService groups = client.groups();
   client.close();
   GroupListOptions options;
@@ -76,6 +89,9 @@ TEST_F(GroupsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
   const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
   EXPECT_THAT([&] { static_cast<void>(groups.list(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(groups.all(options)); }, is_closed);
+  const GroupAddRole role("editor", "budget", "document", " ");
+  EXPECT_THAT([&] { groups.assign_role_to_group("support", role); }, is_closed);
+  EXPECT_THAT([&] { groups.remove_role_from_group("support", role); }, is_closed);
 }
 
 }  // namespace

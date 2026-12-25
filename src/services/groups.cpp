@@ -14,7 +14,7 @@ namespace routes = detail::routes;
 Call list_call(const GroupListOptions& options) {
   Call call = Call::in_scope(routes::list_direct_group);
   call.query.add_key("resource", options.resource)
-      .add("search", options.search)
+      .add_key("search", options.search)
       .add_key("tenant", options.tenant);
   return call;
 }
@@ -71,12 +71,14 @@ Paged<GroupUserRead> GroupsService::all_users(std::string_view group,
 
 GroupWithMembers GroupsService::assign_role_to_group(std::string_view group,
                                                      const GroupAddRole& role) const {
+  api_->require_open();
   Call call = Call::in_scope(routes::assign_role_to_group, {group});
   call.body = Codec<GroupAddRole>::write(role);
   return api_->read<GroupWithMembers>(call);
 }
 
 void GroupsService::remove_role_from_group(std::string_view group, const GroupAddRole& role) const {
+  api_->require_open();
   Call call = Call::in_scope(routes::remove_role_from_group, {group});
   call.body = Codec<GroupAddRole>::write(role);
   api_->run(call);

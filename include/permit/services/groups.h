@@ -18,17 +18,16 @@ class Caller;
 }
 
 /// The page and the filters of GroupsService::list and GroupsService::all. A filter that is not
-/// set, which is `std::nullopt`, does not filter.
+/// set, which is `std::nullopt`, does not filter. A blank one throws std::invalid_argument.
 struct GroupListOptions {
   /// The first page is 1.
   int page = 1;
   /// The number of groups on a page, at most 100. If it is not set, `list` reads 30, and `all`
   /// reads pages of 100.
   std::optional<int> per_page{};
-  /// Lists only the groups of one tenant, by its key or ID. A blank text throws.
+  /// Lists only the groups of one tenant, by its key or ID.
   std::optional<std::string> tenant{};
-  /// Lists only the groups of one resource type, by its key or ID, such as `group`. A blank text
-  /// throws.
+  /// Lists only the groups of one resource type, by its key or ID, such as `group`.
   ///
   /// The API answers with status 400 if the type has no role `member`, for example after its last
   /// group was deleted.
@@ -131,7 +130,8 @@ class GroupsService {
   /// assign_role_to_group().
   ///
   /// If the group does not have the role, the call either succeeds or throws NotFoundError,
-  /// depending on the roles of the other groups.
+  /// depending on the roles of the other groups. So it can throw also after an earlier attempt of
+  /// this call that removed the role.
   ///
   /// Throws NotFoundError if there is no such group, role or object.
   void remove_role_from_group(std::string_view group, const GroupAddRole& role) const;

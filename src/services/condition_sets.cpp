@@ -17,8 +17,8 @@ namespace routes = detail::routes;
 Call list_call(const ConditionSetListOptions& options) {
   Call call = Call::in_scope(routes::list_condition_sets);
   call.query.add_flag("include_total_count", options.include_total_count)
-      .add("search", options.search);
-  if (options.type) call.query.add("type", options.type->value());
+      .add_key("search", options.search);
+  if (options.type) call.query.add_key("type", options.type->value());
   return call;
 }
 
