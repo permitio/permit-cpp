@@ -71,6 +71,15 @@ test('the archive has the sources of the last commit, and the same bytes each ti
   assert.equal(read('dist/SHA256SUMS'), sums);
 });
 
+test('the checksum has the same line end on Windows', (context) => {
+  const { build, read, write } = sdk(context);
+  const sum = 'a'.repeat(64);
+  write('bin/cmake', `#!/usr/bin/env bash\nprintf '${sum}  %s\\r\\n' "\${@: -1}"\n`, 0o700);
+  const done = build();
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(read('dist/SHA256SUMS'), `${sum}  permit-cpp-1.2.0.tar.gz\n`);
+});
+
 test('a file that nobody listed, a missing one and a wrong version stop the build', (context) => {
   for (const [name, text, reason] of [
     ['src/core/notes.md', 'text\n', /has other files/u],

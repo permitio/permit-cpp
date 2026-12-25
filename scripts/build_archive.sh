@@ -35,5 +35,6 @@ if ! diff scripts/archive-files.txt - <<<"$files"; then
   fail 'The archive has other files than the sources and scripts/archive-files.txt.'
 fi
 
-(cd dist && cmake -E sha256sum "$name.tar.gz" >SHA256SUMS)
+# On Windows, CMake ends the line with a carriage return, which would belong to the name.
+(cd dist && cmake -E sha256sum "$name.tar.gz" | tr -d '\r' >SHA256SUMS)
 echo "Built dist/$name.tar.gz"

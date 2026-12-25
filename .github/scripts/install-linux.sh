@@ -28,8 +28,8 @@ alpine)
   ;;
 rocky)
   dnf install --assumeyes --setopt=install_weak_deps=False \
-    cmake gcc-c++ glibc-langpack-de jq kernel-headers make openssl perl-core pkgconf-pkg-config \
-    python3.11 tar unzip xz zip
+    cmake diffutils gcc-c++ glibc-langpack-de gzip jq kernel-headers make openssl perl-core \
+    pkgconf-pkg-config python3.11 tar unzip xz zip
   ;;
 debian | ubuntu)
   packages=(ca-certificates cmake locales make openssl python3)
