@@ -18,6 +18,7 @@ import os
 import platform
 import re
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
@@ -261,7 +262,11 @@ def main() -> int:
             print(f"::error::{error}", file=sys.stderr)
             return 1
         except subprocess.CalledProcessError as error:
-            print(f"::error::The way '{options.way}' failed: {error}", file=sys.stderr)
+            print(
+                f"::error::The way '{options.way}' failed with exit code {error.returncode} of this"
+                f" command: {shlex.join(map(str, error.cmd))}",
+                file=sys.stderr,
+            )
             return 1
     return 0
 
