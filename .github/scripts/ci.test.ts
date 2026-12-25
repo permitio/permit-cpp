@@ -173,12 +173,32 @@ test('every row is complete, and has a name of its own', () => {
   }
 });
 
-test('the oldest libcurl of the rows is the one that CMake asks for', () => {
-  const [, asked = ''] = /find_package\(CURL ([\d.]+) /u.exec(
+/** Returns the oldest version of a library that CMake takes, with three numbers. */
+function oldest(library: string) {
+  const asked = new RegExp(`find_package\\(${library} (\\d+\\.\\d+)(\\.\\d+)? `, 'u').exec(
     readFileSync('CMakeLists.txt', 'utf8'),
-  ) ?? ['', ''];
+  );
+  assert.ok(asked, library);
+  return `${asked[1]}${asked[2] ?? '.0'}`;
+}
+
+test('the oldest libcurl of the rows is the one that CMake asks for', () => {
   const built = rows.map(({ libcurl }) => libcurl).filter((version) => /^\d/u.test(version));
-  assert.equal(built.toSorted()[0], `${asked}.0`);
+  assert.equal(built.toSorted()[0], oldest('CURL'));
+});
+
+test('the vcpkg port asks for the versions that CMake asks for', () => {
+  // Without them, vcpkg takes those of the baseline of a customer, which can be too old.
+  const { dependencies } = JSON.parse(
+    readFileSync('ports/permitio-permit-cpp/vcpkg.json', 'utf8'),
+  ) as { dependencies: { name: string; host?: boolean; 'version>='?: string }[] };
+  assert.deepEqual(
+    dependencies.filter(({ host }) => host !== true),
+    [
+      { name: 'curl', 'version>=': oldest('CURL') },
+      { name: 'nlohmann-json', 'version>=': oldest('nlohmann_json') },
+    ],
+  );
 });
 
 test('every action is pinned, and no checkout keeps its token', () => {
