@@ -38,7 +38,9 @@ Query& Query::add(std::string_view name, const std::optional<std::string>& value
 }
 
 Query& Query::add_key(std::string_view name, const std::optional<std::string>& value) {
-  if (value) require_text(operation_, name, *value);
+  if (value && is_blank(*value)) {
+    refuse(operation_, name, " is blank. Give it a value, or leave it out");
+  }
   return add(name, value);
 }
 

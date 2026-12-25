@@ -47,10 +47,11 @@ TEST(QueryTest, KeepsTheOrderAndLeavesOutWhatIsNotSet) {
 
 TEST(QueryTest, RefusesWhatTheApiWouldReadAsNothing) {
   Query query("list_users");
+  const std::string hint = " is blank. Give it a value, or leave it out";
   EXPECT_THAT([&] { query.add_key("role", " "); },
-              ThrowsMessage<std::invalid_argument>("list_users: role is blank"));
+              ThrowsMessage<std::invalid_argument>("list_users: role" + hint));
   EXPECT_THAT([&] { query.add_keys("user", {{"a", ""}}); },
-              ThrowsMessage<std::invalid_argument>("list_users: user is blank"));
+              ThrowsMessage<std::invalid_argument>("list_users: user" + hint));
   EXPECT_THAT([&] { query.add_keys("user", std::vector<std::string>{}); },
               ThrowsMessage<std::invalid_argument>(
                   "list_users: user is empty. Leave it out to get everything"));
@@ -113,7 +114,7 @@ TEST(CallTest, HasItsTargetAndItsKeys) {
 TEST(CallTest, TheQueryOfACallNamesItsOperation) {
   Call call = Call::in_scope(route, {"ann"});
   EXPECT_THAT([&] { call.query.add_key("role", ""); },
-              ThrowsMessage<std::invalid_argument>("get_user: role is blank"));
+              ThrowsMessage<std::invalid_argument>(HasSubstr("get_user: role is blank")));
 }
 
 }  // namespace

@@ -24,12 +24,14 @@ class Query {
  public:
   explicit Query(std::string_view operation) : operation_(operation) {}
 
-  /// Adds a text as it is. An empty one is sent.
+  /// Adds a text as it is. Only for a parameter where a blank text means something, such as the
+  /// role of the users without a role.
   Query& add(std::string_view name, const std::optional<std::string>& value);
-  /// Adds a key or an ID. Refuses a blank one.
+  /// Adds a filter: a key, an ID, a text to search for or the value of an enum. Refuses a blank
+  /// one: a caller whose lookup found nothing must not get everything.
   Query& add_key(std::string_view name, const std::optional<std::string>& value);
-  /// Adds the parameter once for each key. Refuses a blank one and an empty list: a caller that
-  /// looked the keys up and found none must not get everything.
+  /// Adds the parameter once for each key. Refuses a blank one and an empty list, for the same
+  /// reason.
   Query& add_keys(std::string_view name, const std::optional<std::vector<std::string>>& values);
   Query& add_number(std::string_view name, const std::optional<std::int64_t>& value);
   /// Adds `name=true`, or nothing for false, which is the default of every flag of the API.
