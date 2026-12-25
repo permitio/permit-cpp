@@ -42,8 +42,12 @@ inline std::string text_of(const char* text) {
 ///                        {"address", permit::JsonObject{{"city", "Oslo"}}}};
 ///
 /// A list and an object inside another one need their type name: braces alone do not compile,
-/// because `{"a"}` could be a list or a text. A value does not change after it was made, and copies
-/// share their content. A number keeps its digits, so a large integer from the API stays exact.
+/// because `{"a"}` could be a list or a text. A list that is the only item of a list needs a Json
+/// around it, as in `JsonArray{Json(JsonArray{1, 2})}`: without it, some compilers, such as Clang
+/// before version 20, make the list `[1,2]` and not `[[1,2]]`.
+///
+/// A value does not change after it was made, and copies share their content. A number keeps its
+/// digits, so a large integer from the API stays exact.
 class Json {
   template <class N>
   static constexpr bool is_integer =

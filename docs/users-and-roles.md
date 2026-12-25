@@ -113,6 +113,9 @@ if (level != stored.attributes.end()) {
   stay.
 - `as_int64`, `as_string` and the others throw a `std::logic_error` if the value is something else.
   `type` says what it is.
+- For a list that is the only item of a list, write
+  `permit::JsonArray{permit::Json(permit::JsonArray{1, 2})}`. Without `permit::Json`, some
+  compilers, such as Clang before version 20, make the list `[1,2]` and not `[[1,2]]`.
 - `permit::Json::parse` reads a JSON text, and `dump` writes one.
 - A number has to fit into 64 bits. Send a longer one as a text.
 

@@ -57,6 +57,13 @@ TEST(JsonTest, AListAndAnObjectInsideHaveTheirTypeNames) {
   EXPECT_EQ(value.dump(), R"({"active":true,"none":null,"owner":{"team":"core"},"tags":["a"]})");
 }
 
+// Without the Json in the middle, compilers do not agree.
+TEST(JsonTest, AListWithOneListKeepsBothLevels) {
+  EXPECT_EQ(Json(JsonArray{Json(JsonArray{1, 2})}).dump(), "[[1,2]]");
+  const JsonObject member = {{"points", JsonArray{Json(JsonArray{})}}};
+  EXPECT_EQ(Json(member).dump(), R"({"points":[[]]})");
+}
+
 TEST(JsonTest, TypeSaysWhatTheValueIs) {
   EXPECT_EQ(Json().type(), Json::Type::null);
   EXPECT_EQ(Json(nullptr).type(), Json::Type::null);
