@@ -171,15 +171,14 @@ jobs:
         run: python3 -B -m unittest discover --failfast -s tests/docs -p '*_test.py'
       - name: Compare the copies of other projects with their checksums
         run: python3 -B scripts/check_third_party.py
+      - run: bash .github/scripts/install-doxygen.sh
       - name: Build the API reference without a warning
-        run: |
-          bash .github/scripts/install-doxygen.sh
-          bash scripts/reference.sh
+        run: bash scripts/reference.sh
       - name: Run clang-tidy
         run: |
           pip install --require-hashes --requirement .github/python/requirements.txt
           cmake -S . -B build/lint -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-          run-clang-tidy -quiet -j 4 -p build/lint "$PWD/(examples|src|tests)/"
+          run-clang-tidy.py -quiet -j 4 -p build/lint "$PWD/(examples|src|tests)/"
 
   package:
     name: Install the archive as a customer

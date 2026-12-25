@@ -239,6 +239,19 @@ test('every script that a workflow runs is there', () => {
   }
 });
 
+test('a script that changes the path or a variable ends its step', () => {
+  for (const { file, jobs: all } of workflows) {
+    for (const { run = '' } of Object.values(all).flatMap(({ steps = [] }) => steps)) {
+      // GitHub gives the change to the steps after this one, and not to the next line.
+      for (const line of run.trimEnd().split('\n').slice(0, -1)) {
+        const [script = ''] = /\.github\/scripts\/[\w-]+\.sh/u.exec(line) ?? [];
+        const text = script === '' ? '' : readFileSync(script, 'utf8');
+        assert.doesNotMatch(text, /GITHUB_(?:ENV|PATH)/u, `${file}: ${line}`);
+      }
+    }
+  }
+});
+
 test('Dependabot updates every list of dependencies', () => {
   const config = parse(readFileSync('.github/dependabot.yml', 'utf8')) as {
     updates: { 'package-ecosystem': string; directory: string; cooldown: object }[];
