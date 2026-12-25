@@ -75,9 +75,13 @@ never edit them.
 
 - **Arguments.** A key is a `std::string_view`, and a model a `const` reference. The filters of a list
   are a struct with `page` and `per_page` first.
-- **Query.** `call.query.add` leaves out a value that is not set. Use `add_key` for a key, `add_keys`
-  for several, `add_flag` for a `bool`, and `add_attributes` for the attributes of the user. `add_keys`
-  refuses an empty list: a program that looked for keys and found none must not get everything.
+- **Query.** `call.query.add` leaves out a value that is not set. Use `add_key` for each filter that
+  is a text, `add_keys` for several, `add_flag` for a `bool`, and `add_attributes` for the attributes
+  of the user. `add_key` refuses a blank text and `add_keys` an empty list: a program that looked for
+  a key and found none must not get everything. Use `add` for a text only if a blank one means
+  something, as `role` of the users does.
+- **Body.** The generated code refuses what `refuses` of a field in `ir.json` lists. It knows
+  `blank` of a text. For another one, `kit.py models` stops, and the emitter needs code for it.
 - **Reply.** `read` returns a model, a list or a map, and `run` ignores the body. A method that needs
   the status uses `send` and `decode`.
 - **Pages.** `all` reads pages of 100. Give another number as its third argument only if the API takes

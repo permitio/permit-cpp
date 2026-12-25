@@ -84,6 +84,7 @@ for (const permit::RoleAssignmentRead& held : client.role_assignments().all(opti
 }
 ```
 
-**An empty list throws** a `std::invalid_argument`, and so does a blank key. If your lookup found no
-tenants, the answer is that there are no role assignments, and not all of them. Leave the filter out
-only if you want everything.
+**An empty list throws** a `std::invalid_argument`, and so does a blank text, also as `search`. If
+your lookup found no tenants, the answer is that there are no role assignments, and not all of them.
+Leave the filter out only if you want everything. The only filter that can be empty is `role` of
+`users()` and `tenants()`: it lists the users without a role.

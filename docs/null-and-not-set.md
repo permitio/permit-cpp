@@ -26,6 +26,9 @@ client.users().update("alice", changes);  // The email is not set, so it stays a
 - **`changes.email = {}` does not compile**, because it could mean an empty value or none.
 - **An empty list, object or text is a value.** It is sent, and replaces what is stored. A role with
   an empty `permissions` has no permissions afterwards.
+- **A tenant and a resource instance can't be blank** in a request that gives or takes away a role,
+  and in an invite. The call throws a `std::invalid_argument` and sends nothing, because a role
+  without its object would be a role in the whole tenant. The doc of such a member says it.
 - **`is_set()`, `is_null()` and `value()`** say what a field holds.
 
 A few requests have a field that the API always needs, and that can be null, such as those of
@@ -68,7 +71,7 @@ A list or an object in a reply is empty if there is nothing in it, so you can al
 ## In a filter
 
 `std::nullopt` does not filter, and is what each filter has at the start. A filter that is an empty
-list or a blank key throws a `std::invalid_argument`. So a lookup of yours that found nothing never
+list or a blank text throws a `std::invalid_argument`. So a lookup of yours that found nothing never
 lists everything. [Lists](lists.md#filters) has a sample.
 
 ## In attributes

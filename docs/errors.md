@@ -90,7 +90,7 @@ not hide them. Nothing is sent:
 
 | Exception | Examples |
 | --- | --- |
-| `std::invalid_argument` | A blank key, a filter that is an empty list, a text that is not valid UTF-8, or a setting that is not valid |
+| `std::invalid_argument` | A blank key or filter, a filter that is an empty list, a text that is not valid UTF-8, or a setting that is not valid |
 | `std::logic_error` | A call on a closed client, or a wait for a change without the setting `facts_via_pdp` |
 
 `std::invalid_argument` derives from `std::logic_error`, so catch it first if you handle both. A key
