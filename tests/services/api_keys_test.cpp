@@ -2,19 +2,67 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <string>
+#include <vector>
+
+#include <permit/errors.h>
 
 #include "support/service_test.h"
 
 namespace permit::test {
 namespace {
 
-using testing::IsEmpty;
+using testing::ElementsAre;
+using testing::Field;
+using testing::SizeIs;
 
 using ApiKeysServiceTest = ServiceTest;
 
-TEST_F(ApiKeysServiceTest, ComesFromTheClientWithoutARequest) {
-  static_cast<void>(client.api_keys());
-  EXPECT_THAT(server.requests(), IsEmpty());
+constexpr const char* key_json = R"({
+  "id": "1", "organization_id": "o", "owner_type": "member", "secret": "the secret of the key",
+  "created_at": "2026-01-01T00:00:00Z"
+})";
+
+TEST_F(ApiKeysServiceTest, AllReadsToTheFirstEmptyPage) {
+  server.then(200, std::string(R"({"data": [)") + key_json + "]}").then(200, R"({"data": []})");
+  ApiKeyListOptions options;
+  options.object_type = ApiKeyObjectType::env;
+  std::vector<std::string> ids;
+  for (const ApiKeyRead& key : client.api_keys().all(options)) ids.push_back(key.id);
+  EXPECT_THAT(ids, ElementsAre("1"));
+  EXPECT_EQ(server.requests().at(1).line, "GET /v2/api-key?object_type=env&page=2&per_page=100");
+}
+
+TEST_F(ApiKeysServiceTest, NoCallLooksTheScopeUp) {
+  ClientOptions own = options(server);
+  own.scope.reset();
+  const ApiKeysService keys = Client(own).api_keys();
+  server.then(200, R"({"data": []})")
+      .then(200, key_json)
+      .then(200, key_json)
+      .then(200, key_json)
+      .then(204, "")
+      .then(200, key_json);
+  static_cast<void>(keys.list());
+  static_cast<void>(keys.get("1"));
+  static_cast<void>(keys.get_environment_key("shop", "dev"));
+  keys.create(ApiKeyCreate("o"));
+  keys.remove("1");
+  keys.rotate_secret("1");
+  EXPECT_THAT(server.requests(),
+              ElementsAre(Field(&Received::line, "GET /v2/api-key?page=1"),
+                          Field(&Received::line, "GET /v2/api-key/1"),
+                          Field(&Received::line, "GET /v2/api-key/shop/dev"),
+                          Field(&Received::line, "POST /v2/api-key"),
+                          Field(&Received::line, "DELETE /v2/api-key/1"),
+                          Field(&Received::line, "POST /v2/api-key/1/rotate-secret")));
+}
+
+// Each rotation revokes the secret of the one before, and nobody saw the first one.
+TEST_F(ApiKeysServiceTest, RotateSecretIsSentOnceWithoutAReply) {
+  server.then_drop();
+  EXPECT_THROW(client.api_keys().rotate_secret("1"), ConnectionError);
+  EXPECT_THAT(server.requests(), SizeIs(1));
 }
 
 }  // namespace
