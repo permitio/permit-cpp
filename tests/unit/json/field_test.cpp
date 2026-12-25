@@ -47,14 +47,19 @@ TEST(FieldTest, NullIsSetAndHasNoValue) {
   EXPECT_EQ(field.value(), std::nullopt);
 }
 
-TEST(FieldTest, ResetMakesItNotSet) {
+TEST(FieldTest, ResetMakesAValueNotSet) {
   ClearableField<std::string> field;
   field = "a";
   field.reset();
   EXPECT_FALSE(field.is_set());
   EXPECT_EQ(field.value(), std::nullopt);
+}
+
+TEST(FieldTest, ResetMakesNullNotSet) {
+  ClearableField<std::string> field;
   field = nullptr;
   field.reset();
+  EXPECT_FALSE(field.is_set());
   EXPECT_FALSE(field.is_null());
 }
 

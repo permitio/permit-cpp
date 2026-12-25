@@ -86,7 +86,9 @@ INSTANTIATE_TEST_SUITE_P(
 TEST(RedactorTest, HidesEveryFormOfASecret) {
   const Redactor redactor({"pass\n\"w\xC3\xB6rd\"/1"});
   EXPECT_EQ(redactor.clean("a pass\n\"w\xC3\xB6rd\"/1 b"), "a [REDACTED] b");
-  EXPECT_EQ(redactor.clean(R"(a pass\n\"wörd\"/1 b)"), "a [REDACTED] b");
+  // Not in the macro: the preprocessor of Visual C++ makes a wrong text of these backslashes there.
+  const std::string escaped = R"(a pass\n\"wörd\"/1 b)";
+  EXPECT_EQ(redactor.clean(escaped), "a [REDACTED] b");
   EXPECT_EQ(redactor.clean("a pass%0A%22w%C3%B6rd%22%2F1 b"), "a [REDACTED] b");
   EXPECT_EQ(redactor.clean("a pass \"w\xC3\xB6rd\"/1 b"), "a [REDACTED] b");
 }

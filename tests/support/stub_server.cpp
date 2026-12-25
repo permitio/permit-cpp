@@ -46,7 +46,7 @@ int poll_all(std::vector<pollfd>& all) {
 }
 void do_not_block(Handle handle) {
   u_long on = 1;
-  ioctlsocket(handle, FIONBIO, &on);
+  ioctlsocket(handle, static_cast<long>(FIONBIO), &on);
 }
 bool would_block() { return WSAGetLastError() == WSAEWOULDBLOCK; }
 

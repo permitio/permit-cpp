@@ -29,11 +29,6 @@ using testing::Optional;
 using testing::UnorderedElementsAre;
 using namespace std::chrono_literals;
 
-/// An error of a lookup that every thread can tell from others.
-std::exception_ptr error_with(const std::string& text) {
-  return std::make_exception_ptr(std::runtime_error(text));
-}
-
 /// Returns the project, or the text of the error.
 std::string project_of(ScopeSource& source, const Deadline& deadline, const Lifetime& lifetime,
                        const ScopeSource::Lookup& look_up) {
@@ -48,6 +43,13 @@ std::string project_of(ScopeSource& source, const Deadline& deadline, const Life
 
 /// One thread that looks the scope up, and others that wait for it.
 struct ScopeSourceTest : testing::Test {
+  /// Returns an error of a lookup, which lives until all threads have ended. The thread sanitizer
+  /// does not see how the C++ library counts the users of an error, so it would take the end of an
+  /// error in one thread for a race with a thread that read it.
+  std::exception_ptr error_with(const std::string& text) {
+    return errors.emplace_back(std::make_exception_ptr(std::runtime_error(text)));
+  }
+
   /// Starts the thread that sends, and returns when its lookup runs. The lookup ends with `end`
   /// after release().
   void start_lookup(const ScopeSource::Lookup& end) {
@@ -101,6 +103,7 @@ struct ScopeSourceTest : testing::Test {
   std::atomic<bool> released{false};
   std::atomic<std::size_t> entered{0};
   std::size_t started = 0;
+  std::vector<std::exception_ptr> errors{};
   std::vector<std::thread> threads{};
 
  protected:
@@ -125,9 +128,9 @@ TEST_F(ScopeSourceTest, KeepsTheFirstAnswer) {
 }
 
 TEST_F(ScopeSourceTest, KeepsNoFailure) {
-  EXPECT_EQ(
-      project_of(source, Deadline(1s), *first, [] { return CallFailed{error_with("status 401")}; }),
-      "status 401");
+  EXPECT_EQ(project_of(source, Deadline(1s), *first,
+                       [this] { return CallFailed{error_with("status 401")}; }),
+            "status 401");
   EXPECT_EQ(project_of(source, Deadline(1s), *first, [] { return Scope("p"); }), "p");
 }
 
@@ -141,7 +144,7 @@ TEST_F(ScopeSourceTest, ManyThreadsShareOneLookup) {
 }
 
 TEST_F(ScopeSourceTest, EveryWaiterGetsTheErrorOfTheServer) {
-  start_lookup([] { return CallFailed{error_with("status 401")}; });
+  start_lookup([this] { return CallFailed{error_with("status 401")}; });
   for (std::size_t i = 0; i < waiters.size(); ++i) start_waiter(60s, first);
   release();
   EXPECT_EQ(sender, "status 401");
@@ -150,7 +153,7 @@ TEST_F(ScopeSourceTest, EveryWaiterGetsTheErrorOfTheServer) {
 }
 
 TEST_F(ScopeSourceTest, OneWaiterAsksAgainAfterACallerThatGaveUp) {
-  start_lookup([] { return CallFailed{error_with("its own time limit"), true}; });
+  start_lookup([this] { return CallFailed{error_with("its own time limit"), true}; });
   for (std::size_t i = 0; i < waiters.size(); ++i) start_waiter(60s, first);
   release();
   EXPECT_EQ(sender, "its own time limit");
@@ -159,7 +162,7 @@ TEST_F(ScopeSourceTest, OneWaiterAsksAgainAfterACallerThatGaveUp) {
 }
 
 TEST_F(ScopeSourceTest, OnlyAWaiterWithTimeForAnotherAttemptAsksAgain) {
-  start_lookup([] { return CallFailed{error_with("status 503"), false, 30s}; });
+  start_lookup([this] { return CallFailed{error_with("status 503"), false, 30s}; });
   waiters.resize(2);
   start_waiter(20s, first);
   start_waiter(60s, first);
@@ -170,7 +173,7 @@ TEST_F(ScopeSourceTest, OnlyAWaiterWithTimeForAnotherAttemptAsksAgain) {
 }
 
 TEST_F(ScopeSourceTest, AWaiterAsksAgainAfterAnyOtherException) {
-  start_lookup([]() -> Scope { throw std::runtime_error("no memory"); });
+  start_lookup([this]() -> Scope { std::rethrow_exception(error_with("no memory")); });
   waiters.resize(1);
   start_waiter(60s, first);
   release();
