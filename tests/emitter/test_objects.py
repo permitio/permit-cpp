@@ -125,6 +125,39 @@ class RequestTest(unittest.TestCase):
         self.assertIn("The call throws std::invalid_argument if it is not set:", _struct(pet))
         self.assertEqual(_writes(pet), ['out.add_required("a", value.a);'])
 
+    def test_a_text_that_says_what_is_sent_is_enough(self) -> None:
+        text = "Leave it out for a stray. The SDK then sends null."
+        pet = model("Pet", "request", field("a", required=True, nullable=True, doc=text))
+        self.assertIn(f"  /// {text}\n  Field<std::string> a{{}};", _struct(pet))
+
+    def test_a_key_that_is_blank_is_refused_before_it_is_written(self) -> None:
+        blank: dict[str, Any] = {"refuses": ["blank"]}
+        null: dict[str, Any] = {"nullable": True}
+        pet = model(
+            "Pet",
+            "request",
+            field("a", required=True, **blank),
+            field("b", **blank, **null),
+            field("c", required=True, **blank, **null),
+            field("d", required=True, clears=True, **blank, **null),
+            required_arguments=["a"],
+        )
+        says = "A blank one throws std::invalid_argument."
+        self.assertEqual(files(pet)["objects.h"].count(says), 4)
+        self.assertEqual(
+            _writes(pet),
+            [
+                'out.require_text("a", value.a);',
+                'out.add("a", value.a);',
+                'out.require_text("b", value.b);',
+                'out.add("b", value.b);',
+                'out.require_text("c", value.c);',
+                'out.add_or_null("c", value.c);',
+                'out.require_text("d", value.d);',
+                'out.add_required("d", value.d);',
+            ],
+        )
+
     def test_the_one_flag_that_the_api_needs_is_sent_as_false(self) -> None:
         flag = field("no_direct_roles_on_object", {"kind": "boolean"}, default=False)
         text = files(model("RoleDerivationSettings", "both", flag))
@@ -308,8 +341,15 @@ class StopTest(unittest.TestCase):
             files(model("Pet", "request", field("a", required=True)))
 
     def test_a_value_that_the_sdk_has_to_refuse(self) -> None:
-        with self.assertRaisesRegex(ValueError, "Pet.a refuses a value"):
-            files(model("Pet", "request", field("a", refuses=["a blank text"])))
+        tags = {"kind": "list", "items": TEXT}
+        for refused in (
+            field("a", refuses=["colon"]),
+            field("a", refuses=["blank", "empty"]),
+            field("a", tags, refuses=["blank"]),
+            field("a", secret=True, refuses=["blank"]),
+        ):
+            with self.assertRaisesRegex(ValueError, "Pet.a refuses a value"):
+                files(model("Pet", "request", refused))
 
     def test_two_equal_names(self) -> None:
         with self.assertRaisesRegex(ValueError, "Pet would have the name b twice"):

@@ -180,7 +180,7 @@ def _codec_of_object(model: Object) -> Iterator[list[str]]:
         yield [
             f"Json Codec<{name}>::write(const {name}& value) {{",
             f'  ObjectWriter out("{name}");',
-            *(f"  {member.write}" for member in model.by_json_name),
+            *(f"  {line}" for member in model.by_json_name for line in member.write),
             "  return out.finish();",
             "}",
         ]

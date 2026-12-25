@@ -168,6 +168,36 @@ TEST(ObjectWriterTest, ARequiredFieldThatClearsHasToBeSet) {
   EXPECT_EQ(out.finish().dump(), R"({"email":"a","key":null})");
 }
 
+TEST(ObjectWriterTest, AKeyIsNotBlank) {
+  const ObjectWriter out("Thing");
+  for (const std::string blank : {"", " \t", "\xC2\xA0"}) {
+    Field<std::string> field;
+    field = blank;
+    ClearableField<std::string> clearable;
+    clearable = blank;
+    EXPECT_THAT([&] { out.require_text("key", blank); },
+                ThrowsMessage<std::invalid_argument>("Thing.key is blank. Give it a value"));
+    EXPECT_THAT([&] { out.require_text("key", field); },
+                ThrowsMessage<std::invalid_argument>("Thing.key is blank. Give it a value, or "
+                                                     "leave it out"));
+    EXPECT_THAT([&] { out.require_text("key", clearable); },
+                ThrowsMessage<std::invalid_argument>("Thing.key is blank. Give it a value, or "
+                                                     "nullptr to clear it"));
+  }
+}
+
+TEST(ObjectWriterTest, AKeyCanBeNotSetOrNull) {
+  const ObjectWriter out("Thing");
+  ClearableField<std::string> cleared;
+  cleared = nullptr;
+  Field<std::string> field;
+  EXPECT_NO_THROW(out.require_text("key", cleared));
+  EXPECT_NO_THROW(out.require_text("key", field));
+  field = " a";
+  EXPECT_NO_THROW(out.require_text("key", field));
+  EXPECT_NO_THROW(out.require_text("key", std::string("a")));
+}
+
 TEST(ObjectWriterTest, WritesNullOrAnotherValueForWhatIsNotSet) {
   Field<bool> flag;
   Field<std::string> text;

@@ -15,6 +15,8 @@
 #include <permit/secret.h>
 #include <permit/timestamp.h>
 
+#include "json/text.h"
+
 namespace permit::detail {
 
 /// A reply that is not what the operation returns. The Caller makes the public error of it. what()
@@ -155,7 +157,7 @@ class ObjectReader {
 /// Writes the fields of one object.
 class ObjectWriter {
  public:
-  /// `model` is for the text of add_required.
+  /// `model` is for the texts of add_required and require_text.
   explicit ObjectWriter(std::string_view model) : model_(model) {}
 
   template <class T>
@@ -188,11 +190,24 @@ class ObjectWriter {
   void add_or(std::string_view name, const Field<T, Clearable>& field, const T& otherwise) {
     members_.emplace(name, Codec<T>::write(field.value().value_or(otherwise)));
   }
+  /// For a key or an ID, before it is added: throws std::invalid_argument for a blank one. A
+  /// field that is not set, or null, passes.
+  void require_text(std::string_view name, const std::string& text) const {
+    if (is_blank(text)) refuse_blank(name, "Give it a value");
+  }
+  template <bool Clearable>
+  void require_text(std::string_view name, const Field<std::string, Clearable>& field) const {
+    constexpr std::string_view what_to_do =
+        Clearable ? "Give it a value, or nullptr to clear it" : "Give it a value, or leave it out";
+    if (field.value() && is_blank(*field.value())) refuse_blank(name, what_to_do);
+  }
   [[nodiscard]] Json finish() { return std::move(members_); }
 
  private:
   /// Throws "UserInviteUpdate.key is not set. Assign a value, or nullptr to clear it".
   [[noreturn]] void refuse_unset(std::string_view name) const;
+  /// Throws such as "UserRoleCreate.tenant is blank. Give it a value, or leave it out".
+  [[noreturn]] void refuse_blank(std::string_view name, std::string_view what_to_do) const;
 
   std::string_view model_;
   JsonObject members_;

@@ -40,6 +40,7 @@ _SAYS = {
     ("ProxyConfigUpdate", "auth_mechanism"): _MECHANISM,
 }
 _EARLY_ACCESS = "Early access: it can change in any version."
+_NOT_BLANK = "A blank one throws std::invalid_argument."
 
 # Fields without a text in the spec, whose name alone says too little.
 _WITHOUT_A_TEXT = {
@@ -92,8 +93,8 @@ class Member:
     doc: str
     read: str
     """The statement that reads it from `in` into `value`."""
-    write: str
-    """The statement that writes it from `value` to `out`."""
+    write: tuple[str, ...]
+    """The statements that write it from `value` to `out`."""
     argument: bool = False
     """The constructor takes it."""
     hidden: bool = False
@@ -236,9 +237,9 @@ class _Planner:
     def _given(self, model: Json, field: Json) -> Member:
         """Describes a field of a model that is sent, and maybe also returned."""
         where, key = f"{model['name']}.{field['name']}", (model["name"], field["name"])
-        if field["refuses"]:
-            raise ValueError(f"{where} refuses a value, and no code does that.")
         kind, name = self._kind(model, field), names.identifier(field["sdk_name"])
+        if field["refuses"] and (field["refuses"] != ["blank"] or kind != "std::string"):
+            raise ValueError(f"{where} refuses a value, and no code does that.")
         argument = field["name"] in model["required_arguments"]
         method, more, says = "add", "", self._default_of(model, field)
         if argument:
@@ -255,9 +256,15 @@ class _Planner:
         elif field["required"]:
             if not field["nullable"]:
                 raise ValueError(f"{where} is required, but no argument of the constructor.")
-            method, says = "add_or_null", "Sent as null if it is not set."
+            method = "add_or_null"
+            says = "" if "then sends null" in field["doc"] else "Sent as null if it is not set."
         elif field["clears"] and key not in _SAYS and "null to clear" not in field["doc"]:
             says = " ".join(filter(None, [says, "`nullptr` clears it."]))
+        write = f'out.{method}("{field["name"]}", value.{name}{more});'
+        checks: list[str] = []
+        if field["refuses"]:
+            says = " ".join(filter(None, [says, _NOT_BLANK]))
+            checks = [f'out.require_text("{field["name"]}", value.{name});']
         declared, start = f"{'ClearableField' if field['clears'] else 'Field'}<{kind}>", "{}"
         if argument:
             declared, start = kind, self._empty(kind) if _is_returned(model) else ""
@@ -273,7 +280,7 @@ class _Planner:
             start=start,
             doc=self._text_of(field, says),
             read=read,
-            write=f'out.{method}("{field["name"]}", value.{name}{more});',
+            write=(*checks, write),
             argument=argument,
             hidden=field["secret"] or field["redacted"],
         )
@@ -298,7 +305,7 @@ class _Planner:
             start=start,
             doc=self._text_of(field, ""),
             read=f'in.{method}("{field["name"]}", value.{name});',
-            write="",
+            write=(),
             hidden=field["secret"] or field["redacted"],
         )
 

@@ -887,8 +887,10 @@ ErrorDetails Codec<ErrorDetails>::read(const Json& json, const Where& /*where*/)
 Json Codec<GroupAddRole>::write(const GroupAddRole& value) {
   ObjectWriter out("GroupAddRole");
   out.add("resource", value.resource);
+  out.require_text("resource_instance", value.resource_instance);
   out.add("resource_instance", value.resource_instance);
   out.add("role", value.role);
+  out.require_text("tenant", value.tenant);
   out.add("tenant", value.tenant);
   return out.finish();
 }
@@ -1606,8 +1608,10 @@ Json Codec<ResourceUpdate>::write(const ResourceUpdate& value) {
 
 Json Codec<RoleAssignmentCreate>::write(const RoleAssignmentCreate& value) {
   ObjectWriter out("RoleAssignmentCreate");
+  out.require_text("resource_instance", value.resource_instance);
   out.add("resource_instance", value.resource_instance);
   out.add("role", value.role);
+  out.require_text("tenant", value.tenant);
   out.add("tenant", value.tenant);
   out.add("user", value.user);
   return out.finish();
@@ -1693,8 +1697,10 @@ RoleAssignmentRead Codec<RoleAssignmentRead>::read(const Json& json, const Where
 
 Json Codec<RoleAssignmentRemove>::write(const RoleAssignmentRemove& value) {
   ObjectWriter out("RoleAssignmentRemove");
+  out.require_text("resource_instance", value.resource_instance);
   out.add("resource_instance", value.resource_instance);
   out.add("role", value.role);
+  out.require_text("tenant", value.tenant);
   out.add("tenant", value.tenant);
   out.add("user", value.user);
   return out.finish();
@@ -1822,8 +1828,10 @@ Json Codec<TenantUpdate>::write(const TenantUpdate& value) {
 
 Json Codec<UserRoleCreate>::write(const UserRoleCreate& value) {
   ObjectWriter out("UserRoleCreate");
+  out.require_text("resource_instance", value.resource_instance);
   out.add("resource_instance", value.resource_instance);
   out.add("role", value.role);
+  out.require_text("tenant", value.tenant);
   out.add("tenant", value.tenant);
   return out.finish();
 }
@@ -1873,9 +1881,11 @@ Json Codec<UserInviteCreate>::write(const UserInviteCreate& value) {
   out.add_or_null("first_name", value.first_name);
   out.add_or_null("key", value.key);
   out.add_or_null("last_name", value.last_name);
+  out.require_text("resource_instance_id", value.resource_instance_id);
   out.add_or_null("resource_instance_id", value.resource_instance_id);
   out.add("role_id", value.role_id);
   out.add("status", value.status);
+  out.require_text("tenant_id", value.tenant_id);
   out.add("tenant_id", value.tenant_id);
   return out.finish();
 }
@@ -1906,9 +1916,11 @@ Json Codec<UserInviteUpdate>::write(const UserInviteUpdate& value) {
   out.add_required("first_name", value.first_name);
   out.add_required("key", value.key);
   out.add_required("last_name", value.last_name);
+  out.require_text("resource_instance_id", value.resource_instance_id);
   out.add_required("resource_instance_id", value.resource_instance_id);
   out.add("role_id", value.role_id);
   out.add("status", value.status);
+  out.require_text("tenant_id", value.tenant_id);
   out.add("tenant_id", value.tenant_id);
   return out.finish();
 }
@@ -1942,8 +1954,10 @@ UserRead Codec<UserRead>::read(const Json& json, const Where& /*where*/) {
 
 Json Codec<UserRoleRemove>::write(const UserRoleRemove& value) {
   ObjectWriter out("UserRoleRemove");
+  out.require_text("resource_instance", value.resource_instance);
   out.add("resource_instance", value.resource_instance);
   out.add("role", value.role);
+  out.require_text("tenant", value.tenant);
   out.add("tenant", value.tenant);
   return out.finish();
 }

@@ -696,8 +696,8 @@ struct ConditionSetCreate {
   /// The ID of the parent, not its key. The parent has the same type, and is for the same resource.
   /// Parent Condition Set.
   Field<std::string> parent_id{};
-  /// The key or ID of the resource. A resource set needs it. For ResourceSets, the id of the base
-  /// resource.
+  /// The key or ID of the resource. A resource set needs it, and also the type `resourceset`. For
+  /// ResourceSets, the id of the base resource.
   Field<std::string> resource_id{};
   /// If you leave it out, the set is a user set. The type of the set: UserSet or ResourceSet.
   Field<ConditionSetType> type{};
@@ -1512,12 +1512,13 @@ struct GroupAddRole {
 
   /// The role key or id that will be assigned to the group.
   std::string role;
-  /// The key of the resource instance that the role is for, not its ID.
+  /// The key of the resource instance that the role is for, not its ID. A blank one throws
+  /// std::invalid_argument.
   std::string resource_instance;
   /// The resource key or id that the role belongs to.
   std::string resource;
   /// The group's tenant, by key or id. Not used: assigning or removing the role always acts in the
-  /// group's own tenant, whatever this field says.
+  /// group's own tenant, whatever this field says. A blank one throws std::invalid_argument.
   std::string tenant;
 };
 bool operator==(const GroupAddRole& left, const GroupAddRole& right);
@@ -3009,9 +3010,11 @@ struct RoleAssignmentCreate {
   std::string user;
   /// The resource instance the role is associated with (accepts either the resource instance id or
   /// key using this format resource_type:resource_instance)The resource instance will be implicitly
-  /// created if the tenant parameter is specified and the resource instance does not exist.
+  /// created if the tenant parameter is specified and the resource instance does not exist. A blank
+  /// one throws std::invalid_argument.
   Field<std::string> resource_instance{};
-  /// The tenant the role is associated with (accepts either the tenant id or the tenant key).
+  /// The tenant the role is associated with (accepts either the tenant id or the tenant key). A
+  /// blank one throws std::invalid_argument.
   Field<std::string> tenant{};
 };
 bool operator==(const RoleAssignmentCreate& left, const RoleAssignmentCreate& right);
@@ -3084,7 +3087,7 @@ bool operator==(const RoleAssignmentUser& left, const RoleAssignmentUser& right)
 bool operator!=(const RoleAssignmentUser& left, const RoleAssignmentUser& right);
 std::ostream& operator<<(std::ostream& out, const RoleAssignmentUser& value);
 
-/// Returned by RoleAssignmentsService::list or RoleAssignmentsService::list_detailed.
+/// Returned by RoleAssignmentsService::list_detailed.
 struct RoleAssignmentDetailedRead {
   /// Date and time when the role assignment was created (ISO_8601 format).
   Timestamp created_at{};
@@ -3109,8 +3112,8 @@ bool operator==(const RoleAssignmentDetailedRead& left, const RoleAssignmentDeta
 bool operator!=(const RoleAssignmentDetailedRead& left, const RoleAssignmentDetailedRead& right);
 std::ostream& operator<<(std::ostream& out, const RoleAssignmentDetailedRead& value);
 
-/// Returned by RoleAssignmentsService::assign, RoleAssignmentsService::list,
-/// RoleAssignmentsService::unassign and 2 more.
+/// Returned by RoleAssignmentsService::assign, RoleAssignmentsService::list or
+/// UsersService::assign_role.
 struct RoleAssignmentRead {
   /// Date and time when the role assignment was created (ISO_8601 format).
   Timestamp created_at{};
@@ -3155,10 +3158,12 @@ struct RoleAssignmentRemove {
   std::string role;
   /// The user the role will be unassigned from (accepts either the user id or the user key).
   std::string user;
-  /// The tenant the role is associated with (accepts either the tenant id or the tenant key).
+  /// The tenant the role is associated with (accepts either the tenant id or the tenant key). A
+  /// blank one throws std::invalid_argument.
   std::string tenant;
   /// The resource instance the role is associated with (accepts either the resource instance id or
-  /// key using this format resource_type:resource_instance).
+  /// key using this format resource_type:resource_instance). A blank one throws
+  /// std::invalid_argument.
   Field<std::string> resource_instance{};
 };
 bool operator==(const RoleAssignmentRemove& left, const RoleAssignmentRemove& right);
@@ -3420,9 +3425,11 @@ struct UserRoleCreate {
   std::string role;
   /// The resource instance the role is associated with (accepts either the resource instance id or
   /// key using this format resource_type:resource_instance)The resource instance will be implicitly
-  /// created if the tenant parameter is specified and the resource instance does not exist.
+  /// created if the tenant parameter is specified and the resource instance does not exist. A blank
+  /// one throws std::invalid_argument.
   Field<std::string> resource_instance{};
-  /// The tenant the role is associated with (accepts either the tenant id or the tenant key).
+  /// The tenant the role is associated with (accepts either the tenant id or the tenant key). A
+  /// blank one throws std::invalid_argument.
   Field<std::string> tenant{};
 };
 bool operator==(const UserRoleCreate& left, const UserRoleCreate& right);
@@ -3519,7 +3526,7 @@ struct UserInviteCreate {
   std::string email;
   /// The role of the user that is being invited.
   std::string role_id;
-  /// The tenant id of the user that is being invited.
+  /// The tenant id of the user that is being invited. A blank one throws std::invalid_argument.
   std::string tenant_id;
   /// The status of the user invite.
   UserInviteStatus status;
@@ -3533,7 +3540,9 @@ struct UserInviteCreate {
   /// The last name of the user that is being invited. Sent as null if it is not set. Printed as
   /// `[REDACTED]`.
   Field<std::string> last_name{};
-  /// The resource instance id of the user that is being invited. Sent as null if it is not set.
+  /// Leave it out for a role in the tenant. The SDK then sends null, because the API requires the
+  /// field. The resource instance id of the user that is being invited. A blank one throws
+  /// std::invalid_argument.
   Field<std::string> resource_instance_id{};
 };
 bool operator==(const UserInviteCreate& left, const UserInviteCreate& right);
@@ -3592,7 +3601,7 @@ struct UserInviteUpdate {
   std::string email;
   /// The role of the user that is being invited.
   std::string role_id;
-  /// The tenant id of the user that is being invited.
+  /// The tenant id of the user that is being invited. A blank one throws std::invalid_argument.
   std::string tenant_id;
   /// The status of the user invite.
   UserInviteStatus status;
@@ -3608,7 +3617,8 @@ struct UserInviteUpdate {
   /// is not set: assign a value, or `nullptr` to clear it. Printed as `[REDACTED]`.
   ClearableField<std::string> last_name{};
   /// The resource instance id of the user that is being invited. The call throws
-  /// std::invalid_argument if it is not set: assign a value, or `nullptr` to clear it.
+  /// std::invalid_argument if it is not set: assign a value, or `nullptr` to clear it. A blank one
+  /// throws std::invalid_argument.
   ClearableField<std::string> resource_instance_id{};
 };
 bool operator==(const UserInviteUpdate& left, const UserInviteUpdate& right);
@@ -3672,10 +3682,12 @@ struct UserRoleRemove {
 
   /// The role that will be unassigned (accepts either the role id or the role key).
   std::string role;
-  /// The tenant the role is associated with (accepts either the tenant id or the tenant key).
+  /// The tenant the role is associated with (accepts either the tenant id or the tenant key). A
+  /// blank one throws std::invalid_argument.
   std::string tenant;
   /// The resource instance the role is associated with (accepts either the resource instance id or
-  /// key using this format resource_type:resource_instance).
+  /// key using this format resource_type:resource_instance). A blank one throws
+  /// std::invalid_argument.
   Field<std::string> resource_instance{};
 };
 bool operator==(const UserRoleRemove& left, const UserRoleRemove& right);

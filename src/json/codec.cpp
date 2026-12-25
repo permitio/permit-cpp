@@ -58,4 +58,9 @@ void ObjectWriter::refuse_unset(std::string_view name) const {
                               " is not set. Assign a value, or nullptr to clear it");
 }
 
+void ObjectWriter::refuse_blank(std::string_view name, std::string_view what_to_do) const {
+  throw std::invalid_argument(
+      path_of(Where{model_, name}).append(" is blank. ").append(what_to_do));
+}
+
 }  // namespace permit::detail
