@@ -101,8 +101,8 @@ struct ClientOptions {
   std::optional<std::string> ca_file{};
   /// The URL of a proxy for the API, and for a PDP on another host. A PDP on localhost is always
   /// reached directly. It wins over the environment, also over NO_PROXY. A user name and a password
-  /// in it are percent-encoded. With an `http:` URL of the API or the PDP, the proxy sees the API
-  /// key.
+  /// in it are percent-encoded. Without a port, it is 1080, or 443 for an `https:` proxy. With an
+  /// `http:` URL of the API or the PDP, the proxy sees the API key.
   ///
   /// If it is not set, only `https:` URLs of other hosts use the proxy of the environment.
   std::optional<std::string> proxy{};

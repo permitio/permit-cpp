@@ -22,7 +22,8 @@ struct Failures {
   const Redactor& redactor;
   // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
   /// The call went to the PDP.
-  bool through_pdp;
+  bool through_pdp = false;
+  ProxyFrom proxy_from = ProxyFrom::nowhere;
 
   /// For a status outside of 200 to 299.
   [[noreturn]] void throw_status(const HttpReply& reply) const;

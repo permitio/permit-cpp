@@ -23,13 +23,22 @@ std::string server_of(const Failures& failures) {
   return start + failures.redactor.clean(failures.endpoint.address());
 }
 
-/// Returns what to do when no reply came.
-std::string what_to_check(const Failures& failures) {
+/// Returns what to check on the way to the server.
+std::string server_to_check(const Failures& failures) {
   if (!failures.through_pdp) return "Check the API URL, and that this machine can reach it";
   if (failures.endpoint.is_cloud_pdp()) return "Check that this machine can reach it";
   std::string check = "Check that the PDP is running, and that the PDP URL is right";
   if (failures.endpoint.is_loopback()) {
     check += ". Inside a container, localhost is that container and not its host";
+  }
+  return check;
+}
+
+/// Returns what to do when no reply came.
+std::string what_to_check(const Failures& failures) {
+  std::string check = server_to_check(failures);
+  if (failures.proxy_from == ProxyFrom::code) {
+    check += ". The call goes through ClientOptions::proxy, so check its host and its port too";
   }
   return check;
 }

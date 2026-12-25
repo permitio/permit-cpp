@@ -17,6 +17,7 @@ using detail::Endpoint;
 using detail::Failures;
 using detail::HttpReply;
 using detail::NoReply;
+using detail::ProxyFrom;
 using detail::Redactor;
 using detail::Resend;
 using detail::Route;
@@ -40,6 +41,7 @@ constexpr Route container_route{
 struct Server {
   Endpoint endpoint;
   bool is_pdp = false;
+  ProxyFrom proxy_from = ProxyFrom::nowhere;
 };
 Server api() {
   return {Endpoint::parse(Endpoint::Kind::api, "api_url", "https://api.permit.io/base"), false};
@@ -57,7 +59,7 @@ Server cloud_pdp() { return pdp("https://cloudpdp.api.permit.io"); }
 
 [[noreturn]] void fail(const NoReply& error, const Server& server) {
   const Redactor redactor({key});
-  Failures{get_user, server.endpoint, redactor, server.is_pdp}.throw_no_reply(
+  Failures{get_user, server.endpoint, redactor, server.is_pdp, server.proxy_from}.throw_no_reply(
       error, Deadline(std::chrono::seconds(30)));
 }
 
@@ -273,6 +275,20 @@ TEST(FailuresTest, NamesTheProxyThatWantsAPassword) {
             "get_user: no reply from the PDP at https://pdp.example.com (status 407 of the proxy)."
             " Check the user name and the password in ClientOptions::proxy, or in the variable"
             " https_proxy");
+}
+
+TEST(FailuresTest, NamesTheProxyOfTheCodeIfThereIsNoReply) {
+  const std::string hint =
+      ". The call goes through ClientOptions::proxy, so check its host and its port too";
+  Server server = api();
+  server.proxy_from = ProxyFrom::code;
+  EXPECT_EQ(message(NoReply(NoReply::Cause::not_sent, "connection refused"), server),
+            "get_user: no reply from the Permit API at https://api.permit.io (connection refused)."
+            " Check the API URL, and that this machine can reach it" +
+                hint);
+  EXPECT_THAT(message(NoReply(NoReply::Cause::timeout, "x"), server), HasSubstr(hint));
+  server.proxy_from = ProxyFrom::environment;
+  EXPECT_THAT(message(NoReply(NoReply::Cause::not_sent, "x"), server), Not(HasSubstr("proxy")));
 }
 
 TEST(FailuresTest, NamesTheClientThatWasClosed) {

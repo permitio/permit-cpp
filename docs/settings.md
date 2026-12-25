@@ -125,7 +125,8 @@ options.proxy = "http://reports:p%40ss@proxy.example.com:3128";
 const permit::Client client(options);
 ```
 
-The user name and the password are percent-encoded: this one is `p@ss`. The setting wins over the
+The user name and the password are percent-encoded: this one is `p@ss`. Always write the port:
+without one, libcurl uses 1080, or 443 for a proxy with an `https:` URL. The setting wins over the
 environment, also over `no_proxy`.
 
 The client always checks the certificate of an `https:` server, and no setting turns that off. If

@@ -294,7 +294,9 @@ Redactor HttpCaller::redactor_for(const Call& call) const {
 }
 
 Failures HttpCaller::failures_of(const Call& call, const Redactor& redactor) const {
-  return {call.route, endpoint_of(call), redactor, goes_to_pdp(call)};
+  const Endpoint& endpoint = endpoint_of(call);
+  return {call.route, endpoint, redactor, goes_to_pdp(call),
+          proxy_for(endpoint, !shared_->settings.proxy.empty())};
 }
 
 void HttpCaller::throw_no_reply(const Call& call, const NoReply& error,

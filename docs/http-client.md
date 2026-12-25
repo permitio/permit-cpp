@@ -74,6 +74,7 @@ An API URL on this machine connects directly too, unless `ClientOptions::proxy` 
   URL it sees everything. That is why the proxy of the environment is not used for `http:` URLs.
 - Write the user name and the password percent-encoded into the URL, such as
   `http://user:p%40ss@proxy.example.com:3128` for the password `p@ss`. No error shows them.
+- Always write the port. Without one, libcurl uses 1080, or 443 for a proxy with an `https:` URL.
 - A proxy that asks for a password gives a `ConnectionError` that says so.
 
 ## Closing and cancelling

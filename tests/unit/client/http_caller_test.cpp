@@ -181,6 +181,20 @@ TEST_F(HttpCallerInScopeTest, RefusesANumberThatTheApiCannotStore) {
 
 // ---- the target
 
+TEST_F(HttpCallerInScopeTest, AnErrorNamesTheProxyThatTheCallWentThrough) {
+  options.proxy = "http://proxy.test:3128";
+  options.pdp_url = "http://localhost:7766";
+  options.retry.max_retries = 0;
+  const NoReply refused(NoReply::Cause::not_sent, "refused");
+  caller();
+  api->then_throw(refused);
+  EXPECT_THAT([&] { caller()->run(Call::fact(routes::get_user, {"anna"})); },
+              ThrowsMessage<ConnectionError>(HasSubstr("ClientOptions::proxy")));
+  pdp->then_throw(refused);
+  EXPECT_THAT([&] { caller()->run(Call::to_pdp(routes::check)); },
+              ThrowsMessage<ConnectionError>(Not(HasSubstr("ClientOptions::proxy"))));
+}
+
 TEST_F(HttpCallerTest, ACheckGoesToThePdpWithoutAScope) {
   caller();
   pdp->then({200, "{}"});
