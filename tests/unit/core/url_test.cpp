@@ -42,7 +42,9 @@ std::optional<std::string> path_with(const std::string& key, bool through_pdp) {
     return expand(route, route.path, {key}, through_pdp);
   } catch (const std::invalid_argument& error) {
     EXPECT_THAT(error.what(), StartsWith("list_roles: user_id "));
-    if (key.size() > 3) EXPECT_THAT(error.what(), Not(HasSubstr(key)));
+    if (key.size() > 3) {
+      EXPECT_THAT(error.what(), Not(HasSubstr(key)));
+    }
     return std::nullopt;
   }
 }

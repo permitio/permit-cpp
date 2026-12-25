@@ -36,9 +36,10 @@ class CurlTransport final : public Transport {
   TransportSettings settings_;
   /// Guards both lists. A slot is destroyed after it left them, and without the mutex.
   std::mutex mutex_{};
+  // GCC needs the whole Slot for a `{}` here.
   /// The one that was used last is at the end.
-  Slots idle_{};
-  Slots busy_{};
+  Slots idle_;
+  Slots busy_;
 };
 
 /// Returns why a request got no reply. `timed_out` is what libcurl says, and `left` is the time

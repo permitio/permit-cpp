@@ -305,10 +305,10 @@ void HttpCaller::throw_no_reply(const Call& call, const NoReply& error,
   failures_of(call, redactor).throw_no_reply(error, deadline);
 }
 
-void HttpCaller::throw_unexpected(const Call& call, const Reply& reply,
-                                  std::string_view problem) const {
+UnexpectedResponseError HttpCaller::unexpected(const Call& call, const Reply& reply,
+                                               std::string_view problem) const {
   const Redactor redactor = redactor_for(call);
-  failures_of(call, redactor).throw_unexpected(reply.status, reply.request_id, problem);
+  return failures_of(call, redactor).unexpected(reply.status, reply.request_id, problem);
 }
 
 }  // namespace permit::detail

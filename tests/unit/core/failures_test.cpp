@@ -390,7 +390,7 @@ TEST(FailuresTest, AnUnexpectedReplyNamesTheProblem) {
   const Redactor redactor({key});
   const Server server = pdp();
   const Failures failures{get_user, server.endpoint, redactor, true};
-  EXPECT_THAT([&] { failures.throw_unexpected(200, "req-1", "Decision.allow is missing"); },
+  EXPECT_THAT([&] { throw failures.unexpected(200, "req-1", "Decision.allow is missing"); },
               ThrowsMessage<UnexpectedResponseError>(
                   "get_user: unexpected reply with status 200 from the PDP at"
                   " http://localhost:7766: Decision.allow is missing"));

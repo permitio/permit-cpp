@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <permit/client_options.h>
+#include <permit/errors.h>
 #include <permit/json.h>
 #include <permit/page.h>
 
@@ -92,16 +93,16 @@ class Caller : public std::enable_shared_from_this<Caller> {
                        [](const Json& json) { return Codec<T>::read(json, the_reply); });
   }
 
-  /// Reads a reply that send() returned with `read`, which takes the Json of its body. For a reply
-  /// that has to fit the call, such as one with as many entries as the call: `read` throws
+  /// Reads a reply that send() returned with `reader`, which takes the Json of its body. For a
+  /// reply that has to fit the call, such as one with as many entries as the call: `reader` throws
   /// InvalidReply for one that does not.
-  template <class Read>
-  [[nodiscard]] auto decode_with(const Call& call, const Reply& reply, Read read) const
-      -> decltype(read(Json())) {
+  template <class Reader>
+  [[nodiscard]] auto decode_with(const Call& call, const Reply& reply, Reader reader) const
+      -> decltype(reader(Json())) {
     try {
-      return read(read_body(reply.body));
+      return reader(read_body(reply.body));
     } catch (const InvalidReply& error) {
-      throw_unexpected(call, reply, error.what());
+      throw unexpected(call, reply, error.what());
     }
   }
 
@@ -125,8 +126,9 @@ class Caller : public std::enable_shared_from_this<Caller> {
     return page;
   }
 
-  [[noreturn]] virtual void throw_unexpected(const Call& call, const Reply& reply,
-                                             std::string_view problem) const = 0;
+  /// Returns the error for a reply that the SDK cannot use.
+  [[nodiscard]] virtual UnexpectedResponseError unexpected(const Call& call, const Reply& reply,
+                                                           std::string_view problem) const = 0;
 };
 
 }  // namespace permit::detail

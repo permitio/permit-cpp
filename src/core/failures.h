@@ -5,6 +5,8 @@
 #include <string>
 #include <string_view>
 
+#include <permit/errors.h>
+
 #include "core/deadline.h"
 #include "core/endpoint.h"
 #include "core/environment.h"
@@ -31,10 +33,11 @@ struct Failures {
   /// For a status outside of 200 to 299.
   [[noreturn]] void throw_status(const HttpReply& reply) const;
   [[noreturn]] void throw_no_reply(const NoReply& error, const Deadline& deadline) const;
-  /// For a good status and a reply that the SDK cannot use. `problem` is a text of the SDK, such as
-  /// `UserRead.key is missing`.
-  [[noreturn]] void throw_unexpected(int status, const std::optional<std::string>& request_id,
-                                     std::string_view problem) const;
+  /// Returns the error for a good status and a reply that the SDK cannot use. `problem` is a text
+  /// of the SDK, such as `UserRead.key is missing`.
+  [[nodiscard]] UnexpectedResponseError unexpected(int status,
+                                                   const std::optional<std::string>& request_id,
+                                                   std::string_view problem) const;
 };
 
 }  // namespace permit::detail

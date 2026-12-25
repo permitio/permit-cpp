@@ -203,7 +203,7 @@ void Failures::throw_status(const HttpReply& reply) const {
   const ErrorBody body = read_error_body(reply.body);
   ApiErrorDetails details = details_of(redactor, reply, body);
   if (reply.status >= 300 && reply.status < 400) {
-    throw_unexpected(reply.status, details.request_id,
+    throw unexpected(reply.status, details.request_id,
                      through_pdp
                          ? "it is a redirect, which the SDK does not follow. Check the PDP URL"
                          : "it is a redirect, which the SDK does not follow. Check the API URL");
@@ -252,7 +252,7 @@ void Failures::throw_no_reply(const NoReply& error, const Deadline& deadline) co
                              " (status 407 of the proxy). Check the user name and the password in "
                              "ClientOptions::proxy, or in the variable https_proxy"));
     case Cause::too_large:
-      throw_unexpected(error.status(), std::nullopt, error.what());
+      throw unexpected(error.status(), std::nullopt, error.what());
     case Cause::not_sent:
     case Cause::lost:
       break;
@@ -262,12 +262,13 @@ void Failures::throw_no_reply(const NoReply& error, const Deadline& deadline) co
                                     "). " + what_to_check(*this)));
 }
 
-void Failures::throw_unexpected(int status, const std::optional<std::string>& request_id,
-                                std::string_view problem) const {
+UnexpectedResponseError Failures::unexpected(int status,
+                                             const std::optional<std::string>& request_id,
+                                             std::string_view problem) const {
   std::string message = "unexpected reply with status " + std::to_string(status) + " from ";
   message.append(server_of(*this)).append(": ").append(redactor.clean(problem));
-  throw UnexpectedResponseError(std::string(route.operation), text_of(*this, message), status,
-                                clean(redactor, request_id));
+  return {std::string(route.operation), text_of(*this, message), status,
+          clean(redactor, request_id)};
 }
 
 }  // namespace permit::detail

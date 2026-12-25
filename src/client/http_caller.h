@@ -95,8 +95,8 @@ class HttpCaller final : public Caller {
   [[nodiscard]] Failures failures_of(const Call& call, const Redactor& redactor) const;
   [[noreturn]] void throw_no_reply(const Call& call, const NoReply& error,
                                    const Deadline& deadline) const;
-  [[noreturn]] void throw_unexpected(const Call& call, const Reply& reply,
-                                     std::string_view problem) const override;
+  [[nodiscard]] UnexpectedResponseError unexpected(const Call& call, const Reply& reply,
+                                                   std::string_view problem) const override;
 
   std::shared_ptr<const SharedParts> shared_;
   View view_;
