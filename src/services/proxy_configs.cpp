@@ -9,12 +9,14 @@
 #include "client/caller.h"
 #include "generated/codecs.h"
 #include "generated/routes.h"
+#include "json/text.h"
 
 namespace permit {
 namespace {
 
 using detail::Call;
 using detail::Codec;
+using detail::is_blank;
 namespace routes = detail::routes;
 
 std::string base64(std::string_view bytes) {
@@ -32,6 +34,29 @@ std::string base64(std::string_view bytes) {
     }
   }
   return text;
+}
+
+/// Throws if the proxy would have no credential to send. A user name or a password alone is one.
+void require_credential(std::string_view operation, const ProxyConfigSecret& secret) {
+  const auto refuse = [&](std::string_view problem) {
+    throw std::invalid_argument(
+        std::string(operation)
+            .append(": the secret ")
+            .append(problem)
+            .append(". For a proxy config without a credential, assign nullptr to secret and "
+                    "auth_mechanism"));
+  };
+  if (const auto& headers = secret.header_values()) {
+    if (headers->empty()) refuse("has no headers");
+    for (const auto& [name, value] : *headers) {
+      if (is_blank(value.reveal())) refuse("has a header with a blank value");
+    }
+  }
+  if (!secret.text()) return;
+  std::string text = secret.text()->reveal();
+  const std::size_t colon = text.find(':');
+  if (colon != std::string::npos) text.erase(colon, 1);
+  if (is_blank(text)) refuse("is blank");
 }
 
 /// Adds each form of the credential that a reply could repeat.
@@ -64,6 +89,7 @@ void require_mechanism(std::string_view operation, const ClearableField<AuthMech
 template <class Config>
 Call with_config(Call call, Config config) {
   if (const auto& secret = config.secret.value()) {
+    require_credential(call.route.operation, *secret);
     add_secrets(call, *secret);
     if (const auto& needed = secret->mechanism()) {
       if (!config.auth_mechanism.is_set()) config.auth_mechanism = *needed;

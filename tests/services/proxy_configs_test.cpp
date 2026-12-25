@@ -119,6 +119,42 @@ TEST_F(ProxyConfigsServiceTest, UpdateWithAStoredSecretKeepsTheMechanism) {
   EXPECT_EQ(server.requests().back().body, R"({"secret":"user:pw7"})");
 }
 
+// With such a secret, the proxy would call the service without a credential.
+TEST_F(ProxyConfigsServiceTest, RefusesABlankCredential) {
+  struct Each {
+    ProxyConfigSecret secret;
+    std::string problem;
+  };
+  const std::vector<Each> secrets{{ProxyConfigSecret::bearer(""), "is blank"},
+                                  {ProxyConfigSecret::bearer(" \n"), "is blank"},
+                                  {ProxyConfigSecret::basic("", ""), "is blank"},
+                                  {ProxyConfigSecret::basic(" ", " "), "is blank"},
+                                  {ProxyConfigSecret::stored(""), "is blank"},
+                                  {ProxyConfigSecret::headers({}), "has no headers"},
+                                  {ProxyConfigSecret::headers({{"X-Key", " "}, {"X-Region", "eu"}}),
+                                   "has a header with a blank value"}};
+  const ProxyConfigsService configs = client.proxy_configs();
+  for (const Each& each : secrets) {
+    const std::string message = ": the secret " + each.problem +
+                                ". For a proxy config without a credential, assign nullptr to "
+                                "secret and auth_mechanism";
+    EXPECT_THAT([&] { configs.create(stripe(each.secret)); },
+                ThrowsMessage<std::invalid_argument>("create_proxy_config" + message));
+    EXPECT_THAT([&] { configs.update("stripe", change_to(each.secret)); },
+                ThrowsMessage<std::invalid_argument>("update_proxy_config" + message));
+  }
+  EXPECT_THAT(server.requests(), IsEmpty());
+}
+
+// Some services take a key as the user name, and others take it as the password.
+TEST_F(ProxyConfigsServiceTest, SendsAUserNameOrAPasswordAlone) {
+  server.then(200, proxy_config_json).then(200, proxy_config_json);
+  client.proxy_configs().update("stripe", change_to(ProxyConfigSecret::basic("k7", "")));
+  EXPECT_EQ(server.requests().back().body, R"({"auth_mechanism":"Basic","secret":"k7:"})");
+  client.proxy_configs().update("stripe", change_to(ProxyConfigSecret::basic("", "k7")));
+  EXPECT_EQ(server.requests().back().body, R"({"auth_mechanism":"Basic","secret":":k7"})");
+}
+
 TEST_F(ProxyConfigsServiceTest, HidesEachFormOfTheSecretInAnError) {
   const ProxyConfigsService configs = client.proxy_configs();
   // Each reply also repeats the password alone, and the Base64 text of the header of Basic.

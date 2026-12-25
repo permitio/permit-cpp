@@ -44,9 +44,12 @@ class ProxyConfigsService {
   /// Throws std::invalid_argument if the secret is not set, or if it needs another `auth_mechanism`
   /// than the one that is set. It also throws if the secret is a text with a colon that was read
   /// from a proxy config, and the `auth_mechanism` is not set: the text can be a bearer token, or a
-  /// user name and a password. Throws ConflictError if there is a proxy config with the key. Throws
-  /// ForbiddenError if the API key may not do this, or a policy guard protects the environment.
-  /// Throws ValidationError if the API does not accept a value.
+  /// user name and a password. And it throws if the secret is blank: a blank token, a blank user
+  /// name with a blank password, no headers, or a header with a blank value.
+  ///
+  /// Throws ConflictError if there is a proxy config with the key. Throws ForbiddenError if the API
+  /// key may not do this, or a policy guard protects the environment. Throws ValidationError if the
+  /// API does not accept a value.
   ProxyConfigRead create(const ProxyConfigCreate& proxy_config) const;
 
   /// Changes a proxy config, and returns it after the change. Fields that are not set stay as they
@@ -59,9 +62,9 @@ class ProxyConfigsService {
   /// update with any mapping rule keeps only the last of them.
   ///
   /// Throws std::invalid_argument if the secret needs another `auth_mechanism` than the one that is
-  /// set. Throws NotFoundError if there is no such proxy config. Throws ForbiddenError if the API
-  /// key may not do this, or a policy guard protects the environment. Throws ValidationError if the
-  /// API does not accept a value.
+  /// set, or if it is blank, as for create(). Throws NotFoundError if there is no such proxy
+  /// config. Throws ForbiddenError if the API key may not do this, or a policy guard protects the
+  /// environment. Throws ValidationError if the API does not accept a value.
   ProxyConfigRead update(std::string_view proxy_config, const ProxyConfigUpdate& changes) const;
 
   /// Deletes a proxy config.
