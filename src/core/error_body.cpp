@@ -1,5 +1,6 @@
 #include "core/error_body.h"
 
+#include <array>
 #include <utility>
 
 #include "json/body.h"
@@ -64,14 +65,22 @@ void add_fields(std::vector<FieldError>& fields, const Json& value) {
   }
 }
 
-/// Reads `{"error": "why"}`, `{"errors": {"error-0": {...}}}` or `{"reports": [{...}]}`.
-void read_inner(ErrorBody& result, const JsonObject& members) {
-  for (const std::string_view name : {"error", "errors", "reports"}) {
-    const Json* value = find(members, name);
-    if (value == nullptr) continue;
-    if (value->type() == Json::Type::string && !result.message) result.message = value->as_string();
-    add_fields(result.fields, *value);
+/// The members of `detail` and `additional_info` that can have fields, such as
+/// `{"errors": {"error-0": {...}}}` or `{"reports": [{...}]}`.
+constexpr std::array<std::string_view, 3> names_of_fields{"error", "errors", "reports"};
+
+void add_inner_fields(std::vector<FieldError>& fields, const JsonObject& members) {
+  for (const std::string_view name : names_of_fields) {
+    if (const Json* value = find(members, name)) add_fields(fields, *value);
   }
+}
+
+/// Reads a detail with fields, or with a text as in `{"error": "why"}`.
+void read_inner(ErrorBody& result, const JsonObject& members) {
+  for (const std::string_view name : names_of_fields) {
+    if (!result.message) result.message = text(members, name);
+  }
+  add_inner_fields(result.fields, members);
 }
 
 void read_detail(ErrorBody& result, const Json& detail) {
@@ -104,11 +113,7 @@ ErrorBody read_members(const JsonObject& members) {
   }
   if (const Json* info = find(members, "additional_info")) {
     result.additional_info = *info;
-    if (info->type() == Json::Type::object) {
-      if (const Json* reports = find(info->as_object(), "reports")) {
-        add_fields(result.fields, *reports);
-      }
-    }
+    if (info->type() == Json::Type::object) add_inner_fields(result.fields, info->as_object());
   }
   return result;
 }

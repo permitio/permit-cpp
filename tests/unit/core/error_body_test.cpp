@@ -68,6 +68,24 @@ TEST(ErrorBodyTest, ReadsTheFieldsThatFailed) {
               ElementsAre(field("conditions.0.a", "Field required"), field("", "no place")));
 }
 
+TEST(ErrorBodyTest, ReadsTheFieldsThatFailedInAdditionalInfo) {
+  for (const char* info : {R"({"errors": {"error-0": {"loc": ["body", "key"], "msg": "bad"}}})",
+                           R"({"errors": [{"loc": ["body", "key"], "msg": "bad"}]})",
+                           R"({"error": [{"location": ["body", "key"], "message": "bad"}]})",
+                           R"({"reports": [{"reference": "body.key", "message": "bad"}]})"}) {
+    SCOPED_TRACE(info);
+    const ErrorBody body = read_error_body(std::string(R"({"additional_info": )") + info + "}");
+    EXPECT_THAT(body.fields, ElementsAre(field("body.key", "bad")));
+  }
+}
+
+TEST(ErrorBodyTest, ATextInAdditionalInfoIsNoMessage) {
+  const ErrorBody body =
+      read_error_body(R"({"title": "The title", "additional_info": {"error": "text"}})");
+  EXPECT_FALSE(body.message);
+  EXPECT_THAT(body.fields, IsEmpty());
+}
+
 TEST(ErrorBodyTest, NeverReadsWhatTheCallerSent) {
   const ErrorBody body = read_error_body(
       R"({"detail": {"token": "sent", "errors": [{"loc": ["a"], "msg": "m", "input": "sent",
