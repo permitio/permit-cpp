@@ -126,7 +126,8 @@ def fetch(archive: Path, folder: Path, url: str | None) -> None:
         make_project(folder),
         built,
         "-DPERMIT_FROM=archive",
-        f"-DPERMIT_URL={url or archive.as_uri()}",
+        # A path, because CMake does not understand file:///D:/ of Windows.
+        f"-DPERMIT_URL={url or archive.as_posix()}",
         f"-DPERMIT_SHA256={digest}",
     )
     decide(built)
