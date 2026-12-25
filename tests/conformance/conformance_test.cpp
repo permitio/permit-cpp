@@ -15,6 +15,7 @@
 
 #include "conformance/cases.h"
 #include "conformance/values.h"
+#include "support/folder.h"
 
 namespace permit::test {
 namespace {
@@ -129,41 +130,28 @@ TEST(CasesTest, HaveNamesThatGoogleTestTakes) {
   EXPECT_EQ(name_of_test("users.get/refuses-key-é"), "users_get_refuses_key___");
 }
 
-/// A folder with one file, which is gone after the test.
-class Folder {
- public:
-  explicit Folder(const std::string& contents)
-      : path_(std::filesystem::path(testing::TempDir()) / "permit_cases_test") {
-    std::filesystem::create_directory(path_);
-    std::ofstream(path_ / "users.json") << contents;
-  }
-  Folder(const Folder&) = delete;
-  Folder& operator=(const Folder&) = delete;
-  ~Folder() {
-    std::error_code ignored;
-    std::filesystem::remove_all(path_, ignored);
-  }
-  [[nodiscard]] const std::filesystem::path& path() const noexcept { return path_; }
-
- private:
-  std::filesystem::path path_;
-};
+/// Reads the cases of a folder with one file.
+void read_only(const std::string& contents) {
+  const Folder folder;
+  std::ofstream(folder.file("users.json")) << contents;
+  static_cast<void>(read_cases(folder.path()));
+}
 
 TEST(CasesTest, AreNotAFolderWithoutACase) {
-  const Folder folder(R"({"format": 1, "secrets": {}, "cases": []})");
-  EXPECT_THAT([&] { read_cases(folder.path()); },
+  EXPECT_THAT([] { read_only(R"({"format": 1, "secrets": {}, "cases": []})"); },
               ThrowsMessage<std::runtime_error>(HasSubstr("no case")));
 }
 
 TEST(CasesTest, HaveAFormatThatTheRunnerKnows) {
-  const Folder folder(R"({"format": 2, "secrets": {}, "cases": [{"id": "users.get/all"}]})");
-  EXPECT_THAT([&] { read_cases(folder.path()); },
-              ThrowsMessage<std::runtime_error>(HasSubstr("format 2")));
+  EXPECT_THAT(
+      [] { read_only(R"({"format": 2, "secrets": {}, "cases": [{"id": "users.get/all"}]})"); },
+      ThrowsMessage<std::runtime_error>(HasSubstr("format 2")));
 }
 
 TEST(CasesTest, HaveNoKeyThatNobodyKnows) {
-  const Folder folder(R"({"format": 1, "secrets": {}, "colour": 1, "cases": [{"id": "a.b/c"}]})");
-  EXPECT_THAT([&] { read_cases(folder.path()); }, ThrowsMessage<UsageError>(HasSubstr("colour")));
+  EXPECT_THAT(
+      [] { read_only(R"({"format": 1, "secrets": {}, "colour": 1, "cases": [{"id": "a.b/c"}]})"); },
+      ThrowsMessage<UsageError>(HasSubstr("colour")));
 }
 
 }  // namespace

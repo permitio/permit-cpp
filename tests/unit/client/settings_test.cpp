@@ -4,7 +4,6 @@
 #include <gtest/gtest.h>
 #include <chrono>
 #include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <map>
@@ -12,6 +11,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#include "support/folder.h"
 
 namespace permit::test {
 namespace {
@@ -263,18 +264,17 @@ TEST(SettingsTest, RefusesAProxyThatIsNoServer) {
 }
 
 TEST(SettingsTest, OpensTheFileOfTheCertificates) {
-  const std::filesystem::path folder = testing::TempDir();
-  const std::string file = (folder / "permit_settings_test.pem").string();
+  const Folder folder;
+  const std::string file = folder.file("certificates");
   std::ofstream(file) << "a certificate";
   ClientOptions options = with_key();
   options.ca_file = file;
   EXPECT_THAT(read(options).ca_file, Optional(file));
 
-  for (const std::string& path : {file + ".missing", folder.string()}) {
+  for (const std::string& path : {file + ".missing", folder.path().string()}) {
     options.ca_file = path;
     EXPECT_EQ(refusal(options), "ClientOptions::ca_file cannot be read, or is empty") << path;
   }
-  std::filesystem::remove(file);
 }
 
 TEST(SettingsTest, WarnsAboutAKeyInTheClear) {
