@@ -25,10 +25,17 @@ if(PERMIT_OPENSSL AND NOT WIN32)
   execute_process(COMMAND "${PERMIT_OPENSSL}" version OUTPUT_VARIABLE openssl_version)
 endif()
 if(openssl_version MATCHES "^OpenSSL ")
-  target_sources(permit_tests PRIVATE tls_test.cpp)
+  # tls_test.cpp has the function reset_with_folder, so that a test can choose the folder with
+  # certificates that libcurl has as its default. That needs an own copy of the transport.
+  set(transport "${PROJECT_SOURCE_DIR}/src/core/curl_transport.cpp")
+  target_sources(permit_tests PRIVATE tls_test.cpp "${transport}")
+  target_link_libraries(permit_tests PRIVATE CURL::libcurl)
   set_source_files_properties(
     tls_test.cpp TARGET_DIRECTORY permit_tests
     PROPERTIES COMPILE_DEFINITIONS "PERMIT_OPENSSL=\"${PERMIT_OPENSSL}\"")
+  set_source_files_properties(
+    "${transport}" TARGET_DIRECTORY permit_tests
+    PROPERTIES COMPILE_DEFINITIONS "curl_easy_reset=reset_with_folder")
 else()
   message(STATUS "The TLS tests are not built: they need the openssl command of OpenSSL")
 endif()

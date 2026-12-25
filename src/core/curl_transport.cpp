@@ -39,16 +39,28 @@ void start_curl() {
   }
 }
 
-/// Sets one option of a handle. Only a mistake of the SDK or a libcurl without a feature fails.
-template <class Value>
-void set(CURL* easy, CURLoption option, Value value) {
-  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): libcurl has no other function for it.
-  const CURLcode result = curl_easy_setopt(easy, option, value);
+/// Throws if an option was not set. Only a mistake of the SDK or a libcurl without a feature fails.
+void require_set(CURLoption option, CURLcode result) {
   if (result == CURLE_OUT_OF_MEMORY) throw std::bad_alloc();
   if (result != CURLE_OK) {
     throw std::logic_error("libcurl refuses its option " + std::to_string(option) + ": " +
                            curl_easy_strerror(result));
   }
+}
+
+/// Sets one option of a handle.
+template <class Value>
+void set(CURL* easy, CURLoption option, Value value) {
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): libcurl has no other function for it.
+  require_set(option, curl_easy_setopt(easy, option, value));
+}
+
+/// Takes away the folder with certificates that libcurl has as its default on many systems.
+void trust_no_folder(CURL* easy, CURLoption option) {
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): libcurl has no other function for it.
+  const CURLcode result = curl_easy_setopt(easy, option, static_cast<const char*>(nullptr));
+  // A TLS library that reads no folder has none as its default.
+  if (result != CURLE_NOT_BUILT_IN) require_set(option, result);
 }
 
 template <class Value>
@@ -238,6 +250,8 @@ class CurlTransport::Slot {
     if (settings.ca_file) {
       set(easy, CURLOPT_CAINFO, settings.ca_file->c_str());
       set(easy, CURLOPT_PROXY_CAINFO, settings.ca_file->c_str());
+      trust_no_folder(easy, CURLOPT_CAPATH);
+      trust_no_folder(easy, CURLOPT_PROXY_CAPATH);
     }
     // A proxy never gets the API key in its CONNECT, and its headers are none of the reply.
     set(easy, CURLOPT_HEADEROPT, static_cast<long>(CURLHEADER_SEPARATE));

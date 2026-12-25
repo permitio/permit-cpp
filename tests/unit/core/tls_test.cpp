@@ -1,3 +1,4 @@
+#include <curl/curl.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <array>
@@ -16,6 +17,26 @@
 #include "support/stub_server.h"
 
 namespace permit::test {
+namespace {
+
+/// The folder with certificates that libcurl has as its default. Empty for that of its build.
+std::string& default_folder() {
+  static std::string folder;
+  return folder;
+}
+
+}  // namespace
+
+/// The transport of these tests calls it in place of curl_easy_reset, see CMakeLists.txt.
+extern "C" void reset_with_folder(CURL* easy) {
+  curl_easy_reset(easy);
+  if (default_folder().empty()) return;
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): libcurl has no other function for it.
+  curl_easy_setopt(easy, CURLOPT_CAPATH, default_folder().c_str());
+  curl_easy_setopt(easy, CURLOPT_PROXY_CAPATH, default_folder().c_str());
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
+}
+
 namespace {
 
 using namespace std::chrono_literals;
@@ -53,17 +74,16 @@ class Folder {
 /// reply, although the reply does not say so.
 class TlsServer {
  public:
-  /// `name` is such as `IP:127.0.0.1`.
-  explicit TlsServer(const std::string& name) {
+  /// `name` is such as `IP:127.0.0.1`. libcurl finds a certificate to trust by its `subject`.
+  explicit TlsServer(const std::string& name, const std::string& subject = "test") {
     std::ofstream(folder_.path() + "/reply", std::ios::binary)
         << "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
     const std::string openssl = PERMIT_OPENSSL;
     // The shell would tell that the server was killed.
     const std::string command =
         "exec 2>/dev/null; cd '" + folder_.path() + "' && '" + openssl +
-        "' req -x509 -newkey rsa:2048 -nodes -keyout key -out certificate -days 2 -subj /CN=test"
-        " -addext subjectAltName=" +
-        name + " && { '" + openssl +
+        "' req -x509 -newkey rsa:2048 -nodes -keyout key -out certificate -days 2 -subj /CN=" +
+        subject + " -addext subjectAltName=" + name + " && { '" + openssl +
         "' s_server -accept 127.0.0.1:0 -cert certificate -key key -HTTP &"
         " echo PID $!; wait; }";
     // NOLINTNEXTLINE(bugprone-command-processor,cert-env33-c): only the test writes the command.
@@ -104,6 +124,26 @@ class TlsServer {
   int port_ = 0;
 };
 
+/// As long as it lives, libcurl trusts the certificate of one server by default, as that of many
+/// systems trusts those in a folder.
+class DefaultFolder {
+ public:
+  explicit DefaultFolder(const TlsServer& trusted) {
+    std::filesystem::copy_file(trusted.certificate(), folder_.path() + "/trusted.pem");
+    const std::string command =
+        std::string("'") + PERMIT_OPENSSL + "' rehash '" + folder_.path() + "'";
+    // NOLINTNEXTLINE(bugprone-command-processor,cert-env33-c,concurrency-mt-unsafe): as above.
+    if (std::system(command.c_str()) != 0) throw std::runtime_error("openssl rehash failed");
+    default_folder() = folder_.path();
+  }
+  DefaultFolder(const DefaultFolder&) = delete;
+  DefaultFolder& operator=(const DefaultFolder&) = delete;
+  ~DefaultFolder() { default_folder().clear(); }
+
+ private:
+  Folder folder_{};
+};
+
 std::string reason_of_no_reply(const TlsServer& server, const TransportSettings& settings,
                                const std::string& host = "127.0.0.1") {
   CurlTransport transport(settings);
@@ -126,6 +166,20 @@ TEST(TlsTest, TrustsOnlyTheCertificatesOfTheFile) {
   const TlsServer other("IP:127.0.0.1");
   EXPECT_THAT(reason_of_no_reply(other, {ProxyFrom::nowhere, "", server.certificate()}),
               HasSubstr(hint));
+}
+
+TEST(TlsTest, TheFileReplacesTheDefaultFolder) {
+  const TlsServer server("IP:127.0.0.1");
+  const DefaultFolder folder(server);
+  EXPECT_EQ(reason_of_no_reply(server, {}), "there was a reply");
+
+  const TlsServer other("IP:127.0.0.1", "other");
+  EXPECT_THAT(reason_of_no_reply(server, {ProxyFrom::nowhere, "", other.certificate()}),
+              HasSubstr("ca_file"));
+  if (!detail::curl_features().has_https_proxy) return;
+  const std::string proxy = "https://127.0.0.1:" + std::to_string(server.port());
+  EXPECT_THAT(reason_of_no_reply(other, {ProxyFrom::code, proxy, other.certificate()}),
+              HasSubstr("ca_file"));
 }
 
 TEST(TlsTest, RefusesTheCertificateOfAnotherName) {
