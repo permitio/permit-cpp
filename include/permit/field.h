@@ -43,12 +43,16 @@ class Field {
   /// Creates a field that is not sent.
   explicit Field() = default;
 
-  /// Assigns a value to send. An integer above 2^63 - 1 throws std::invalid_argument.
+  /// Assigns a value to send. An integer above 2^63 - 1 and a null pointer throw
+  /// std::invalid_argument.
   template <class U = T, std::enable_if_t<is_value<U>, int> = 0>
   Field& operator=(U&& value) {
     if constexpr (std::is_same_v<T, std::int64_t> && std::is_unsigned_v<std::decay_t<U>>) {
       if (value > static_cast<std::uint64_t>(INT64_MAX))
         throw std::invalid_argument("an integer is above 2^63 - 1");
+    }
+    if constexpr (std::is_pointer_v<std::remove_reference_t<U>>) {
+      if (value == nullptr) throw std::invalid_argument("a text is a null pointer");
     }
     // A new value first, because `value` can be a part of the old one.
     value_ = std::optional<T>(std::forward<U>(value));

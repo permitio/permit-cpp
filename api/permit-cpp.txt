@@ -480,6 +480,9 @@ class Field {
       if (value > static_cast<std::uint64_t>(INT64_MAX))
         throw std::invalid_argument("an integer is above 2^63 - 1");
     }
+    if constexpr (std::is_pointer_v<std::remove_reference_t<U>>) {
+      if (value == nullptr) throw std::invalid_argument("a text is a null pointer");
+    }
     value_ = std::optional<T>(std::forward<U>(value));
     is_set_ = true;
     return *this;

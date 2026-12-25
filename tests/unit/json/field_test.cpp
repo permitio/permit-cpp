@@ -88,6 +88,16 @@ TEST(FieldTest, AnIntegerThatDoesNotFitThrowsAndChangesNothing) {
   EXPECT_EQ(count.value(), 3);
 }
 
+TEST(FieldTest, ANullPointerThrowsAndChangesNothing) {
+  const char* const nothing = nullptr;
+  Field<std::string> text;
+  EXPECT_THROW(text = nothing, std::invalid_argument);
+  EXPECT_FALSE(text.is_set());
+  text = "a";
+  EXPECT_THROW(text = nothing, std::invalid_argument);
+  EXPECT_EQ(text.value(), "a");
+}
+
 // Only the address sanitizer of the preset `dev` is sure to see a mistake here.
 TEST(FieldTest, TakesAPartOfItsValue) {
   Field<JsonObject> object;
