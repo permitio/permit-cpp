@@ -2,9 +2,11 @@
 #define PERMIT_SERVICES_USERS_H
 
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include <permit/client_options.h>
+#include <permit/models.h>
 
 namespace permit {
 
@@ -18,6 +20,17 @@ class Caller;
 /// RoleAssignmentsService::bulk_assign.
 class UsersService {
  public:
+  /// Returns a user. Throws NotFoundError if there is no such user.
+  [[nodiscard]] UserRead get(std::string_view user) const;
+  /// Creates a user, with the role assignments that it has, and returns the user as the API stored
+  /// it. A wait is for the user: a role can reach the PDP later, such as one on a resource
+  /// instance.
+  ///
+  /// Throws ConflictError if there is already a user with this key, or if a role assignment names a
+  /// resource instance of another tenant. Throws NotFoundError if a role assignment names a role, a
+  /// tenant or a resource that does not exist.
+  UserRead create(const UserCreate& user) const;
+
   /// Returns a copy of the service whose calls wait until the PDP container has the change. The
   /// time limit of a call is longer by this wait. What `wait` does not say about the time after
   /// it comes from ClientOptions::wait_for_sync.
