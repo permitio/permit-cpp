@@ -46,7 +46,8 @@ that is not JSON and a required field that is missing throw a `permit::Unexpecte
 a result is complete, and an empty list means that the API found nothing.
 
 Take out the code that looks for an empty model. A field that the API can leave out is a
-`std::optional`. Test those that you need.
+`std::optional`. Test those that you need. A fake server in a test has to send complete objects,
+and not `{}`.
 
 Before:
 
@@ -250,14 +251,22 @@ std::cout << pending.get().id << '\n';
 `get()` of the future waits for the reply, and throws what the call has thrown.
 
 An application that goes on using Qt can take the module Qt Concurrent. Both functions at the end
-run in the thread of `window`, a `QObject` with these two methods:
+run in the thread of `window`, a `QObject` with the methods `show` and `warn`. Qt puts an exception
+that is no `QException` into a `QUnhandledException`, so take it out again to get the error of the
+SDK:
 
 In a Qt application:
 
 ```cpp
 QtConcurrent::run([client] { return client.users().get("alice"); })
     .then(window, [window](const permit::UserRead &user) { window->show(user); })
-    .onFailed(window, [window](const std::exception &error) { window->warn(error); });
+    .onFailed(window, [window](const QUnhandledException &failure) {
+        try {
+            std::rethrow_exception(failure.exception());
+        } catch (const std::exception &error) {
+            window->warn(error.what());
+        }
+    });
 ```
 
 The new calls run in parallel only in several threads. To ask the PDP several things at once, use
@@ -330,8 +339,8 @@ In 1.0 these values throw a `std::invalid_argument` before anything is sent:
 
 | Value | Where |
 | --- | --- |
-| A blank key, action or tenant | In a check, and in every call that takes a key |
-| A key with a slash or a control character, and the keys `.` and `..` | In every call that takes a key. Use the ID of the object. |
+| A blank key, action or tenant | In a check, and as an argument of a call to the Permit API |
+| A key with a slash or a control character, and the keys `.` and `..` | As an argument of a call to the Permit API, and as the key in `users().sync`. Use the ID of the object. A check takes a key with a slash. |
 | An empty list as a filter, such as `RoleAssignmentListOptions::users` | In `list`, `all` and `client.get_user_permissions` |
 | A page or a page size below 1 | In `list` and `all` |
 | A text that is not UTF-8 | Everywhere. Convert a `QString` with `toStdString()`, and not with `toLocal8Bit()`. |
@@ -391,12 +400,15 @@ target_link_libraries(my-app PRIVATE Permit::Permit)
 2. Write the version into `find_package`. The generated client has the same package name and no
    version, so CMake then does not take it.
 3. Replace the target `Permit::client` with `Permit::Permit`, and the headers `OAI*.h` with
-   `<permit/permit.h>`. For shorter build times, include `<permit/client.h>` and the headers of the
-   services that you use, such as `<permit/services/users.h>`.
+   `<permit/permit.h>`. With `add_subdirectory`, the old target can also have the name `client`. For
+   shorter build times, include `<permit/client.h>` and the headers of the services that you use,
+   such as `<permit/services/users.h>`.
 4. If your own code uses Qt, find it with `find_package(Qt6 COMPONENTS ...)` in your build file. The
    package of the SDK does not bring it any more. Do the same for zlib.
 5. Remove the generated client from the place where you installed it: the headers `OAI*.h` and the
    library `client`.
+6. 1.0 has no file for qmake in place of `client/client.pri`. Install the SDK with CMake, and give
+   qmake its folder of headers, its library `permit` and libcurl.
 
 ### CPP-1-21 · One client
 
@@ -430,7 +442,7 @@ const permit::TenantsService tenants = client.tenants();
 ```
 
 Create one client for the application and share it, because it holds the connections. A copy is the
-same client.
+same client. [Settings](docs/settings.md) describes every member of `permit::ClientOptions`.
 
 | Before | 1.0 |
 | --- | --- |
@@ -495,6 +507,7 @@ try {
 The subclasses of `permit::ApiError` are `permit::UnauthorizedError` (401), `permit::ForbiddenError`
 (403), `permit::NotFoundError` (404), `permit::ConflictError` (409), `permit::ValidationError`
 (422), `permit::RateLimitError` (429) and `permit::ServerError` (500 and above).
+[Errors, time limits and repeats](docs/errors.md) has more about them.
 
 ### CPP-1-23 · Project and environment
 
@@ -621,6 +634,8 @@ An update tells three things apart:
 | `changes.last_name = nullptr` | Clears the last name. It compiles only for a field that can be cleared. |
 | Nothing, or `changes.email.reset()` | Keeps the email |
 
+[Null and not set](docs/null-and-not-set.md) has more about this.
+
 | Before | 1.0 |
 | --- | --- |
 | `user.getEmail()` | `user.email`. In a reply it is a `std::optional` if the API can leave it out. |
@@ -634,7 +649,8 @@ email addresses, attributes and credentials, and it is not JSON. Do not read val
 not in a test.
 
 A credential, such as `ApiKeyRead::secret` or `ElementsLogin::redirect_url`, is a `permit::Secret`.
-It can't be printed. `Secret::reveal` gives the text.
+It can't be printed. `Secret::reveal` gives the text. In a request, make one of your text, such as
+`webhook.bearer_token = permit::Secret(token)`.
 
 These models have another name:
 
@@ -644,10 +660,12 @@ These models have another name:
 | `OAIAPIKeyOwnerType`, `OAIMemberAccessObj` | `permit::ApiKeyOwnerType`, `permit::ApiKeyObjectType` |
 | `OAIAPIKeyScopeRead` | `permit::Scope` |
 | `OAIAuditLog`, `OAIDetailedAuditLog` | `permit::AuditLogRead`, `permit::AuditLogDetailedRead` |
-| `OAIUserObject`, `OAIActionObject`, `OAIResourceTypeObject`, `OAITenantObject` | `permit::AuditLogUser`, `permit::AuditLogAction`, `permit::AuditLogResource`, `permit::AuditLogTenant` |
+| `OAIUserObject`, `OAIActionObject`, `OAIResourceTypeObject`, `OAIResourceAttributes`, `OAITenantObject` | `permit::AuditLogUser`, `permit::AuditLogAction`, `permit::AuditLogResource`, `permit::AuditLogResourceAttribute`, `permit::AuditLogTenant` |
+| `OAIOrganization_Object`, `OAIProject_Object`, `OAIEnvironment_Object`, `OAIPdp_Config_Object`, `OAIRaw_Data` in an audit log | `permit::JsonObject` |
 | `OAIEmbeddedLoginRequestOutput` | `permit::ElementsLogin` |
 | `OAIEnvironmentStats`, `OAIStatistics` | `permit::EnvironmentWithStatistics`, `permit::EnvironmentStatistics` |
 | `OAIPDPConfigRead` | `permit::PdpConfigRead` |
+| `QMap<QString, OAISettings>` for the settings of an Elements configuration | `permit::JsonObject` |
 | `OAIWebhookCreate` | `permit::WebhookCreateWithElements` |
 | `OAIPaginatedResult_UserRead_` and the others with this start | `permit::Page` |
 | `OAIAddRolePermissions`, `OAIRemoveRolePermissions` | `std::vector<std::string>` |
@@ -660,13 +678,14 @@ These fields have another name, or are not there:
 | `env_id`, `org_id` of an audit log | `AuditLogRead::environment_id`, `AuditLogRead::organization_id` |
 | `reason` of an audit log | None |
 | `resource_id` of a condition set, an `OAIResource_Id` | `ConditionSetCreate::resource_id`, a text: the key or the ID of the resource |
+| `autogenerated` of a condition set | None |
 | `created_by_member` of an API key | None |
 | `client_secret` of a PDP configuration | None |
 
 ### CPP-1-26 · Lists
 
 In 1.0 `list` returns one page, and `all` reads every page. The filters are the members of a struct
-such as `permit::UserListOptions`.
+such as `permit::UserListOptions`. See also [Lists](docs/lists.md).
 
 Before:
 
@@ -855,7 +874,7 @@ logs.listPdpDecisionLogs(project, environment, pdp);
 
 ```cpp
 permit::AuditLogListOptions options;
-options.pdp_id = "the ID of the PDP";
+options.pdp_id = "the ID of the PDP configuration";
 for (const permit::AuditLogRead& log : client.audit_logs().all(options)) {
   std::cout << log.id << '\n';
 }
@@ -916,7 +935,7 @@ std::cout << (allowed ? "allowed" : "denied") << '\n';
   `https://cloudpdp.api.permit.io` does not evaluate attribute-based rules. For these, run the PDP
   container.
 
-The calls to the PDP:
+[Permission checks](docs/checks.md) has a sample for each kind of question. The calls to the PDP:
 
 | Route | 1.0 |
 | --- | --- |

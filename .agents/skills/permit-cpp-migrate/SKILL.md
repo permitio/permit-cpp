@@ -10,9 +10,9 @@ results with their IDs.
 
 ## Every upgrade
 
-1. Find where the build files name the SDK: `CMakeLists.txt`, `*.cmake`, `vcpkg.json`, `*.pro`, a
-   submodule or a copy of the sources. Build the application and run its tests before you change
-   anything. Do not downgrade.
+1. Find where the build files name the SDK: `CMakeLists.txt`, `*.cmake`, `vcpkg.json`, `*.pro` with
+   `client/client.pri`, a submodule or a copy of the sources. Build the application and run its
+   tests before you change anything. Do not downgrade.
 2. Change the code as described below.
 3. Run the tests with fake replies. Never use live Permit credentials or write to a real
    environment.
@@ -36,6 +36,7 @@ results with their IDs.
    | Search for | Entry |
    | --- | --- |
    | `getKey().isEmpty()`, `getId().isEmpty()`, `is_key_Set()`, `isValid()` and `isSet()` on a result, and slots of a `Signal` that test for an empty result | CPP-1-01 |
+   | Fake replies in tests that leave fields out, such as `{}` | CPP-1-01 |
    | `setTimeOut(`, the time in a constructor such as `OAIUsersApi(5000)`, and timers and loops that send a call again | CPP-1-02 |
    | `404` and `ContentNotFoundError` after a delete or an unassign, and jobs that try a removal again | CPP-1-02 |
    | `Update` and `Replace` models that get a list, a map or a text that can be empty, and `.isEmpty()` on such a list before the call | CPP-1-03 |
@@ -55,7 +56,8 @@ results with their IDs.
    - calls that 1.0 does not have: CPP-1-29. Ask the owner before you remove what they did.
    - permission checks and other requests with an HTTP library: CPP-1-30
 7. Put a `catch (const permit::Error&)` around each call, or around the code that makes several.
-   Inside of a slot it is always needed. Never allow an action in such a block.
+   Inside of a slot it is always needed. A handler of Qt Concurrent gets the error in a
+   `QUnhandledException`, see CPP-1-06. Never allow an action in such a block.
 8. Compile with the warnings of the project, and fix what the compiler reports. Do not add a cast or
    an empty `catch` to make it compile.
 9. Test a user who is allowed, a user who is denied, and a PDP that cannot be reached. The last one
