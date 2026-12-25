@@ -98,12 +98,10 @@ class Client {
                                               const std::vector<T>& objects,
                                               const ResourceOf& resource_of,
                                               const JsonObject& context = {}) const {
-    std::vector<CheckRequest> checks;
-    checks.reserve(objects.size());
-    for (const T& object : objects) {
-      checks.push_back(CheckRequest{user, std::string(action), resource_of(object), context});
-    }
-    const std::vector<Decision> decisions = bulk_check(checks);
+    std::vector<Resource> resources;
+    resources.reserve(objects.size());
+    for (const T& object : objects) resources.push_back(resource_of(object));
+    const std::vector<Decision> decisions = check_each(user, action, resources, context);
     std::vector<T> allowed;
     for (std::size_t i = 0; i < objects.size(); ++i) {
       if (decisions.at(i).allowed) allowed.push_back(objects[i]);
@@ -260,6 +258,12 @@ class Client {
 
  private:
   explicit Client(std::shared_ptr<detail::ClientState> state) : state_(std::move(state)) {}
+
+  /// Makes the bulk check of filter_objects. It refuses a blank user or action also without a
+  /// resource.
+  [[nodiscard]] std::vector<Decision> check_each(const User& user, std::string_view action,
+                                                 const std::vector<Resource>& resources,
+                                                 const JsonObject& context) const;
 
   std::shared_ptr<detail::ClientState> state_;
 };

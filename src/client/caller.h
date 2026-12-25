@@ -69,7 +69,7 @@ class Caller : public std::enable_shared_from_this<Caller> {
     require_open();
     add_paging(call, options);
     const Reply reply = send(call, deadline(call));
-    return decoded(call, reply, &read_page<T>);
+    return decode_with(call, reply, &read_page<T>);
   }
 
   /// Reads all pages while a loop runs.
@@ -87,7 +87,21 @@ class Caller : public std::enable_shared_from_this<Caller> {
   /// Reads a reply that send() returned.
   template <class T>
   [[nodiscard]] T decode(const Call& call, const Reply& reply) const {
-    return decoded(call, reply, [](const Json& json) { return Codec<T>::read(json, the_reply); });
+    return decode_with(call, reply,
+                       [](const Json& json) { return Codec<T>::read(json, the_reply); });
+  }
+
+  /// Reads a reply that send() returned with `read`, which takes the Json of its body. For a reply
+  /// that has to fit the call, such as one with as many entries as the call: `read` throws
+  /// InvalidReply for one that does not.
+  template <class Read>
+  [[nodiscard]] auto decode_with(const Call& call, const Reply& reply, Read read) const
+      -> decltype(read(Json())) {
+    try {
+      return read(read_body(reply.body));
+    } catch (const InvalidReply& error) {
+      throw_unexpected(call, reply, error.what());
+    }
   }
 
  private:
@@ -110,16 +124,6 @@ class Caller : public std::enable_shared_from_this<Caller> {
     return page;
   }
 
-  /// Parses the body strictly, and turns InvalidReply into UnexpectedResponseError.
-  template <class Read>
-  [[nodiscard]] auto decoded(const Call& call, const Reply& reply, Read read) const
-      -> decltype(read(Json())) {
-    try {
-      return read(read_body(reply.body));
-    } catch (const InvalidReply& error) {
-      throw_unexpected(call, reply, error.what());
-    }
-  }
   [[noreturn]] virtual void throw_unexpected(const Call& call, const Reply& reply,
                                              std::string_view problem) const = 0;
 };

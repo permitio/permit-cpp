@@ -133,6 +133,16 @@ class FieldsOf {
       throw Unsupported("typed");
     }
   }
+  /// For a type that has no Field, such as User. A missing field leaves `out` as it is, and null is
+  /// Unsupported("typed").
+  template <class T>
+  void plain(const char* name, T& out) {
+    if (const nlohmann::json* value = take(name)) out = Argument<T>::read(*value);
+  }
+  template <class T>
+  void plain(const char* name, std::optional<T>& out) {
+    if (const nlohmann::json* value = take(name)) out = Argument<T>::read(*value);
+  }
   /// Throws UsageError for a name that nobody read.
   void finish() const;
 
