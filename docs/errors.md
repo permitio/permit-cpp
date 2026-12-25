@@ -149,7 +149,7 @@ second request could do:
 
 | Calls | Sent again after |
 | --- | --- |
-| Checks, reads, `remove` and every other removal, assigning a role, creating a relationship tuple, and most calls that replace something | Status 429, 500, 502, 503 and 504, and a connection that failed. Status 409 too, if an earlier attempt may have done the work |
+| Checks, reads, `remove` and every other removal, `replace` and `bulk_replace`, assigning a role, creating relationship tuples, `groups().assign_user_to_group`, `resource_roles().update_role_derivation_conditions`, `pdps().refresh` and `pdps().refresh_pdp` | Status 429, 500, 502, 503 and 504, and a connection that failed. Status 409 too, if an earlier attempt may have done the work |
 | `users().sync` | The same, and each status 409 |
 | Any other `create`, `update`, and the other calls that change something | Status 429 only, because the server did not do the work |
 | `api_keys().rotate_secret` | Nothing |

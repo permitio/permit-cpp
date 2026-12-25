@@ -335,6 +335,18 @@ class FactsTest(unittest.TestCase):
 
         self.assertEqual(waits, {names(row[0])[0]: set(names(row[1])) for row in rows})
 
+    def test_the_writes_that_are_sent_again_are_those_of_the_spec_kit(self) -> None:
+        # The page has words for reads, removals and checks, and names each other call.
+        writes = {
+            f"{snake(row['service'])}().{snake(row['method'])}"
+            for row in KIT["operations"]
+            if row["resend"]["rule"] == "if_failed"
+            and row["server"] == "api"
+            and row["http_method"] not in ("GET", "DELETE")
+        }
+
+        self.assertEqual(writes, set(names(tables("docs/http-client.md")[0][0][0])))
+
     def test_versions_are_those_of_the_build(self) -> None:
         readme, build = text_of("README.md"), text_of("CMakeLists.txt")
         version = re.search(r'PERMIT_VERSION "([\d.]+)"', text_of("include/permit/version.h"))

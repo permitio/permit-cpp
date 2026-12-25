@@ -44,7 +44,7 @@ operation has one of these rules:
 
 | Operations | Sent again after |
 | --- | --- |
-| Reads, deletes, all checks and AuthZEN, most calls that replace something, assigning a role, creating relationship tuples, `pdps().refresh` | Status 429, 500, 502, 503 or 504, and a connection that failed. Status 409 too, if an earlier attempt may have done the work |
+| Reads, every call that removes something, all checks and AuthZEN, and these writes: `groups().assign_role_to_group`, `groups().assign_user_to_group`, `pdps().refresh`, `pdps().refresh_pdp`, `relationship_tuples().bulk_create`, `relationship_tuples().create`, `resource_instances().bulk_replace`, `resource_roles().update_role_derivation_conditions`, `resources().replace`, `role_assignments().assign`, `role_assignments().bulk_assign`, `roles().bulk_replace`, `users().assign_role`, `users().bulk_replace` | Status 429, 500, 502, 503 or 504, and a connection that failed. Status 409 too, if an earlier attempt may have done the work |
 | `users().sync` | The same, and each status 409 |
 | Every other call that creates or changes something, `groups().join_group`, and the decisions on access requests and operation approvals | Status 429 only: the server did not do the work |
 | `api_keys().rotate_secret` | Nothing |
