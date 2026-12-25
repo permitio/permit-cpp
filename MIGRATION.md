@@ -148,8 +148,9 @@ if (!permissions.empty()) changes.permissions = permissions;
 client.roles().update("editor", changes);
 ```
 
-This concerns `permissions` and `extended_roles` of a role, and `actions` and `attributes` of a
-resource. To take away all permissions, assign `std::vector<std::string>{}`.
+This concerns `permissions` and `extended_roles` of a role, `actions` and `attributes` of a
+resource, and `settings` of an Elements configuration. To take away all permissions, assign
+`std::vector<std::string>{}`.
 
 ### CPP-1-04 · An enum keeps a value that the SDK does not know
 
