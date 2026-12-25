@@ -39,6 +39,23 @@ TEST_F(ResourceInstancesServiceTest, GetSendsTheInstanceWithItsResourceAsOneSegm
   EXPECT_EQ(server.only_request().line, "GET /v2/facts/p/e/resource_instances/document%3Aa%20b");
 }
 
+// The API reads the path of this key as the detailed list.
+TEST_F(ResourceInstancesServiceTest, GetTakesTheKeyDetailedOnlyWithItsResource) {
+  ClientOptions through_the_pdp = options(server);
+  through_the_pdp.facts_via_pdp = true;
+  const auto is_refused = ThrowsMessage<std::invalid_argument>(
+      "get_resource_instance: instance_id is detailed, which the API reads as list_detailed. Name "
+      "the instance with its resource, such as document:detailed, or use its ID");
+  for (const Client& each : {client, Client(through_the_pdp)}) {
+    EXPECT_THAT([&] { static_cast<void>(each.resource_instances().get("detailed")); }, is_refused);
+  }
+  EXPECT_THAT(server.requests(), IsEmpty());
+
+  server.then(200, instance_json("{}"));
+  static_cast<void>(client.resource_instances().get("document:detailed"));
+  EXPECT_EQ(server.only_request().line, "GET /v2/facts/p/e/resource_instances/document%3Adetailed");
+}
+
 // A program that looked for keys and found none must not get every instance.
 TEST_F(ResourceInstancesServiceTest, AllRefusesASearchForNothingBeforeTheLoop) {
   const ResourceInstancesService instances = client.resource_instances();
@@ -101,7 +118,7 @@ TEST_F(ResourceInstancesServiceTest, WaitsOnlyForThePdp) {
                std::logic_error);
 }
 
-TEST_F(ResourceInstancesServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+TEST_F(ResourceInstancesServiceTest, AClosedClientDoesNotLookAtTheArguments) {
   const ResourceInstancesService instances = client.resource_instances();
   client.close();
   ResourceInstanceListOptions options;
@@ -111,6 +128,7 @@ TEST_F(ResourceInstancesServiceTest, AClosedClientDoesNotLookAtTheFilters) {
   EXPECT_THAT([&] { static_cast<void>(instances.all(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(instances.list_detailed(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(instances.all_detailed(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(instances.get("detailed")); }, is_closed);
 }
 
 }  // namespace

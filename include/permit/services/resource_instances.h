@@ -69,7 +69,10 @@ class ResourceInstancesService {
   [[nodiscard]] Paged<ResourceInstanceDetailedRead> all_detailed(
       const ResourceInstanceListOptions& options = {}) const;
 
-  /// Returns a resource instance. Throws NotFoundError if there is no such instance.
+  /// Returns a resource instance.
+  ///
+  /// Throws std::invalid_argument for the key `detailed` without its resource, because the API
+  /// reads this path as list_detailed(). Throws NotFoundError if there is no such instance.
   [[nodiscard]] ResourceInstanceRead get(std::string_view instance) const;
 
   /// Creates a resource instance, and returns it as the API stored it.

@@ -1,5 +1,7 @@
 #include <permit/services/resource_instances.h>
 
+#include <stdexcept>
+
 #include "client/caller.h"
 #include "generated/codecs.h"
 #include "generated/routes.h"
@@ -51,6 +53,12 @@ Paged<ResourceInstanceDetailedRead> ResourceInstancesService::all_detailed(
 }
 
 ResourceInstanceRead ResourceInstancesService::get(std::string_view instance) const {
+  api_->require_open();
+  if (instance == "detailed") {
+    throw std::invalid_argument(
+        "get_resource_instance: instance_id is detailed, which the API reads as list_detailed. "
+        "Name the instance with its resource, such as document:detailed, or use its ID");
+  }
   return api_->read<ResourceInstanceRead>(Call::fact(routes::get_resource_instance, {instance}));
 }
 
