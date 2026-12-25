@@ -12,6 +12,7 @@ namespace permit::test {
 namespace {
 
 using testing::IsEmpty;
+using testing::SizeIs;
 using testing::ThrowsMessage;
 
 using ConditionSetsServiceTest = ServiceTest;
@@ -42,6 +43,27 @@ TEST_F(ConditionSetsServiceTest, CreateKeepsTheDigitsOfALargeNumber) {
             R"("key":"adults","name":"Adults"})");
 }
 
+// The API makes a user set of a set without a type.
+TEST_F(ConditionSetsServiceTest, CreateRefusesAResourceForAUserSet) {
+  const ConditionSetsService sets = client.condition_sets();
+  ConditionSetCreate drafts("drafts", "Drafts");
+  drafts.resource_id = "document";
+  const auto is_refused = ThrowsMessage<std::invalid_argument>(
+      "create_condition_set: a user set has a resource_id, which only a resource set has. Set the "
+      "type resourceset, or leave out resource_id");
+  EXPECT_THAT([&] { sets.create(drafts); }, is_refused);
+  drafts.type = ConditionSetType::userset;
+  EXPECT_THAT([&] { sets.create(drafts); }, is_refused);
+  EXPECT_THAT(server.requests(), IsEmpty());
+
+  server.then(200, set_json).then(200, set_json);
+  drafts.type = ConditionSetType::resourceset;
+  sets.create(drafts);
+  drafts.type = ConditionSetType("groupset");  // The API can know more types than this version.
+  sets.create(drafts);
+  EXPECT_THAT(server.requests(), SizeIs(2));
+}
+
 TEST_F(ConditionSetsServiceTest, UpdateSendsEmptyConditionsAsAValue) {
   server.then(200, set_json);
   ConditionSetUpdate changes;
@@ -51,7 +73,7 @@ TEST_F(ConditionSetsServiceTest, UpdateSendsEmptyConditionsAsAValue) {
   EXPECT_EQ(server.only_request().body, R"({"conditions":{}})");
 }
 
-TEST_F(ConditionSetsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+TEST_F(ConditionSetsServiceTest, AClosedClientDoesNotLookAtTheArguments) {
   const ConditionSetsService sets = client.condition_sets();
   client.close();
   ConditionSetListOptions options;
@@ -59,6 +81,9 @@ TEST_F(ConditionSetsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
   const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
   EXPECT_THAT([&] { static_cast<void>(sets.list(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(sets.all(options)); }, is_closed);
+  ConditionSetCreate drafts("drafts", "Drafts");
+  drafts.resource_id = "document";
+  EXPECT_THAT([&] { sets.create(drafts); }, is_closed);
 }
 
 }  // namespace

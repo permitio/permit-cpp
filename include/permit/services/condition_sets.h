@@ -65,6 +65,9 @@ class ConditionSetsService {
   /// The API also stores some conditions that it cannot apply, and this call does not report it. A
   /// later get() can name the problem, in ConditionSetRead::render_issue.
   ///
+  /// Throws std::invalid_argument if a user set has a `resource_id`, which only a resource set
+  /// has. A set without a `type` is a user set.
+  ///
   /// Throws ConflictError if there is already a condition set or a role with this key. Throws
   /// NotFoundError if there is no such resource or parent. Throws ApiError with status 406 if the
   /// parent has another type or resource. Throws ValidationError if the API does not accept the

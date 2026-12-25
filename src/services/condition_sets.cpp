@@ -1,5 +1,8 @@
 #include <permit/services/condition_sets.h>
 
+#include <optional>
+#include <stdexcept>
+
 #include "client/caller.h"
 #include "generated/codecs.h"
 #include "generated/routes.h"
@@ -19,6 +22,16 @@ Call list_call(const ConditionSetListOptions& options) {
   return call;
 }
 
+/// Refuses a resource for a user set, which is also what the API makes of a set without a type.
+void require_matching_type(const ConditionSetCreate& condition_set) {
+  const std::optional<ConditionSetType>& type = condition_set.type.value();
+  const bool is_user_set = !type || *type == ConditionSetType::userset;
+  if (!is_user_set || !condition_set.resource_id.is_set()) return;
+  throw std::invalid_argument(
+      "create_condition_set: a user set has a resource_id, which only a resource set has. Set the "
+      "type resourceset, or leave out resource_id");
+}
+
 }  // namespace
 
 Page<ConditionSetRead> ConditionSetsService::list(const ConditionSetListOptions& options) const {
@@ -36,6 +49,8 @@ ConditionSetRead ConditionSetsService::get(std::string_view condition_set) const
 }
 
 ConditionSetRead ConditionSetsService::create(const ConditionSetCreate& condition_set) const {
+  api_->require_open();
+  require_matching_type(condition_set);
   Call call = Call::in_scope(routes::create_condition_set);
   call.body = Codec<ConditionSetCreate>::write(condition_set);
   return api_->read<ConditionSetRead>(call);
