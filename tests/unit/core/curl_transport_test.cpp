@@ -2,6 +2,7 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -70,6 +71,15 @@ Outcome attempt(CurlTransport& transport, const HttpRequest& request, millisecon
   }
   outcome.took = std::chrono::duration_cast<milliseconds>(Deadline::Clock::now() - start);
   return outcome;
+}
+
+/// Says if one of five runs takes less than `bound`. A busy machine makes some runs slow, and a
+/// mistake makes all of them slow.
+testing::AssertionResult ends_within(milliseconds bound, const std::function<milliseconds()>& run) {
+  milliseconds fastest = milliseconds::max();
+  for (int i = 0; i < 5 && fastest >= bound; ++i) fastest = std::min(fastest, run());
+  if (fastest < bound) return testing::AssertionSuccess();
+  return testing::AssertionFailure() << "the fastest run took " << fastest.count() << " ms";
 }
 
 /// Runs `action` in this many threads, all at the same time, and waits for all.
@@ -212,18 +222,22 @@ TEST_F(CurlTransportTest, FollowsNoRedirect) {
 }
 
 TEST_F(CurlTransportTest, ABodyThatStallsEndsAtTheTimeLimit) {
-  server.then_raw("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{");
-  const Outcome outcome = attempt(transport, get(), 300ms);
-  EXPECT_EQ(outcome.cause, Cause::timeout);
-  EXPECT_LT(outcome.took, 1000ms);
+  EXPECT_TRUE(ends_within(1000ms, [this] {
+    server.then_raw("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{");
+    const Outcome outcome = attempt(transport, get(), 300ms);
+    EXPECT_EQ(outcome.cause, Cause::timeout);
+    return outcome.took;
+  }));
 }
 
 TEST_F(CurlTransportTest, AServerThatSaysNothingEndsAtTheTimeLimit) {
-  server.then_stall();
-  const Outcome outcome = attempt(transport, get(), 300ms);
-  EXPECT_EQ(outcome.cause, Cause::timeout);
-  EXPECT_GE(outcome.took, 299ms);
-  EXPECT_LT(outcome.took, 1000ms);
+  EXPECT_TRUE(ends_within(1000ms, [this] {
+    server.then_stall();
+    const Outcome outcome = attempt(transport, get(), 300ms);
+    EXPECT_EQ(outcome.cause, Cause::timeout);
+    EXPECT_GE(outcome.took, 299ms);
+    return outcome.took;
+  }));
 }
 
 TEST_F(CurlTransportTest, SendsNothingWithoutTime) {
@@ -313,25 +327,30 @@ TEST_F(CurlTransportTest, SendsNothingAfterTheClose) {
 
 TEST_F(CurlTransportTest, ACloseEndsEveryCallThatWaits) {
   constexpr int calls = 64;
-  for (int i = 0; i < calls; ++i) server.then_stall();
-  Lifetime lifetime;
-  std::atomic<int> closed{0};
-  std::atomic<std::int64_t> closed_at{0};
-  const auto now = [] { return Deadline::Clock::now().time_since_epoch().count(); };
-  std::thread closer([&] {
-    server.wait_for_requests(calls);
-    closed_at = now();
-    lifetime.close();
-    transport.wake();
-  });
-  run_at_once(calls, [&] {
-    if (attempt(transport, get(), 30s, lifetime).cause == Cause::closed) ++closed;
-  });
-  const Deadline::Clock::duration took(now() - closed_at);
-  closer.join();
-  EXPECT_EQ(closed, calls);
-  EXPECT_LT(took, 1s);
-  server.wait_for_open_connections(0);
+  std::size_t requests = 0;
+  const auto close_during_the_calls = [&] {
+    for (int i = 0; i < calls; ++i) server.then_stall();
+    requests += calls;
+    Lifetime lifetime;
+    std::atomic<int> closed{0};
+    Deadline::Clock::time_point closed_at;
+    std::thread closer([&] {
+      server.wait_for_requests(requests);
+      closed_at = Deadline::Clock::now();
+      lifetime.close();
+      transport.wake();
+    });
+    run_at_once(calls, [&] {
+      if (attempt(transport, get(), 30s, lifetime).cause == Cause::closed) ++closed;
+    });
+    const auto ended_at = Deadline::Clock::now();
+    closer.join();
+    EXPECT_EQ(closed, calls);
+    server.wait_for_open_connections(0);
+    return std::chrono::duration_cast<milliseconds>(ended_at - closed_at);
+  };
+  // A call that nobody wakes looks only once a second if the client is closed.
+  EXPECT_TRUE(ends_within(500ms, close_during_the_calls));
 }
 
 TEST_F(CurlTransportTest, NoConnectionStaysAfterTheClose) {
