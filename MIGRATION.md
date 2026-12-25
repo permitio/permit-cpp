@@ -287,7 +287,8 @@ In 1.0 a redirect throws a `permit::UnexpectedResponseError`. Use the final addr
 The client does not know the proxy settings of Qt. Without `ClientOptions::proxy` it uses the proxy
 that the variables `https_proxy` and `all_proxy` name, and only for `https:` URLs of other hosts. An
 `http:` URL then connects directly. A PDP on `localhost`, `127.x.x.x` or `[::1]` is always reached
-directly. See [Proxies](docs/http-client.md#proxies).
+directly. If no reply comes, the error names the variable of the proxy, and never its value. See
+[Proxies](docs/http-client.md#proxies).
 
 Before:
 
@@ -338,15 +339,17 @@ in `main`, or in the constructor of a class.
 If the block around a permission check catches an exception, it must not allow the action. `false`
 always means that the PDP denied it.
 
-### CPP-1-09 · Blank keys and empty filters throw
+### CPP-1-09 · Blank keys and blank filters throw
 
 In 1.0 these values throw a `std::invalid_argument` before anything is sent:
 
 | Value | Where |
 | --- | --- |
 | A blank key, action or tenant | In a check, and as an argument of a call to the Permit API |
+| A blank tenant or resource instance | In each request that gives or takes away a role, such as `RoleAssignmentCreate::tenant`, and in an invite. For a role in the whole tenant, do not set the resource instance. |
 | A key with a slash or a control character, and the keys `.` and `..` | As an argument of a call to the Permit API, and as the key in `users().sync`. Use the ID of the object. A check takes a key with a slash. |
 | An empty list as a filter, such as `RoleAssignmentListOptions::users` | In `list`, `all` and `client.get_user_permissions` |
+| A blank text as a filter, such as `UserListOptions::search` | In `list` and `all`. To list everything, do not set the filter. Only `role` of `users()` and `tenants()` can be empty: it lists the users without a role. |
 | A page or a page size below 1 | In `list` and `all` |
 | A text that is not UTF-8 | Everywhere. Convert a `QString` with `toStdString()`, and not with `toLocal8Bit()`. |
 | An empty API key, and a URL with a user, a password, a query or a fragment | When you create the client |
@@ -745,7 +748,7 @@ The filters:
 | `user_set`, `permission`, `resource_set` of `listSetPermissions` | `ConditionSetRuleListOptions::user_set`, `ConditionSetRuleListOptions::permission`, `ConditionSetRuleListOptions::resource_set` |
 | `user`, `role`, `tenant` of `listRoleAssignments` | `RoleAssignmentListOptions::users`, `RoleAssignmentListOptions::roles`, `RoleAssignmentListOptions::tenants`, each a list |
 | `pdp_id`, `users`, `decision`, `resources`, `tenant`, `action` of `listAuditLogs` | `AuditLogListOptions::pdp_id`, `AuditLogListOptions::users`, `AuditLogListOptions::decision`, `AuditLogListOptions::resources`, `AuditLogListOptions::tenant`, `AuditLogListOptions::action` |
-| `timestamp_from`, `timestamp_to` of `listAuditLogs`, in seconds | `AuditLogListOptions::from`, `AuditLogListOptions::to`, each a `permit::Timestamp`. Set both or none. |
+| `timestamp_from`, `timestamp_to` of `listAuditLogs`, in seconds | `AuditLogListOptions::from`, `AuditLogListOptions::to`, each a `permit::Timestamp`. One of them is enough. |
 
 ### CPP-1-27 · Calls to the Permit API
 
