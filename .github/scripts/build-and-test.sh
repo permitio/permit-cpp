@@ -34,3 +34,10 @@ bash scripts/build_archive.sh
 read -r sha256 archive <dist/SHA256SUMS
 build_and_test tests/consumer build/consumer/archive -DPERMIT_FROM=archive \
   -DPERMIT_URL="file:///${here#/}/dist/$archive" -DPERMIT_SHA256="$sha256"
+
+cmake --install build/consumer/archive --config Release --prefix build/consumer/installed
+installed=$(ls build/consumer/installed)
+if [[ $installed != bin ]]; then
+  echo "The project of a customer installs more than its own program: $installed" >&2
+  exit 1
+fi

@@ -27,9 +27,10 @@ endif()
 
 include(cmake/PermitTargets.cmake)
 add_subdirectory(src)
-include(cmake/PermitInstall.cmake)
 
 if(PROJECT_IS_TOP_LEVEL)
+  include(cmake/PermitInstall.cmake)
+
   option(BUILD_TESTING "Build the tests and the examples" ON)
   option(PERMIT_FUZZ "Build the fuzz targets, which needs the Clang of LLVM" OFF)
 

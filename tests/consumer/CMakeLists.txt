@@ -22,6 +22,7 @@ endif()
 
 add_executable(consumer main.cpp)
 target_link_libraries(consumer PRIVATE Permit::Permit)
+install(TARGETS consumer)
 
 enable_testing()
 add_test(NAME consumer COMMAND consumer)
