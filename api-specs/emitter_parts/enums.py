@@ -71,6 +71,7 @@ def _class(enum: Enum) -> Iterator[str]:
         "  std::string value_;",
         "};",
         f"std::ostream& operator<<(std::ostream& out, const {name}& value);",
+        f"std::ostream& operator<<(std::ostream& out, {name}::Known value);",
     )
 
 
@@ -89,6 +90,9 @@ def _functions(enum: Enum) -> tuple[str, ...]:
         "}",
         f"std::ostream& operator<<(std::ostream& out, const {name}& value) {{",
         "  return out << detail::one_line(value.value());",
+        "}",
+        f"std::ostream& operator<<(std::ostream& out, {name}::Known value) {{",
+        f"  return out << {name}(value);",
         "}",
     )
 

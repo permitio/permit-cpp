@@ -43,6 +43,7 @@ class ApiErrorCode {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const ApiErrorCode& value);
+std::ostream& operator<<(std::ostream& out, ApiErrorCode::Known value);
 
 /// Sent by ApiKeysService::list.
 class ApiKeyObjectType {
@@ -71,6 +72,7 @@ class ApiKeyObjectType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const ApiKeyObjectType& value);
+std::ostream& operator<<(std::ostream& out, ApiKeyObjectType::Known value);
 
 /// A part of ApiKeyCreate or ApiKeyRead.
 class ApiKeyOwnerType {
@@ -99,6 +101,7 @@ class ApiKeyOwnerType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const ApiKeyOwnerType& value);
+std::ostream& operator<<(std::ostream& out, ApiKeyOwnerType::Known value);
 
 /// A part of AttributeBlockEditable, AttributeBlockRead, AuditLogResourceAttribute and 3 more.
 class AttributeType {
@@ -127,6 +130,7 @@ class AttributeType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const AttributeType& value);
+std::ostream& operator<<(std::ostream& out, AttributeType::Known value);
 
 /// Sent by AuditLogsService::list.
 class AuditLogQueryType {
@@ -155,6 +159,7 @@ class AuditLogQueryType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const AuditLogQueryType& value);
+std::ostream& operator<<(std::ostream& out, AuditLogQueryType::Known value);
 
 /// A part of ProxyConfigCreate, ProxyConfigRead or ProxyConfigUpdate.
 class AuthMechanism {
@@ -183,6 +188,7 @@ class AuthMechanism {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const AuthMechanism& value);
+std::ostream& operator<<(std::ostream& out, AuthMechanism::Known value);
 
 /// Sent by ConditionSetsService::list.
 class ConditionSetType {
@@ -211,6 +217,7 @@ class ConditionSetType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const ConditionSetType& value);
+std::ostream& operator<<(std::ostream& out, ConditionSetType::Known value);
 
 /// A part of ElementsConfigCreate, ElementsConfigRead or ElementsConfigUpdate.
 ///
@@ -241,6 +248,7 @@ class ElementsType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const ElementsType& value);
+std::ostream& operator<<(std::ostream& out, ElementsType::Known value);
 
 /// A part of EnvironmentCopy.
 class EnvironmentCopyConflictStrategy {
@@ -271,6 +279,7 @@ class EnvironmentCopyConflictStrategy {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const EnvironmentCopyConflictStrategy& value);
+std::ostream& operator<<(std::ostream& out, EnvironmentCopyConflictStrategy::Known value);
 
 /// A part of MappingRule or MappingRuleUpdate.
 class MappingRuleHttpMethod {
@@ -299,6 +308,7 @@ class MappingRuleHttpMethod {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const MappingRuleHttpMethod& value);
+std::ostream& operator<<(std::ostream& out, MappingRuleHttpMethod::Known value);
 
 /// A value of `url_type`.
 class MappingRuleUrlType {
@@ -327,6 +337,7 @@ class MappingRuleUrlType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const MappingRuleUrlType& value);
+std::ostream& operator<<(std::ostream& out, MappingRuleUrlType::Known value);
 
 /// A part of ApiKeyCreate or ApiKeyRead.
 class MemberAccessLevel {
@@ -355,6 +366,7 @@ class MemberAccessLevel {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const MemberAccessLevel& value);
+std::ostream& operator<<(std::ostream& out, MemberAccessLevel::Known value);
 
 /// Sent by RoleAssignmentsService::bulk_assign.
 class MissingUserPolicy {
@@ -383,6 +395,7 @@ class MissingUserPolicy {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const MissingUserPolicy& value);
+std::ostream& operator<<(std::ostream& out, MissingUserPolicy::Known value);
 
 /// A part of ConditionSetRenderIssueRead.
 class RenderIssueCode {
@@ -411,6 +424,7 @@ class RenderIssueCode {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const RenderIssueCode& value);
+std::ostream& operator<<(std::ostream& out, RenderIssueCode::Known value);
 
 /// Sent by AccessRequestsService::list, ElementsService::list_access_requests or
 /// ElementsService::list_operation_approvals.
@@ -442,6 +456,7 @@ class RequestStatus {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const RequestStatus& value);
+std::ostream& operator<<(std::ostream& out, RequestStatus::Known value);
 
 /// A part of AccessRequestListItem, AccessRequestRead, OperationApprovalListItem and 1 more.
 ///
@@ -472,6 +487,7 @@ class RequestType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const RequestType& value);
+std::ostream& operator<<(std::ostream& out, RequestType::Known value);
 
 /// Sent by UsersService::list.
 class SearchOperator {
@@ -500,6 +516,7 @@ class SearchOperator {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const SearchOperator& value);
+std::ostream& operator<<(std::ostream& out, SearchOperator::Known value);
 
 /// A part of TaskResultEnvironmentRead or TaskResultPolicyGuardScopeRead.
 class TaskStatus {
@@ -528,6 +545,7 @@ class TaskStatus {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const TaskStatus& value);
+std::ostream& operator<<(std::ostream& out, TaskStatus::Known value);
 
 /// A part of UserInviteCreate, UserInviteRead or UserInviteUpdate.
 class UserInviteStatus {
@@ -556,6 +574,7 @@ class UserInviteStatus {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const UserInviteStatus& value);
+std::ostream& operator<<(std::ostream& out, UserInviteStatus::Known value);
 
 /// A part of UserInTenant.
 class UserStatus {
@@ -584,6 +603,7 @@ class UserStatus {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const UserStatus& value);
+std::ostream& operator<<(std::ostream& out, UserStatus::Known value);
 
 /// A part of WebhookRead.
 ///
@@ -614,6 +634,7 @@ class WebhookType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const WebhookType& value);
+std::ostream& operator<<(std::ostream& out, WebhookType::Known value);
 
 }  // namespace permit
 

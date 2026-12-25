@@ -28,6 +28,14 @@ class EnumTest(unittest.TestCase):
             text["src/generated/enums.cpp"],
         )
 
+    def test_a_constant_prints_as_its_value(self) -> None:
+        text = files(enum("PetStatus", "reply", "IN_CARE"))
+        start = "std::ostream& operator<<(std::ostream& out, PetStatus::Known value)"
+        self.assertIn(f"{start};", text["enums.h"])
+        self.assertIn(
+            f"{start} {{\n  return out << PetStatus(value);\n}}", text["src/generated/enums.cpp"]
+        )
+
     def test_a_constant_cannot_have_the_name_of_a_member(self) -> None:
         for values in (["value"], ["is_known"], ["a-b", "a_b"]):
             with self.subTest(values), self.assertRaisesRegex(ValueError, "PetStatus would have"):

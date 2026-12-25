@@ -72,6 +72,9 @@ bool ApiErrorCode::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const ApiErrorCode& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, ApiErrorCode::Known value) {
+  return out << ApiErrorCode(value);
+}
 
 ApiKeyObjectType::ApiKeyObjectType(Known value)
     : value_(values_of_api_key_object_type.at(static_cast<std::size_t>(value))) {}
@@ -80,6 +83,9 @@ bool ApiKeyObjectType::is_known() const noexcept {
 }
 std::ostream& operator<<(std::ostream& out, const ApiKeyObjectType& value) {
   return out << detail::one_line(value.value());
+}
+std::ostream& operator<<(std::ostream& out, ApiKeyObjectType::Known value) {
+  return out << ApiKeyObjectType(value);
 }
 
 ApiKeyOwnerType::ApiKeyOwnerType(Known value)
@@ -90,6 +96,9 @@ bool ApiKeyOwnerType::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const ApiKeyOwnerType& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, ApiKeyOwnerType::Known value) {
+  return out << ApiKeyOwnerType(value);
+}
 
 AttributeType::AttributeType(Known value)
     : value_(values_of_attribute_type.at(static_cast<std::size_t>(value))) {}
@@ -98,6 +107,9 @@ bool AttributeType::is_known() const noexcept {
 }
 std::ostream& operator<<(std::ostream& out, const AttributeType& value) {
   return out << detail::one_line(value.value());
+}
+std::ostream& operator<<(std::ostream& out, AttributeType::Known value) {
+  return out << AttributeType(value);
 }
 
 AuditLogQueryType::AuditLogQueryType(Known value)
@@ -108,6 +120,9 @@ bool AuditLogQueryType::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const AuditLogQueryType& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, AuditLogQueryType::Known value) {
+  return out << AuditLogQueryType(value);
+}
 
 AuthMechanism::AuthMechanism(Known value)
     : value_(values_of_auth_mechanism.at(static_cast<std::size_t>(value))) {}
@@ -116,6 +131,9 @@ bool AuthMechanism::is_known() const noexcept {
 }
 std::ostream& operator<<(std::ostream& out, const AuthMechanism& value) {
   return out << detail::one_line(value.value());
+}
+std::ostream& operator<<(std::ostream& out, AuthMechanism::Known value) {
+  return out << AuthMechanism(value);
 }
 
 ConditionSetType::ConditionSetType(Known value)
@@ -126,6 +144,9 @@ bool ConditionSetType::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const ConditionSetType& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, ConditionSetType::Known value) {
+  return out << ConditionSetType(value);
+}
 
 ElementsType::ElementsType(Known value)
     : value_(values_of_elements_type.at(static_cast<std::size_t>(value))) {}
@@ -134,6 +155,9 @@ bool ElementsType::is_known() const noexcept {
 }
 std::ostream& operator<<(std::ostream& out, const ElementsType& value) {
   return out << detail::one_line(value.value());
+}
+std::ostream& operator<<(std::ostream& out, ElementsType::Known value) {
+  return out << ElementsType(value);
 }
 
 EnvironmentCopyConflictStrategy::EnvironmentCopyConflictStrategy(Known value)
@@ -144,6 +168,9 @@ bool EnvironmentCopyConflictStrategy::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const EnvironmentCopyConflictStrategy& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, EnvironmentCopyConflictStrategy::Known value) {
+  return out << EnvironmentCopyConflictStrategy(value);
+}
 
 MappingRuleHttpMethod::MappingRuleHttpMethod(Known value)
     : value_(values_of_mapping_rule_http_method.at(static_cast<std::size_t>(value))) {}
@@ -152,6 +179,9 @@ bool MappingRuleHttpMethod::is_known() const noexcept {
 }
 std::ostream& operator<<(std::ostream& out, const MappingRuleHttpMethod& value) {
   return out << detail::one_line(value.value());
+}
+std::ostream& operator<<(std::ostream& out, MappingRuleHttpMethod::Known value) {
+  return out << MappingRuleHttpMethod(value);
 }
 
 MappingRuleUrlType::MappingRuleUrlType(Known value)
@@ -162,6 +192,9 @@ bool MappingRuleUrlType::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const MappingRuleUrlType& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, MappingRuleUrlType::Known value) {
+  return out << MappingRuleUrlType(value);
+}
 
 MemberAccessLevel::MemberAccessLevel(Known value)
     : value_(values_of_member_access_level.at(static_cast<std::size_t>(value))) {}
@@ -170,6 +203,9 @@ bool MemberAccessLevel::is_known() const noexcept {
 }
 std::ostream& operator<<(std::ostream& out, const MemberAccessLevel& value) {
   return out << detail::one_line(value.value());
+}
+std::ostream& operator<<(std::ostream& out, MemberAccessLevel::Known value) {
+  return out << MemberAccessLevel(value);
 }
 
 MissingUserPolicy::MissingUserPolicy(Known value)
@@ -180,6 +216,9 @@ bool MissingUserPolicy::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const MissingUserPolicy& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, MissingUserPolicy::Known value) {
+  return out << MissingUserPolicy(value);
+}
 
 RenderIssueCode::RenderIssueCode(Known value)
     : value_(values_of_render_issue_code.at(static_cast<std::size_t>(value))) {}
@@ -188,6 +227,9 @@ bool RenderIssueCode::is_known() const noexcept {
 }
 std::ostream& operator<<(std::ostream& out, const RenderIssueCode& value) {
   return out << detail::one_line(value.value());
+}
+std::ostream& operator<<(std::ostream& out, RenderIssueCode::Known value) {
+  return out << RenderIssueCode(value);
 }
 
 RequestStatus::RequestStatus(Known value)
@@ -198,6 +240,9 @@ bool RequestStatus::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const RequestStatus& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, RequestStatus::Known value) {
+  return out << RequestStatus(value);
+}
 
 RequestType::RequestType(Known value)
     : value_(values_of_request_type.at(static_cast<std::size_t>(value))) {}
@@ -206,6 +251,9 @@ bool RequestType::is_known() const noexcept {
 }
 std::ostream& operator<<(std::ostream& out, const RequestType& value) {
   return out << detail::one_line(value.value());
+}
+std::ostream& operator<<(std::ostream& out, RequestType::Known value) {
+  return out << RequestType(value);
 }
 
 SearchOperator::SearchOperator(Known value)
@@ -216,6 +264,9 @@ bool SearchOperator::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const SearchOperator& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, SearchOperator::Known value) {
+  return out << SearchOperator(value);
+}
 
 TaskStatus::TaskStatus(Known value)
     : value_(values_of_task_status.at(static_cast<std::size_t>(value))) {}
@@ -224,6 +275,9 @@ bool TaskStatus::is_known() const noexcept {
 }
 std::ostream& operator<<(std::ostream& out, const TaskStatus& value) {
   return out << detail::one_line(value.value());
+}
+std::ostream& operator<<(std::ostream& out, TaskStatus::Known value) {
+  return out << TaskStatus(value);
 }
 
 UserInviteStatus::UserInviteStatus(Known value)
@@ -234,6 +288,9 @@ bool UserInviteStatus::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const UserInviteStatus& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, UserInviteStatus::Known value) {
+  return out << UserInviteStatus(value);
+}
 
 UserStatus::UserStatus(Known value)
     : value_(values_of_user_status.at(static_cast<std::size_t>(value))) {}
@@ -243,6 +300,9 @@ bool UserStatus::is_known() const noexcept {
 std::ostream& operator<<(std::ostream& out, const UserStatus& value) {
   return out << detail::one_line(value.value());
 }
+std::ostream& operator<<(std::ostream& out, UserStatus::Known value) {
+  return out << UserStatus(value);
+}
 
 WebhookType::WebhookType(Known value)
     : value_(values_of_webhook_type.at(static_cast<std::size_t>(value))) {}
@@ -251,6 +311,9 @@ bool WebhookType::is_known() const noexcept {
 }
 std::ostream& operator<<(std::ostream& out, const WebhookType& value) {
   return out << detail::one_line(value.value());
+}
+std::ostream& operator<<(std::ostream& out, WebhookType::Known value) {
+  return out << WebhookType(value);
 }
 
 }  // namespace permit

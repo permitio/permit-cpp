@@ -56,5 +56,10 @@ TEST(EnumTest, ItPrintsOneLine) {
   EXPECT_EQ(printed(UserStatus("a\nforged line")), "a forged line");
 }
 
+TEST(EnumTest, AConstantPrintsTheTextOfTheApi) {
+  EXPECT_EQ(printed(UserStatus::active), "active");
+  EXPECT_EQ(printed(AuthMechanism::headers), "Headers");
+}
+
 }  // namespace
 }  // namespace permit::test

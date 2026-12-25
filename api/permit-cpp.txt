@@ -641,6 +641,7 @@ class ApiErrorCode {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const ApiErrorCode& value);
+std::ostream& operator<<(std::ostream& out, ApiErrorCode::Known value);
 class ApiKeyObjectType {
  public:
   enum Known { org, project, env };
@@ -658,6 +659,7 @@ class ApiKeyObjectType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const ApiKeyObjectType& value);
+std::ostream& operator<<(std::ostream& out, ApiKeyObjectType::Known value);
 class ApiKeyOwnerType {
  public:
   enum Known { pdp_config, member, elements, nats_pdp_config };
@@ -675,6 +677,7 @@ class ApiKeyOwnerType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const ApiKeyOwnerType& value);
+std::ostream& operator<<(std::ostream& out, ApiKeyOwnerType::Known value);
 class AttributeType {
  public:
   enum Known { bool_, number, string, time, array, json, object, object_array };
@@ -692,6 +695,7 @@ class AttributeType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const AttributeType& value);
+std::ostream& operator<<(std::ostream& out, AttributeType::Known value);
 class AuditLogQueryType {
  public:
   enum Known { check, get_user_permissions, get_authorized_users, none };
@@ -709,6 +713,7 @@ class AuditLogQueryType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const AuditLogQueryType& value);
+std::ostream& operator<<(std::ostream& out, AuditLogQueryType::Known value);
 class AuthMechanism {
  public:
   enum Known { bearer, basic, headers };
@@ -726,6 +731,7 @@ class AuthMechanism {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const AuthMechanism& value);
+std::ostream& operator<<(std::ostream& out, AuthMechanism::Known value);
 class ConditionSetType {
  public:
   enum Known { userset, resourceset };
@@ -743,6 +749,7 @@ class ConditionSetType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const ConditionSetType& value);
+std::ostream& operator<<(std::ostream& out, ConditionSetType::Known value);
 class ElementsType {
  public:
   enum Known { user_management, audit_log, approval_flow, operation_approval, approval_management };
@@ -760,6 +767,7 @@ class ElementsType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const ElementsType& value);
+std::ostream& operator<<(std::ostream& out, ElementsType::Known value);
 class EnvironmentCopyConflictStrategy {
  public:
   enum Known { fail, overwrite };
@@ -779,6 +787,7 @@ class EnvironmentCopyConflictStrategy {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const EnvironmentCopyConflictStrategy& value);
+std::ostream& operator<<(std::ostream& out, EnvironmentCopyConflictStrategy::Known value);
 class MappingRuleHttpMethod {
  public:
   enum Known { get, post, put, patch, delete_, head, options };
@@ -796,6 +805,7 @@ class MappingRuleHttpMethod {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const MappingRuleHttpMethod& value);
+std::ostream& operator<<(std::ostream& out, MappingRuleHttpMethod::Known value);
 class MappingRuleUrlType {
  public:
   enum Known { regex };
@@ -813,6 +823,7 @@ class MappingRuleUrlType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const MappingRuleUrlType& value);
+std::ostream& operator<<(std::ostream& out, MappingRuleUrlType::Known value);
 class MemberAccessLevel {
  public:
   enum Known { admin, write, read, no_access };
@@ -830,6 +841,7 @@ class MemberAccessLevel {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const MemberAccessLevel& value);
+std::ostream& operator<<(std::ostream& out, MemberAccessLevel::Known value);
 class MissingUserPolicy {
  public:
   enum Known { fail, ignore, create };
@@ -847,6 +859,7 @@ class MissingUserPolicy {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const MissingUserPolicy& value);
+std::ostream& operator<<(std::ostream& out, MissingUserPolicy::Known value);
 class RenderIssueCode {
  public:
   enum Known { opa_check, unreadable, portability, too_large };
@@ -864,6 +877,7 @@ class RenderIssueCode {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const RenderIssueCode& value);
+std::ostream& operator<<(std::ostream& out, RenderIssueCode::Known value);
 class RequestStatus {
  public:
   enum Known { pending, approved, denied, canceled };
@@ -881,6 +895,7 @@ class RequestStatus {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const RequestStatus& value);
+std::ostream& operator<<(std::ostream& out, RequestStatus::Known value);
 class RequestType {
  public:
   enum Known { access_request, operation_approval };
@@ -898,6 +913,7 @@ class RequestType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const RequestType& value);
+std::ostream& operator<<(std::ostream& out, RequestType::Known value);
 class SearchOperator {
  public:
   enum Known { startswith, endswith, contains };
@@ -915,6 +931,7 @@ class SearchOperator {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const SearchOperator& value);
+std::ostream& operator<<(std::ostream& out, SearchOperator::Known value);
 class TaskStatus {
  public:
   enum Known { processing, success, failure, cancelled };
@@ -932,6 +949,7 @@ class TaskStatus {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const TaskStatus& value);
+std::ostream& operator<<(std::ostream& out, TaskStatus::Known value);
 class UserInviteStatus {
  public:
   enum Known { pending, approved };
@@ -949,6 +967,7 @@ class UserInviteStatus {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const UserInviteStatus& value);
+std::ostream& operator<<(std::ostream& out, UserInviteStatus::Known value);
 class UserStatus {
  public:
   enum Known { active, pending };
@@ -966,6 +985,7 @@ class UserStatus {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const UserStatus& value);
+std::ostream& operator<<(std::ostream& out, UserStatus::Known value);
 class WebhookType {
  public:
   enum Known { elements, pdp_sync_error };
@@ -983,6 +1003,7 @@ class WebhookType {
   std::string value_;
 };
 std::ostream& operator<<(std::ostream& out, const WebhookType& value);
+std::ostream& operator<<(std::ostream& out, WebhookType::Known value);
 }
 #endif
 
