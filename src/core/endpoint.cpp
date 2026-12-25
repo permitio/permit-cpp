@@ -50,8 +50,6 @@ bool is_port(std::string_view digits) {
 
 bool is_host_name(std::string_view host) {
   constexpr std::string_view marks = "-._";
-  // A dot at the end is part of a complete name.
-  if (!host.empty() && host.back() == '.') host.remove_suffix(1);
   return !host.empty() && host.front() != '.' && host.back() != '.' &&
          host.find("..") == std::string_view::npos &&
          std::all_of(host.begin(), host.end(), [&](char character) {
@@ -74,6 +72,16 @@ bool is_ipv4_address(std::string_view host) {
     if (host.empty()) return parts == 4;
     host.remove_prefix(1);
   }
+}
+
+/// Returns whether a host is a name or an IPv4 address. One that ends with a number has to be a
+/// complete address, because libcurl reads `10.0.1` as `10.0.0.1`: that is another host.
+bool is_name_or_ipv4_address(std::string_view host) {
+  // A dot at the end is part of a complete name.
+  if (!host.empty() && host.back() == '.') host.remove_suffix(1);
+  const std::string_view last_part = host.substr(host.rfind('.') + 1);
+  const bool ends_with_number = std::all_of(last_part.begin(), last_part.end(), is_digit);
+  return ends_with_number ? is_ipv4_address(host) : is_host_name(host);
 }
 
 /// Returns how many of the 8 groups of an IPv6 address a part such as `2001:db8` has, or nothing if
@@ -115,7 +123,7 @@ std::string_view host_of(std::string_view authority) {
     host = authority.substr(0, host.size() + 1);
   } else {
     host = take_until(rest, ":");
-    if (!is_host_name(host)) return {};
+    if (!is_name_or_ipv4_address(host)) return {};
   }
   const bool is_valid = rest.empty() || (rest.front() == ':' && is_port(rest.substr(1)));
   return is_valid ? host : std::string_view();

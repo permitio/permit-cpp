@@ -58,7 +58,10 @@ INSTANTIATE_TEST_SUITE_P(
                 "http://[::ffff:192.0.2.1]:1"},
         BaseUrl{"http://my_pdp:1", "http://my_pdp:1", "http://my_pdp:1"},
         BaseUrl{"http://pdp.:65535/a/b", "http://pdp.:65535/a/b", "http://pdp.:65535"},
-        BaseUrl{"http://10.0.0.1/.a/..b", "http://10.0.0.1/.a/..b", "http://10.0.0.1"}));
+        BaseUrl{"http://10.0.0.1/.a/..b", "http://10.0.0.1/.a/..b", "http://10.0.0.1"},
+        BaseUrl{"http://3f2a1b9c0d4e:1", "http://3f2a1b9c0d4e:1", "http://3f2a1b9c0d4e:1"},
+        BaseUrl{"http://10.0.0.1.example.com", "http://10.0.0.1.example.com",
+                "http://10.0.0.1.example.com"}));
 
 class RefusedEndpointTest : public testing::TestWithParam<const char*> {};
 
@@ -94,6 +97,15 @@ INSTANTIATE_TEST_SUITE_P(Host, RefusedEndpointTest,
                                          "http://[]", "http://[localhost]", "http://[::1]x",
                                          "http://[::1]:0", "http://[::1%25eth0]", "http://::1"));
 
+// libcurl reads 10.0.1 as 10.0.0.1, and a number that starts with 0 as octal: 127.0.0.010 is
+// 127.0.0.8.
+INSTANTIATE_TEST_SUITE_P(Ipv4, RefusedEndpointTest,
+                         testing::Values("http://10.0.0.256:7766", "http://999.1.1.1",
+                                         "http://10.0.0.1.1", "http://10.0.1:7766", "http://10.1",
+                                         "http://10", "http://127.0.0", "http://127.0.0.256",
+                                         "http://127.0.0.010", "http://0127.0.0.1",
+                                         "http://10.0.1.:7766", "http://pdp.1", "http://0x7f.1"));
+
 INSTANTIATE_TEST_SUITE_P(Ipv6, RefusedEndpointTest,
                          testing::Values("http://[1::2::3]:7766", "http://[:::]", "http://[:]",
                                          "http://[1:2:3]", "http://[1:2:3:4:5:6:7:8:9]",
@@ -126,10 +138,7 @@ TEST(EndpointTest, KnowsTheHostsOfThisMachine) {
   }
   for (const char* url :
        {"http://pdp:7766", "http://localhost.example.com", "http://127.0.0.1.example.com",
-        "http://127.0.0", "http://127.0.0.256", "http://127.0.0.1.1", "http://128.0.0.1",
-        "http://[::2]", "http://notlocalhost",
-        // libcurl reads a number that starts with 0 as octal: this is 87.0.0.1.
-        "http://0127.0.0.1"}) {
+        "http://128.0.0.1", "http://[::2]", "http://notlocalhost"}) {
     EXPECT_FALSE(pdp(url).is_loopback()) << url;
   }
 }
