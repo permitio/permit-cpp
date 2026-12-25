@@ -141,7 +141,7 @@ bool is(const std::exception& error) {
   return dynamic_cast<const E*>(&error) != nullptr;
 }
 
-std::string kind_of(const std::exception& error, bool closed) {
+std::string_view kind_of(const std::exception& error, bool closed) {
   if (is<UnauthorizedError>(error)) return "unauthorized";
   if (is<ForbiddenError>(error)) return "forbidden";
   if (is<NotFoundError>(error)) return "not_found";

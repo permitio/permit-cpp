@@ -9,6 +9,7 @@
 #include <mutex>
 #include <optional>
 #include <utility>
+#include <variant>
 
 #include <permit/client_options.h>
 
@@ -34,8 +35,8 @@ struct CallFailed {
 /// failure is not kept.
 class ScopeSource {
  public:
-  /// Asks the API, with the time limit and the lifetime of the caller. Throws CallFailed.
-  using Lookup = std::function<Scope()>;
+  /// Asks the API, with the time limit and the lifetime of the caller.
+  using Lookup = std::function<std::variant<Scope, CallFailed>()>;
 
   /// The scope of the API key.
   ScopeSource() = default;

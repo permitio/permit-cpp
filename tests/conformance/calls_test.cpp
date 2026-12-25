@@ -113,7 +113,7 @@ TEST(ArgumentsTest, ReadsThePaging) {
 }
 
 TEST(ArgumentsTest, CannotGiveAPageOutsideOfInt) {
-  Arguments args(json{{"query", {{"page", std::int64_t{1} << 32}}}});
+  Arguments args(json{{"query", {{"page", std::int64_t{4'294'967'296}}}}});
   ListOptions options;
   EXPECT_THROW(args.paging(options), Unsupported);
 }

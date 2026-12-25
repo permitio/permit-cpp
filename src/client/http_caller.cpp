@@ -276,7 +276,8 @@ Scope HttpCaller::scope(const Deadline& deadline) const {
   }
 }
 
-Scope HttpCaller::look_up_scope(const Call& call, const Deadline& deadline) const {
+std::variant<Scope, CallFailed> HttpCaller::look_up_scope(const Call& call,
+                                                          const Deadline& deadline) const {
   const Outcome outcome = attempts(call, request_for(call, deadline), deadline);
   try {
     return decode<Scope>(call, result_of(call, deadline, outcome));
@@ -284,7 +285,7 @@ Scope HttpCaller::look_up_scope(const Call& call, const Deadline& deadline) cons
     const auto* const error = std::get_if<NoReply>(&outcome.last);
     const bool only_this_caller =
         error != nullptr && (error->cause() == Cause::timeout || error->cause() == Cause::closed);
-    throw CallFailed{std::current_exception(), only_this_caller, outcome.next_attempt_in};
+    return CallFailed{std::current_exception(), only_this_caller, outcome.next_attempt_in};
   }
 }
 

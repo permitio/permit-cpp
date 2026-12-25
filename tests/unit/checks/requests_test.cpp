@@ -314,8 +314,8 @@ TEST_F(RequestsTest, ABlankValueIsRefused) {
     const Resource without_key("document", blank);
     Resource without_tenant("document");
     without_tenant.tenant = blank;
-    const auto check = [this](const User& user, const char* action, const Resource& resource) {
-      return [this, user, action, resource] {
+    const auto check = [this](User user, const char* action, Resource resource) {
+      return [this, user = std::move(user), action, resource = std::move(resource)] {
         static_cast<void>(client.check(user, action, resource));
       };
     };

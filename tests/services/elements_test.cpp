@@ -69,8 +69,12 @@ TEST_F(ElementsServiceTest, ARefusedLoginReturnsItsError) {
 // The loop runs after the arguments of the call are gone.
 TEST_F(ElementsServiceTest, AllAccessRequestsKeepsTheTokenForEachPage) {
   server.then(200, std::string(R"({"data": [)") + request_json + "]}").then(200, R"({"data": []})");
-  const Paged<AccessRequestListItem> requests = client.elements().all_access_requests(
-      std::string("a key of a configuration"), Secret("token-of-anna-0123456789"));
+  const auto start = [this] {
+    const std::string config = "a key of a configuration";
+    const Secret token("token-of-anna-0123456789");
+    return client.elements().all_access_requests(config, token);
+  };
+  const Paged<AccessRequestListItem> requests = start();
   std::vector<std::string> ids;
   for (const AccessRequestListItem& request : requests) ids.push_back(request.id);
   EXPECT_THAT(ids, ElementsAre("r|1"));

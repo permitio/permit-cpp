@@ -37,18 +37,20 @@ Scope ScopeSource::get(const Deadline& deadline, const Lifetime& lifetime, const
 }
 
 Scope ScopeSource::run(Round& round, const Lifetime& lifetime, const Lookup& look_up) {
+  CallFailed failure;
   try {
-    Scope scope = look_up();
-    finish(round, lifetime, scope, std::nullopt);
-    return scope;
-  } catch (const CallFailed& failure) {
-    finish(round, lifetime, std::nullopt, failure);
-    std::rethrow_exception(failure.error);
+    std::variant<Scope, CallFailed> end = look_up();
+    if (auto* const scope = std::get_if<Scope>(&end)) {
+      finish(round, lifetime, *scope, std::nullopt);
+      return std::move(*scope);
+    }
+    failure = std::get<CallFailed>(std::move(end));
   } catch (...) {
     // Such as a lack of memory, which says nothing about the server.
-    finish(round, lifetime, std::nullopt, CallFailed{std::current_exception(), true});
-    throw;
+    failure = CallFailed{std::current_exception(), true};
   }
+  finish(round, lifetime, std::nullopt, failure);
+  std::rethrow_exception(failure.error);
 }
 
 void ScopeSource::finish(Round& round, const Lifetime& lifetime, std::optional<Scope> scope,

@@ -4,7 +4,6 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <chrono>
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -119,7 +118,7 @@ TEST(RetriesTest, DoublesAtMostTwentyTimes) {
   policy.max_retries = 1000;
   policy.max_backoff = std::chrono::hours(1000);
   const Retries retries = longest_waits(policy);
-  const milliseconds most = 200ms * (std::int64_t{1} << 20);
+  const milliseconds most = 200ms * 1'048'576;
   for (const int attempt : {21, 22, 64, 65, 1000}) {
     EXPECT_THAT(retries.next(Resend::if_failed, attempt, {503}, false),
                 Optional(AllOf(Le(most), Gt(most - 1min))));

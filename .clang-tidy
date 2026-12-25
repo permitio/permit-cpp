@@ -24,6 +24,9 @@ Checks:
   - '-misc-no-recursion'
   # A caller may ignore what a call that writes returns. Calls that read have [[nodiscard]].
   - '-modernize-use-nodiscard'
+  # A text or a number becomes a JSON value, a user or an enum of the API without a cast.
+  - '-cppcoreguidelines-explicit-constructor'
+  - '-misc-explicit-constructor'
   # A matter of style. The return type comes first here.
   - '-modernize-use-trailing-return-type'
   # Nothing here holds so many enums that their size counts.
@@ -32,6 +35,8 @@ Checks:
   - '-readability-identifier-length'
   # A parameter that a function doesn't use has no name.
   - '-readability-named-parameter'
+  # After a trailing comma clang-format puts each item on a line of its own.
+  - '-readability-trailing-comma'
   # With `{}` after a member, compilers don't warn a user who leaves it out of a list in braces.
   - '-readability-redundant-member-init'
 
@@ -40,6 +45,8 @@ HeaderFilterRegex: '/(include/permit|src|tests|fuzz|examples)/'
 ExcludeHeaderFilterRegex: '/(_deps|third_party)/'
 
 CheckOptions:
+  # A mask such as 0x3F is clear.
+  bugprone-signed-bitwise.IgnorePositiveIntegerLiterals: true
   cppcoreguidelines-macro-usage.AllowedRegexp: '^PERMIT_'
   # The rule of zero, and classes that can't move on purpose, such as Client.
   cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor: true

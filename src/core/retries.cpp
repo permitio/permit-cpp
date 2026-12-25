@@ -86,10 +86,9 @@ std::optional<milliseconds> Retries::next(Resend resend, int attempt, const Fail
 }
 
 milliseconds Retries::backoff(int attempt) const {
-  constexpr int most_doublings = 20;
-  const int doublings = std::min(attempt - 1, most_doublings);
-  const milliseconds most =
-      std::min(milliseconds(200) * (std::int64_t{1} << doublings), policy_.max_backoff);
+  constexpr unsigned most_doublings = 20;
+  const unsigned doublings = std::min(static_cast<unsigned>(attempt) - 1, most_doublings);
+  const milliseconds most = std::min(milliseconds(200U << doublings), policy_.max_backoff);
   return milliseconds(static_cast<std::int64_t>(random_() * static_cast<double>(most.count() + 1)));
 }
 

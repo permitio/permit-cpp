@@ -125,9 +125,9 @@ TEST_F(ScopeSourceTest, KeepsTheFirstAnswer) {
 }
 
 TEST_F(ScopeSourceTest, KeepsNoFailure) {
-  EXPECT_EQ(project_of(source, Deadline(1s), *first,
-                       []() -> Scope { throw CallFailed{error_with("status 401")}; }),
-            "status 401");
+  EXPECT_EQ(
+      project_of(source, Deadline(1s), *first, [] { return CallFailed{error_with("status 401")}; }),
+      "status 401");
   EXPECT_EQ(project_of(source, Deadline(1s), *first, [] { return Scope("p"); }), "p");
 }
 
@@ -141,7 +141,7 @@ TEST_F(ScopeSourceTest, ManyThreadsShareOneLookup) {
 }
 
 TEST_F(ScopeSourceTest, EveryWaiterGetsTheErrorOfTheServer) {
-  start_lookup([]() -> Scope { throw CallFailed{error_with("status 401")}; });
+  start_lookup([] { return CallFailed{error_with("status 401")}; });
   for (std::size_t i = 0; i < waiters.size(); ++i) start_waiter(60s, first);
   release();
   EXPECT_EQ(sender, "status 401");
@@ -150,7 +150,7 @@ TEST_F(ScopeSourceTest, EveryWaiterGetsTheErrorOfTheServer) {
 }
 
 TEST_F(ScopeSourceTest, OneWaiterAsksAgainAfterACallerThatGaveUp) {
-  start_lookup([]() -> Scope { throw CallFailed{error_with("its own time limit"), true}; });
+  start_lookup([] { return CallFailed{error_with("its own time limit"), true}; });
   for (std::size_t i = 0; i < waiters.size(); ++i) start_waiter(60s, first);
   release();
   EXPECT_EQ(sender, "its own time limit");
@@ -159,7 +159,7 @@ TEST_F(ScopeSourceTest, OneWaiterAsksAgainAfterACallerThatGaveUp) {
 }
 
 TEST_F(ScopeSourceTest, OnlyAWaiterWithTimeForAnotherAttemptAsksAgain) {
-  start_lookup([]() -> Scope { throw CallFailed{error_with("status 503"), false, 30s}; });
+  start_lookup([] { return CallFailed{error_with("status 503"), false, 30s}; });
   waiters.resize(2);
   start_waiter(20s, first);
   start_waiter(60s, first);

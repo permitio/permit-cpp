@@ -88,7 +88,8 @@ class HttpCaller final : public Caller {
                                                          const Deadline& deadline) const;
   /// Returns the reply if the call succeeded, else throws the public error.
   [[nodiscard]] Reply result_of(const Call& call, const Deadline& deadline, Outcome outcome) const;
-  [[nodiscard]] Scope look_up_scope(const Call& call, const Deadline& deadline) const;
+  [[nodiscard]] std::variant<Scope, CallFailed> look_up_scope(const Call& call,
+                                                              const Deadline& deadline) const;
 
   [[nodiscard]] Redactor redactor_for(const Call& call) const;
   [[nodiscard]] Failures failures_of(const Call& call, const Redactor& redactor) const;
