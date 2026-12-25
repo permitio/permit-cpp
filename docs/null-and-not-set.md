@@ -21,7 +21,8 @@ client.users().update("alice", changes);  // The email is not set, so it stays a
 | `changes.attributes = permit::JsonObject{}` | An empty object | All attributes are taken away. |
 
 - **`nullptr` compiles only where the API can clear the field.** Such a member is a
-  `permit::ClearableField`, and the others are a `permit::Field`. The doc of each member says it too.
+  `permit::ClearableField`, and the others are a `permit::Field`. The doc of each member says it
+  too.
 - **`changes.email = {}` does not compile**, because it could mean an empty value or none.
 - **An empty list, object or text is a value.** It is sent, and replaces what is stored. A role with
   an empty `permissions` has no permissions afterwards.

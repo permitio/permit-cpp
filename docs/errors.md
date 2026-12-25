@@ -111,8 +111,8 @@ const bool allowed = client.with_timeout(500ms).check("alice", "read", "document
 std::cout << (allowed ? "Allowed" : "Denied") << '\n';
 ```
 
-If the time is over, the call throws a `permit::TimeoutError`. A write that ran out of time can still
-have changed something.
+If the time is over, the call throws a `permit::TimeoutError`. A write that ran out of time can
+still have changed something.
 
 ### Cancel a call
 
@@ -145,19 +145,19 @@ second request could do:
 | --- | --- |
 | Checks, reads, `remove`, assigning and unassigning a role, creating a relationship tuple, and most calls that replace something | Status 429, 500, 502, 503 and 504, and a connection that failed. Status 409 too, if an earlier attempt may have done the work |
 | `users().sync` | The same, and each status 409 |
-| Any other `create`, and `update` | Status 429 only, because the server did not do the work |
+| Any other `create`, `update`, and the other calls that change something | Status 429 only, because the server did not do the work |
 | `api_keys().rotate_secret` | Nothing |
 
 - **The wait** is random. It is at most 0.2 seconds before the first repeat, and doubles for each
   further one, up to `max_backoff`. If the reply has `Retry-After`, the client waits that long.
-- **No time left.** If the wait is longer than the time that the call has left, or than a minute, the
-  call throws at once.
+- **No time left.** If the wait is longer than the time that the call has left, or than a minute,
+  the call throws at once.
 - **After a time limit** nothing is sent again.
 - **Deletes.** If an attempt to delete one object fails without a clear answer, and the next one
   finds no such object, the delete succeeds. `unassign_role` throws a `permit::NotFoundError` then.
 
-A `create` that throws a `permit::ServerError` or a `permit::ConnectionError` can have done its work.
-Read the object to find out.
+A `create` that throws a `permit::ServerError` or a `permit::ConnectionError` can have done its
+work. Read the object to find out.
 
 Change the numbers in the settings. With `max_retries = 0`, each request is sent once:
 

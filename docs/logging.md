@@ -35,8 +35,8 @@ An error is not logged, because the call throws it. Log it where you catch it, a
 It has the name of the call, the method, the path, the result, the time and the number of the
 attempt:
 
-- **The path** is a pattern, such as `/v2/facts/{proj_id}/{env_id}/users/{user_id}`. No key of a user
-  or of an object is in it.
+- **The path** is a pattern, such as `/v2/facts/{proj_id}/{env_id}/users/{user_id}`. No key of a
+  user or of an object is in it.
 - **The result** is the status. If no reply came, it is a word: `timeout`, `lost`, `not_sent` if the
   request never left this machine, `closed`, `too_large`, or `proxy_password` if a proxy asks for
   one.
@@ -75,7 +75,7 @@ place of emails, names and attributes, and a client only with its addresses:
 
 ```cpp
 const permit::UserRead alice = client.users().get("alice");
-std::clog << "saved " << alice.key << '\n';
+std::clog << "read the user " << alice.key << '\n';
 ```
 
 The key is the best thing to log, if it says nothing about the person. See

@@ -1,7 +1,7 @@
 # Settings
 
-All settings are members of `permit::ClientOptions`. Set the ones that you need, and give them to the
-client. In the samples, the code includes `<permit/permit.h>`.
+All settings are members of `permit::ClientOptions`. Set the ones that you need, and give them to
+the client. In the samples, the code includes `<permit/permit.h>`.
 
 ```cpp
 using namespace std::chrono_literals;
@@ -31,8 +31,8 @@ const permit::Client client(options);
 | `logger` | | None | Gets [one line for each request](logging.md) |
 
 A value in code wins over the environment variable. An empty variable counts as not set. The client
-checks all settings when you create it, and throws a `std::invalid_argument` with the name of the one
-that is wrong. It sends nothing then.
+checks all settings when you create it, and throws a `std::invalid_argument` with the name of the
+one that is wrong. It sends nothing then.
 
 ## One client for the application
 
@@ -95,7 +95,8 @@ that its own API key belongs to.
 ## Default tenant
 
 A check of a resource without a tenant is about the default tenant. A new environment has a tenant
-with the key `default`, and so has the setting. If your application has several tenants, turn it off:
+with the key `default`, and so has the setting. If your application has several tenants, turn it
+off:
 
 ```cpp
 permit::ClientOptions options;
@@ -115,8 +116,8 @@ A check without a tenant then throws and sends nothing, so you notice one that y
 ## Proxies and certificates
 
 For an `https:` URL, the client uses the proxy in the environment variables `https_proxy` or
-`all_proxy`, except for the hosts in `no_proxy`. It reaches an `http:` URL, and a PDP on this machine,
-directly. To name a proxy in code:
+`all_proxy`, except for the hosts in `no_proxy`. It reaches an `http:` URL, and a PDP on this
+machine, directly. To name a proxy in code:
 
 ```cpp
 permit::ClientOptions options;
@@ -127,8 +128,8 @@ const permit::Client client(options);
 The user name and the password are percent-encoded: this one is `p@ss`. The setting wins over the
 environment, also over `no_proxy`.
 
-The client always checks the certificate of an `https:` server, and no setting turns that off. If the
-certificates of the system don't have your own authority, name a PEM file:
+The client always checks the certificate of an `https:` server, and no setting turns that off. If
+the certificates of the system don't have your own authority, name a PEM file:
 
 ```cpp
 permit::ClientOptions options;
@@ -137,9 +138,9 @@ options.ca_file = "certificates.pem";
 const permit::Client client(options);
 ```
 
-The file takes the place of the certificates of the system, for the Permit API too. So put the public
-ones into it as well. With the libcurl of macOS, it adds to those of the system.
+The file takes the place of the certificates of the system, for the Permit API too. So put the
+public ones into it as well. With the libcurl of macOS, it adds to those of the system.
 
 The client follows no redirect, so set the final address. Use `https:` for a PDP on another machine,
-because each request holds the API key. [The HTTP client](http-client.md) has more about connections,
-proxies and limits.
+because each request holds the API key. [The HTTP client](http-client.md) has more about
+connections, proxies and limits.

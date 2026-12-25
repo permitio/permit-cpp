@@ -49,8 +49,8 @@ for (const permit::UserRead& user : client.users().all()) keys.push_back(user.ke
 std::cout << keys.size() << " users\n";
 ```
 
-**To delete what you list**, first copy the keys like this, and then delete them in a second loop. If
-the loop deletes the items that it reads, later items move to pages that it has read already.
+**To delete what you list**, first copy the keys like this, and then delete them in a second loop.
+If the loop deletes the items that it reads, later items move to pages that it has read already.
 
 ## Filters
 

@@ -41,8 +41,8 @@ These calls wait, if `wait_for_sync` is set:
 | `resource_instances` | `create`, `update` |
 | `relationship_tuples` | `create` |
 
-No other call waits, also no `remove` and no `bulk_` call. For a user with role assignments, the wait
-is for the user, and a role can come later. To wait for a role, assign it by itself.
+No other call waits, also no `remove` and no `bulk_` call. For a user with role assignments, the
+wait is for the user, and a role can come later. To wait for a role, assign it by itself.
 
 ## How long it waits
 

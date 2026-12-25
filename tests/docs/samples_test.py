@@ -215,6 +215,12 @@ def example_files() -> list[Path]:
     return sorted((ROOT / "examples").glob("*.cpp"))
 
 
+def in_order(line: str) -> str:
+    """Returns a request with the parts of its query in the order of their names."""
+    path, _, query = line.partition("?")
+    return f"{path}?{'&'.join(sorted(query.split('&')))}"
+
+
 def without_times(output: str) -> str:
     """Returns an output with the same time everywhere."""
     return re.sub(r"\d+ ms", "N ms", output)
@@ -335,8 +341,14 @@ class FactsTest(unittest.TestCase):
         curl = re.search(r"find_package\(CURL ([\d.]+) ", build)
         assert version is not None and curl is not None
         archives = re.findall(r"/v([\d.]+)/permit-cpp-([\d.]+)\.tar\.gz", readme)
+        named, now = (
+            [int(part) for part in text.split(".")] for text in (archives[0][0], version[1])
+        )
 
-        self.assertEqual([(version[1], version[1])], archives)
+        self.assertEqual([(archives[0][0], archives[0][0])], archives)
+        self.assertIn(f"This page describes version {archives[0][0]}.", readme)
+        # The checksum of a new version is known only after its release, and the README has it then.
+        self.assertLessEqual(named, now)
         self.assertIn(f"libcurl {curl[1]}", readme.replace("\n", " "))
         for minimum in re.findall(r"cmake_minimum_required\(.*\)", readme):
             self.assertIn(minimum, build)
@@ -390,7 +402,9 @@ class RunTest(unittest.TestCase):
                 if isinstance(case.answers.get("POST /allowed"), Reply) and not case.requests:
                     continue  # A call that was cancelled may have sent its request.
                 wanted = [row if isinstance(row, tuple) else (row, None) for row in case.requests]
-                self.assertEqual([line for line, _ in wanted], [request.line for request in sent])
+                self.assertEqual(
+                    [in_order(row[0]) for row in wanted], [in_order(r.line) for r in sent]
+                )
                 for (line, body), request in zip(wanted, sent, strict=True):
                     if body is not None:
                         self.assertEqual((line, body), (line, request.body))

@@ -179,8 +179,8 @@ the key of the user from the session that you authenticated, and not from the re
 
 ## Permission checks
 
-`check` returns `true` or `false`. A user is a key or a `permit::User`, and a resource is a text or a
-`permit::Resource`:
+`check` returns `true` or `false`. A user is a key or a `permit::User`, and a resource is a text or
+a `permit::Resource`:
 
 ```cpp
 permit::User alice("alice");
@@ -207,8 +207,8 @@ if (client.check(alice, "read", report, {{"ip", "192.0.2.7"}})) {
 | Which role assignments does the PDP hold? | `get_local_role_assignments` |
 | The same kinds of questions in the terms of AuthZEN | `auth_zen` |
 
-**Always name the tenant** if your application has several. A resource without a tenant is checked in
-the default tenant of the client, which is `default`. [Permission checks](docs/checks.md) has a
+**Always name the tenant** if your application has several. A resource without a tenant is checked
+in the default tenant of the client, which is `default`. [Permission checks](docs/checks.md) has a
 sample for each method, and [Decisions](docs/decisions.md) says how the client reads each reply.
 
 ## When a call fails

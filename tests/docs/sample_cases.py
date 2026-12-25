@@ -297,7 +297,7 @@ CASES: dict[tuple[str, str, int], Case] = {
         output="alice\n", requests=["GET /v2/facts/my-project/staging/users/alice"]
     ),
     ("docs/users-and-roles.md", "Personal data and secrets", 1): Case(
-        output="UserCreate{key: alice, email: [REDACTED]}\n"
+        output="UserCreate{key=alice, email=[REDACTED]}\n"
     ),
     ("docs/users-and-roles.md", "Personal data and secrets", 2): Case(
         requests=[("POST /v2/auth/elements_login_as", {"user_id": "alice", "tenant_id": "acme"})]
@@ -409,7 +409,7 @@ CASES: dict[tuple[str, str, int], Case] = {
         requests=[f"GET {FACTS}/users/alice", f"GET {FACTS}/users/alice"],
     ),
     ("docs/logging.md", "Secrets and personal data", 1): Case(
-        output="saved alice\n", requests=[f"GET {FACTS}/users/alice"]
+        output="read the user alice\n", requests=[f"GET {FACTS}/users/alice"]
     ),
     ("docs/facts-through-the-pdp.md", "Facts through the PDP", 1): Case(
         output="Allowed\n",

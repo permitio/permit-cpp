@@ -123,8 +123,8 @@ for (const auto& [object, found] : client.get_user_permissions(query)) {
 ```
 
 - **Filters.** `tenants`, `resources` and `resource_types` narrow the result. Without them you get
-  everything. An empty list throws a `std::invalid_argument`, so a lookup of yours that found nothing
-  does not ask for everything.
+  everything. An empty list throws a `std::invalid_argument`, so a lookup of yours that found
+  nothing does not ask for everything.
 - **A filter is no check.** Before you use an entry for one tenant, compare its `tenant` with that
   tenant. To allow something, ask `check`.
 - **Attribute-based rules** count only with a PDP container, if the context has

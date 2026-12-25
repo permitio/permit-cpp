@@ -28,8 +28,8 @@ std::cout << result.user.key << (result.created ? " is new\n" : " is back\n");
 
 ## Give a role in a tenant
 
-A tenant is a customer or a team of your application. Create it once, and then give users their roles
-in it:
+A tenant is a customer or a team of your application. Create it once, and then give users their
+roles in it:
 
 ```cpp
 client.tenants().create(permit::TenantCreate("acme", "Acme Inc."));
@@ -93,8 +93,8 @@ client.roles().assign_permissions("accountant", {"invoice:pay"});
 
 ## Attributes
 
-Attributes are a `permit::JsonObject`. A value can be a text, a number, `true`, `false`, `nullptr`, a
-list or another object. A list and an object inside another one need the name of their type:
+Attributes are a `permit::JsonObject`. A value can be a text, a number, `true`, `false`, `nullptr`,
+a list or another object. A list and an object inside another one need the name of their type:
 
 ```cpp
 permit::UserCreate alice("alice");
@@ -109,7 +109,8 @@ if (level != stored.attributes.end()) {
 }
 ```
 
-- New attributes in a `sync` or an `update` replace all old ones, so send every one that has to stay.
+- New attributes in a `sync` or an `update` replace all old ones, so send every one that has to
+  stay.
 - `as_int64`, `as_string` and the others throw a `std::logic_error` if the value is something else.
   `type` says what it is.
 - `permit::Json::parse` reads a JSON text, and `dump` writes one.
@@ -142,7 +143,7 @@ std::cout << alice << '\n';
 It prints:
 
 ```text
-UserCreate{key: alice, email: [REDACTED]}
+UserCreate{key=alice, email=[REDACTED]}
 ```
 
 The keys still show, so use keys that say nothing about a person. The members, such as
