@@ -211,8 +211,9 @@ Handle Dispatcher::derive(const Handle& handle, const json& change) const {
   if (!change.is_object() || change.size() != 1) {
     throw UsageError("a copy has one change, and not " + change.dump());
   }
-  const std::string& name = change.begin().key();
-  const json& value = *change.begin();
+  const auto member = change.begin();
+  const std::string& name = member.key();
+  const json& value = *member;
   if (name == "scope") return Handle(handle.client().with_scope(scope_of(value)), handle.wait());
   if (name == "timeout_ms") {
     return Handle(handle.client().with_timeout(time_of(value)), handle.wait());

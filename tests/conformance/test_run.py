@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import os
 import signal
 import sys
 import tempfile
@@ -30,7 +31,9 @@ class RunTest(unittest.TestCase):
 
     def test_does_not_return_0_for_a_program_that_a_signal_ended(self) -> None:
         program = "import os, signal; os.kill(os.getpid(), signal.SIGTERM)"
-        self.assertEqual(run.run([sys.executable, "-c", program]), 128 + signal.SIGTERM)
+        # Windows has no signals: there, the number is the exit code of the program.
+        expected = signal.SIGTERM if os.name == "nt" else 128 + signal.SIGTERM
+        self.assertEqual(run.run([sys.executable, "-c", program]), expected)
 
     def test_ends_the_server(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
