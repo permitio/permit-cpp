@@ -115,9 +115,9 @@ the two servers. `with_timeout` returns a client with another limit, on the same
 limit of 0 throws a `std::invalid_argument`, because every call has a limit.
 
 A repeated `remove` succeeds if the object is not there any more, because an earlier attempt can
-have removed it. Without such an attempt it throws a `permit::NotFoundError`. A removal that names
-several things, such as `users().unassign_role` and `role_assignments().unassign`, throws it in both
-cases.
+have removed it. Without such an attempt it throws a `permit::NotFoundError`. A removal that takes a
+struct or a list, such as `users().unassign_role`, `role_assignments().unassign` and
+`condition_set_rules().remove`, throws it in both cases.
 
 ### CPP-1-03 · An empty list is sent, and clears the field
 

@@ -52,8 +52,11 @@ operation has one of these rules:
   long after each further one, and never above `RetryPolicy::max_backoff`.
 - If the reply has `Retry-After`, the wait is that long. After more than 60 seconds, or more time
   than the call has left, the call throws the error at once.
-- If an earlier attempt of a delete may have done the work, a reply that the object is not there
-  counts as success.
+- If an earlier attempt to delete one object by its key may have done the work, a reply that the
+  object is not there counts as success. The same is true for `tenants().remove_user`. Every other
+  removal takes a struct or a list, such as `users().unassign_role` and
+  `condition_set_rules().remove`. It throws `NotFoundError` then, although an earlier attempt may
+  have done the work.
 - A time limit, `close()`, a body that is too large, and a proxy that asks for a password end the
   call.
 
