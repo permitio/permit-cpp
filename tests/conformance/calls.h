@@ -126,10 +126,10 @@ class Calls {
   void add(const std::string& name, F call) {
     calls_[name] = Call{once(std::move(call))};
   }
-  /// `list` returns a Page, `all` the Paged of the same options.
+  /// `list` returns a Page, `all_pages` the Paged of the same options.
   template <class List, class All>
-  void add_list(const std::string& name, List list, All all) {
-    calls_[name] = Call{once(std::move(list)), take(std::move(all))};
+  void add_list(const std::string& name, List list, All all_pages) {
+    calls_[name] = Call{once(std::move(list)), take(std::move(all_pages))};
   }
   [[nodiscard]] const std::map<std::string, Call>& all() const noexcept { return calls_; }
 
