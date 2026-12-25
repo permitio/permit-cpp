@@ -2,6 +2,7 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <chrono>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -86,6 +87,16 @@ TEST(QueryTest, RefusesAnAttributeThatCannotBeAFilter) {
       ThrowsMessage<std::invalid_argument>("list_users: a name in attributes is not valid UTF-8"));
   EXPECT_THAT([&] { query.add_attributes({{"a", "private\xFF"}}); },
               ThrowsMessage<std::invalid_argument>("list_users: attr_a is not valid UTF-8"));
+}
+
+TEST(SecondsTextTest, IsAPlainDecimalWithoutZerosAtTheEnd) {
+  using std::chrono::milliseconds;
+  EXPECT_EQ(detail::seconds_text(milliseconds(0)), "0");
+  EXPECT_EQ(detail::seconds_text(milliseconds(1)), "0.001");
+  EXPECT_EQ(detail::seconds_text(milliseconds(1050)), "1.05");
+  EXPECT_EQ(detail::seconds_text(milliseconds(1500)), "1.5");
+  EXPECT_EQ(detail::seconds_text(milliseconds(60000)), "60");
+  EXPECT_EQ(detail::seconds_text(std::chrono::hours(24 * 365)), "31536000");
 }
 
 TEST(CallTest, HasItsTargetAndItsKeys) {

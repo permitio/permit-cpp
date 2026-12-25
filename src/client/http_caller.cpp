@@ -49,16 +49,6 @@ milliseconds capped(milliseconds time) {
   return std::min(time, longest);
 }
 
-/// Returns `1.5` for 1500 ms.
-std::string seconds_text(milliseconds time) {
-  std::string text = std::to_string(time.count() / 1000);
-  std::string fraction = std::to_string(time.count() % 1000);
-  if (fraction == "0") return text;
-  fraction.insert(0, 3 - fraction.size(), '0');
-  fraction.erase(fraction.find_last_not_of('0') + 1);
-  return text.append(".").append(fraction);
-}
-
 const std::string& user_agent() {
   static const std::string agent = std::string("permit-cpp/")
                                        .append(permit::version)

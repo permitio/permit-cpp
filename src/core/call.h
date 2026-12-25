@@ -84,6 +84,10 @@ struct Call {
 /// for a list, an object and null.
 std::string filter_text(const Json& value);
 
+/// Returns a time that is not negative in seconds, as the servers read it: `1.5` for 1500 ms, and
+/// `2` for 2000 ms.
+std::string seconds_text(std::chrono::milliseconds time);
+
 }  // namespace permit::detail
 
 #endif  // PERMIT_CORE_CALL_H

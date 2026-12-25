@@ -84,4 +84,13 @@ Call Call::fact(const Route& route, std::initializer_list<std::string_view> keys
 }
 Call Call::to_pdp(const Route& route) { return call_to(Target::pdp, route, {}); }
 
+std::string seconds_text(std::chrono::milliseconds time) {
+  std::string text = std::to_string(time.count() / 1000);
+  std::string fraction = std::to_string(time.count() % 1000);
+  if (fraction == "0") return text;
+  fraction.insert(0, 3 - fraction.size(), '0');
+  fraction.erase(fraction.find_last_not_of('0') + 1);
+  return text.append(".").append(fraction);
+}
+
 }  // namespace permit::detail

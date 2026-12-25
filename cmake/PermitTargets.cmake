@@ -12,7 +12,8 @@ function(permit_compile_options target)
   set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /utf-8 $<$<BOOL:${PERMIT_WERROR}>:/WX>)
-    target_compile_definitions(${target} PRIVATE NOMINMAX)
+    # MSVC warns about std::getenv, and its other function is not in the standard.
+    target_compile_definitions(${target} PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
   else()
     target_compile_options(
       ${target}
