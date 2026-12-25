@@ -31,7 +31,6 @@ using detail::Caller;
 using detail::Deadline;
 using testing::AllOf;
 using testing::Each;
-using testing::ElementsAre;
 using testing::HasSubstr;
 using testing::IsEmpty;
 using testing::Not;
@@ -109,7 +108,7 @@ TEST_F(ClientTest, ACloseOfAViewClosesNothingElse) {
 }
 
 TEST_F(ClientTest, AServiceCanOutliveItsClient) {
-  std::shared_ptr<const Caller> caller = detail::open_client(options(server))->caller();
+  const std::shared_ptr<const Caller> caller = detail::open_client(options(server))->caller();
   server.then(200, "{}");
   caller->run(Call::to_api(routes::list_projects));
   EXPECT_EQ(server.only_request().line, "GET /v2/projects");
@@ -131,7 +130,7 @@ TEST_F(ClientTest, ManyThreadsCanShareIt) {
   });
   EXPECT_EQ(good, 64 * 50);
   // The first lookup answers all threads.
-  EXPECT_THAT(server.requests(), SizeIs(64 * 50 + 1));
+  EXPECT_THAT(server.requests(), SizeIs((64 * 50) + 1));
 }
 
 TEST_F(ClientTest, CloseEndsManyCallsAtOnce) {

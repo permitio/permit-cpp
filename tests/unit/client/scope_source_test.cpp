@@ -48,8 +48,6 @@ std::string project_of(ScopeSource& source, const Deadline& deadline, const Life
 
 /// One thread that looks the scope up, and others that wait for it.
 struct ScopeSourceTest : testing::Test {
-  void TearDown() override { join(); }
-
   /// Starts the thread that sends, and returns when its lookup runs. The lookup ends with `end`
   /// after release().
   void start_lookup(const ScopeSource::Lookup& end) {
@@ -104,6 +102,9 @@ struct ScopeSourceTest : testing::Test {
   std::atomic<std::size_t> entered{0};
   std::size_t started = 0;
   std::vector<std::thread> threads{};
+
+ protected:
+  void TearDown() override { join(); }
 };
 
 TEST_F(ScopeSourceTest, AGivenScopeNeedsNoLookup) {

@@ -2,6 +2,7 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -34,13 +35,10 @@ using testing::AllOf;
 using testing::Contains;
 using testing::Each;
 using testing::ElementsAre;
-using testing::Field;
-using testing::Ge;
 using testing::HasSubstr;
 using testing::IsEmpty;
 using testing::Key;
 using testing::Le;
-using testing::Lt;
 using testing::Not;
 using testing::Optional;
 using testing::Pair;
@@ -425,6 +423,46 @@ TEST_F(HttpCallerTest, TheLookupAndTheCallShareOneTimeLimit) {
   api->then({200, "{}"});
   caller()->run(Call::fact(routes::get_user, {"anna"}));
   EXPECT_THAT(api->sent().at(1).left, Le(9950ms));
+}
+
+/// One thread looks the scope up within 5 s, and its lookup ends as `end` says. Another one waits
+/// for it with more time, so it must ask again.
+struct HttpCallerWaiterTest : HttpCallerTest {
+  void expect_that_the_waiter_asks_again(const FakeTransport::Step& end) {
+    options.logger = nullptr;
+    const auto short_view = client().with_timeout(5s);
+    std::atomic<bool> has_waiter{false};
+    api->then_do([&](const HttpRequest& request) {
+      while (!has_waiter) std::this_thread::sleep_for(1ms);
+      // Nothing shows that a thread waits, so give it the time for it.
+      std::this_thread::sleep_for(100ms);
+      return end(request);
+    });
+    api->then({200, scope_of_the_key});
+
+    std::thread sender([&] { EXPECT_THROW(static_cast<void>(short_view->scope()), Error); });
+    while (api->sent().empty()) std::this_thread::sleep_for(1ms);
+    std::thread waiter([&] {
+      has_waiter = true;
+      EXPECT_NO_THROW(EXPECT_THAT(client().scope().project, Optional(std::string("p"))));
+    });
+    sender.join();
+    waiter.join();
+    EXPECT_THAT(api->sent(), SizeIs(2));
+  }
+};
+
+TEST_F(HttpCallerWaiterTest, DoesNotGetTheTimeLimitOfAnother) {
+  expect_that_the_waiter_asks_again(
+      [](const HttpRequest&) -> HttpReply { throw NoReply(NoReply::Cause::timeout, "x"); });
+}
+
+TEST_F(HttpCallerWaiterTest, DoesNotGetAFailureThatItHasTimeToRepeat) {
+  expect_that_the_waiter_asks_again([](const HttpRequest&) {
+    HttpReply busy{429};
+    busy.retry_after = "6";
+    return busy;
+  });
 }
 
 // ---- the attempts
