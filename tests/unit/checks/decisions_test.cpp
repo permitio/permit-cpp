@@ -438,9 +438,24 @@ TEST_F(DecisionsTest, AClosedClientRefusesAnEmptyBulkCheck) {
   client.close();
   EXPECT_THAT([&] { static_cast<void>(client.bulk_check({})); },
               ThrowsMessage<std::logic_error>("the client is closed"));
-  // Also before it looks at the arguments.
-  EXPECT_THAT([&] { static_cast<void>(client.check("", "read", "document")); },
-              ThrowsMessage<std::logic_error>("the client is closed"));
+}
+
+TEST_F(DecisionsTest, AClosedClientDoesNotLookAtTheArguments) {
+  client.close();
+  LocalRoleAssignmentListOptions options;
+  options.user = " ";
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(client.check("", "read", "document")); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(client.get_local_role_assignments(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(client.get_all_local_role_assignments(options)); },
+              is_closed);
+
+  const auto resource_of = [](int) -> Resource { throw std::runtime_error("it was called"); };
+  EXPECT_THAT(
+      [&] {
+        static_cast<void>(client.filter_objects("john", "read", std::vector<int>{1}, resource_of));
+      },
+      is_closed);
 }
 
 }  // namespace

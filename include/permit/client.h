@@ -102,6 +102,7 @@ class Client {
                                               const std::vector<T>& objects,
                                               const ResourceOf& resource_of,
                                               const JsonObject& context = {}) const {
+    require_open();
     std::vector<Resource> resources;
     resources.reserve(objects.size());
     for (const T& object : objects) resources.push_back(resource_of(object));
@@ -263,6 +264,8 @@ class Client {
  private:
   explicit Client(std::shared_ptr<detail::ClientState> state) : state_(std::move(state)) {}
 
+  /// Throws std::logic_error if the client is closed.
+  void require_open() const;
   /// Makes the bulk check of filter_objects. It refuses a blank user or action also without a
   /// resource.
   [[nodiscard]] std::vector<Decision> check_each(const User& user, std::string_view action,

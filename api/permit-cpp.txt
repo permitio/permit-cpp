@@ -221,6 +221,7 @@ class Client {
                                               const std::vector<T>& objects,
                                               const ResourceOf& resource_of,
                                               const JsonObject& context = {}) const {
+    require_open();
     std::vector<Resource> resources;
     resources.reserve(objects.size());
     for (const T& object : objects) resources.push_back(resource_of(object));
@@ -282,6 +283,7 @@ class Client {
   friend std::ostream& operator<<(std::ostream& out, const Client& client);
  private:
   explicit Client(std::shared_ptr<detail::ClientState> state) : state_(std::move(state)) {}
+  void require_open() const;
   [[nodiscard]] std::vector<Decision> check_each(const User& user, std::string_view action,
                                                  const std::vector<Resource>& resources,
                                                  const JsonObject& context) const;

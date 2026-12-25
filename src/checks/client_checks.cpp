@@ -70,6 +70,8 @@ std::vector<Decision> Client::bulk_check(const std::vector<CheckRequest>& checks
   return check_all(*caller, std::move(bodies));
 }
 
+void Client::require_open() const { state_->caller()->require_open(); }
+
 std::vector<Decision> Client::check_each(const User& user, std::string_view action,
                                          const std::vector<Resource>& resources,
                                          const JsonObject& context) const {
@@ -140,11 +142,13 @@ AuthorizedUsers Client::get_authorized_users(std::string_view action, const Reso
 
 Page<LocalRoleAssignment> Client::get_local_role_assignments(
     const LocalRoleAssignmentListOptions& options) const {
+  require_open();
   return state_->caller()->list<LocalRoleAssignment>(list_call(options), detail::paging(options));
 }
 
 Paged<LocalRoleAssignment> Client::get_all_local_role_assignments(
     const LocalRoleAssignmentListOptions& options) const {
+  require_open();
   return state_->caller()->all<LocalRoleAssignment>(list_call(options), detail::paging(options));
 }
 
