@@ -83,17 +83,20 @@ struct ClientOptions {
   /// How often a call is sent again.
   RetryPolicy retry{};
 
-  /// If it is not set, the client reads the scope of the API key once.
+  /// Where calls to the API act. If it is not set, the client reads the scope of the API key once.
+  /// Calls to the PDP act in the environment of its own API key.
   std::optional<Scope> scope{};
   /// The tenant of a resource without one. With std::nullopt, a check without a tenant throws.
   std::optional<std::string> default_tenant = "default";
   /// Sent with every check. The context of the call wins.
   JsonObject context{};
 
-  /// Sends the changes of users, tenants, roles, instances and relationships through the PDP.
+  /// Sends the calls for users, tenants, role assignments, resource instances and relationship
+  /// tuples through the PDP container, also those that only read. They act in the environment of
+  /// the API key of the container, and not in `scope`.
   bool facts_via_pdp = false;
-  /// How long the PDP waits for such a change. If it is not set, the settings of the PDP decide.
-  /// It needs `facts_via_pdp`.
+  /// How long the PDP waits until a change counts, before it answers such a call. If it is not set,
+  /// the settings of the PDP decide. It needs `facts_via_pdp`.
   std::optional<SyncWait> wait_for_sync{};
 
   /// A PEM file with the certificates to trust, in place of those of the system. With the libcurl

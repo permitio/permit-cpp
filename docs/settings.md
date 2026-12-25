@@ -24,7 +24,7 @@ const permit::Client client(options);
 | `scope` | | That of the API key | The [project and environment](#project-and-environment) for the Permit API |
 | `default_tenant` | | `default` | The [tenant](#default-tenant) of a resource without one |
 | `context` | | Empty | What each check sends to the policy. The context of the call wins. |
-| `facts_via_pdp` | | `false` | Sends users, roles and other [facts through the PDP](facts-through-the-pdp.md) |
+| `facts_via_pdp` | | `false` | Sends the calls for users, role assignments and other [facts through the PDP](facts-through-the-pdp.md) |
 | `wait_for_sync` | | The PDP decides | How long the PDP waits for a change. It needs `facts_via_pdp`. |
 | `ca_file` | | The certificates of the system | A PEM file with the [certificates](#proxies-and-certificates) to trust |
 | `proxy` | | That of the environment | The URL of a [proxy](#proxies-and-certificates) |
