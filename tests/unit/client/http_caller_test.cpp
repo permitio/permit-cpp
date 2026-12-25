@@ -634,6 +634,22 @@ TEST_F(HttpCallerInScopeTest, ReadsEveryPageWithTheMostItems) {
                           HasSubstr("?page=3&per_page=100")));
 }
 
+TEST_F(HttpCallerInScopeTest, EachPageHasTheWholeTimeLimit) {
+  options.timeout = 500ms;
+  caller();
+  for (const char* const page : {R"(["a"])", R"(["b"])"}) {
+    api->then_do([page](const HttpRequest&) -> HttpReply {
+      std::this_thread::sleep_for(300ms);
+      return {200, page};
+    });
+  }
+  api->then({200, "[]"});
+  const Paged<std::string> all = caller()->all<std::string>(Call::in_scope(routes::list_users), {});
+  EXPECT_THAT(std::vector<std::string>(all.begin(), all.end()), ElementsAre("a", "b"));
+  // With one limit for all pages, no time would be left.
+  EXPECT_THAT(api->sent().at(2).left, testing::Gt(0ms));
+}
+
 TEST_F(HttpCallerInScopeTest, RefusesAPageBelowOne) {
   const Call call = Call::in_scope(routes::list_users);
   const auto refuses = [](const std::string& text) {
@@ -675,6 +691,21 @@ TEST_F(HttpCallerInScopeTest, ACloseBetweenTwoRequestsOfOneCallIsALostConnection
   static_cast<void>(caller()->send(call, deadline));
   client().close();
   EXPECT_THROW(static_cast<void>(caller()->send_next(call, deadline)), ConnectionError);
+}
+
+TEST_F(HttpCallerInScopeTest, ACloseInALoopEndsItBeforeTheNextPage) {
+  const auto open = caller();
+  api->then({200, R"(["a", "b"])"});
+  const Paged<std::string> all = open->all<std::string>(Call::in_scope(routes::list_users), {});
+  auto item = all.begin();
+  client().close();
+  // The page that is here can still be read.
+  ++item;
+  EXPECT_EQ(*item, "b");
+  const auto closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { ++item; }, closed);
+  EXPECT_THAT([&] { static_cast<void>(all.begin()); }, closed);
+  EXPECT_THAT(api->sent(), SizeIs(1));
 }
 
 TEST_F(HttpCallerInScopeTest, ACloseEndsTheWaitBeforeAnAttempt) {
