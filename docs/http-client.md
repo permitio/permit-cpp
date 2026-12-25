@@ -79,6 +79,9 @@ An API URL on this machine connects directly too, unless `ClientOptions::proxy` 
   `http://user:p%40ss@proxy.example.com:3128` for the password `p@ss`. No error shows them.
 - Always write the port. Without one, libcurl uses 1080, or 443 for a proxy with an `https:` URL.
 - A proxy that asks for a password gives a `ConnectionError` that says so.
+- If no reply comes, the error says which proxy to check: that of `ClientOptions::proxy`, or the
+  variable of the environment, such as `HTTPS_PROXY`. It never shows the value of the variable,
+  because a password can be in it.
 
 ## Closing and cancelling
 

@@ -7,6 +7,7 @@
 
 #include "core/deadline.h"
 #include "core/endpoint.h"
+#include "core/environment.h"
 #include "core/redactor.h"
 #include "core/route.h"
 #include "core/transport.h"
@@ -24,6 +25,8 @@ struct Failures {
   /// The call went to the PDP.
   bool through_pdp = false;
   ProxyFrom proxy_from = ProxyFrom::nowhere;
+  /// For the name of the variable that has the proxy.
+  Environment environment = read_variable;
 
   /// For a status outside of 200 to 299.
   [[noreturn]] void throw_status(const HttpReply& reply) const;

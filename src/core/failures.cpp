@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <initializer_list>
 #include <utility>
 #include <vector>
 
@@ -34,13 +35,48 @@ std::string server_to_check(const Failures& failures) {
   return check;
 }
 
+/// Returns the first of the variables that is not empty, or null.
+const char* first_set(const Environment& environment, std::initializer_list<const char*> names) {
+  for (const char* const name : names) {
+    const std::optional<std::string> value = environment(name);
+    if (value && !value->empty()) return name;
+  }
+  return nullptr;
+}
+
+/// Returns what to check about a proxy that libcurl found in the environment, or nothing. It names
+/// the variable and never its value, which can have a password.
+std::string proxy_of_the_environment(const Environment& environment) {
+  // libcurl looks at them in this order.
+  const char* const proxy =
+      first_set(environment, {"https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"});
+  if (proxy == nullptr) return {};
+  const char* const exceptions = first_set(environment, {"no_proxy", "NO_PROXY"});
+  std::string check = ". The call goes through the proxy in the variable ";
+  if (exceptions != nullptr) {
+    if (environment(exceptions) == "*") return {};
+    check = std::string(". Unless ")
+                .append(exceptions)
+                .append(" has this host, the call goes through the proxy in the variable ");
+  }
+  return check.append(proxy).append(", so check that too");
+}
+
+std::string proxy_to_check(const Failures& failures) {
+  switch (failures.proxy_from) {
+    case ProxyFrom::nowhere:
+      break;
+    case ProxyFrom::code:
+      return ". The call goes through ClientOptions::proxy, so check its host and its port too";
+    case ProxyFrom::environment:
+      return proxy_of_the_environment(failures.environment);
+  }
+  return {};
+}
+
 /// Returns what to do when no reply came.
 std::string what_to_check(const Failures& failures) {
-  std::string check = server_to_check(failures);
-  if (failures.proxy_from == ProxyFrom::code) {
-    check += ". The call goes through ClientOptions::proxy, so check its host and its port too";
-  }
-  return check;
+  return server_to_check(failures) + proxy_to_check(failures);
 }
 
 /// For a call that went to the PDP.
@@ -74,9 +110,19 @@ std::string_view pdp_hint(const Failures& failures, const HttpReply& reply) {
   }
 }
 
+/// Returns whether the API refused to approve an invite. Its text can have personal data that the
+/// call does not have, so only the details have it.
+bool is_refused_approval(const Failures& failures, const HttpReply& reply) {
+  return failures.route.operation == "approve_user_invite" && reply.status == 400;
+}
+
 /// Returns what a user can do about an error, or nothing.
 std::string_view hint_for(const Failures& failures, const HttpReply& reply, const ErrorBody& body) {
   if (failures.through_pdp) return pdp_hint(failures, reply);
+  if (is_refused_approval(failures, reply)) {
+    return "Check that the invite is not approved already, and that the email is that of the "
+           "invite";
+  }
   if (reply.status != 404 || !body.is_unknown_path) return {};
   return "If the object exists, check the API URL: the API answers an unknown path like this too";
 }
@@ -110,19 +156,9 @@ ApiErrorDetails details_of(const Redactor& redactor, const HttpReply& reply,
   details.status = reply.status;
   details.code = clean(redactor, body.code);
   details.additional_info = redactor.clean_json(body.additional_info);
-/// Returns whether the API refused to approve an invite. Its text can have personal data that the
-/// call does not have, so only the details have it.
-bool is_refused_approval(const Failures& failures, const HttpReply& reply) {
-  return failures.route.operation == "approve_user_invite" && reply.status == 400;
-}
-
   details.request_id = clean(redactor, body.id);
   if (!details.request_id) details.request_id = clean(redactor, reply.request_id);
   details.errors.reserve(body.fields.size());
-  if (is_refused_approval(failures, reply)) {
-    return "Check that the invite is not approved already, and that the email is that of the "
-           "invite";
-  }
   for (const FieldError& field : body.fields) {
     details.errors.push_back({redactor.clean(field.location), redactor.clean(field.message),
                               clean(redactor, field.type)});

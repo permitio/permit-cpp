@@ -3,6 +3,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <chrono>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -14,6 +15,7 @@ namespace {
 
 using detail::Deadline;
 using detail::Endpoint;
+using detail::Environment;
 using detail::Failures;
 using detail::HttpReply;
 using detail::NoReply;
@@ -32,8 +34,6 @@ using testing::ThrowsMessage;
 constexpr const char* key = "canary-canary-canary";
 constexpr Route get_user{"get_user", "GET", "/v2/users/{user_id}", "", Resend::if_failed,
                          false,      false};
-constexpr Route all_tenants{
-    "check_in_all_tenants", "POST", "/allowed/all-tenants", "", Resend::if_failed, false, true};
 constexpr Route approve{"approve_user_invite",
                         "POST",
                         "/v2/user_invites/{user_invite_id}/approve",
@@ -41,6 +41,8 @@ constexpr Route approve{"approve_user_invite",
                         Resend::if_refused,
                         false,
                         false};
+constexpr Route all_tenants{
+    "check_in_all_tenants", "POST", "/allowed/all-tenants", "", Resend::if_failed, false, true};
 constexpr Route container_route{
     "list_role_assignments", "GET", "/local/role_assignments", "", Resend::if_failed, false, true};
 
@@ -49,6 +51,7 @@ struct Server {
   Endpoint endpoint;
   bool is_pdp = false;
   ProxyFrom proxy_from = ProxyFrom::nowhere;
+  std::map<std::string, std::string> variables{};
 };
 Server api() {
   return {Endpoint::parse(Endpoint::Kind::api, "api_url", "https://api.permit.io/base"), false};
@@ -66,8 +69,13 @@ Server cloud_pdp() { return pdp("https://cloudpdp.api.permit.io"); }
 
 [[noreturn]] void fail(const NoReply& error, const Server& server) {
   const Redactor redactor({key});
-  Failures{get_user, server.endpoint, redactor, server.is_pdp, server.proxy_from}.throw_no_reply(
-      error, Deadline(std::chrono::seconds(30)));
+  const Environment environment = [&](const char* name) -> std::optional<std::string> {
+    const auto variable = server.variables.find(name);
+    if (variable == server.variables.end()) return std::nullopt;
+    return variable->second;
+  };
+  Failures{get_user, server.endpoint, redactor, server.is_pdp, server.proxy_from, environment}
+      .throw_no_reply(error, Deadline(std::chrono::seconds(30)));
 }
 
 /// Returns the error of a reply, which must have exactly this type.
@@ -223,14 +231,6 @@ TEST(FailuresTest, AHintSaysWhatToDo) {
   EXPECT_EQ(message({424}), "get_user: status 424");
 }
 
-TEST(FailuresTest, A404OfAnUnknownPathNamesTheApiUrl) {
-  const std::string hint = "If the object exists, check the API URL";
-  const std::string unknown = R"({"detail":"Not Found"})";
-  EXPECT_THAT(message({404, unknown}), HasSubstr("status 404: Not Found. " + hint));
-  EXPECT_THAT(message({404, R"({"error_code":"NOT_FOUND"})"}), Not(HasSubstr(hint)));
-  EXPECT_THAT(message({400, unknown}), Not(HasSubstr(hint)));
-  EXPECT_THAT(message({404, unknown}, pdp()), Not(HasSubstr(hint)));
-}
 TEST(FailuresTest, ARefusedApprovalHasTheTextOfTheApiOnlyInItsDetails) {
   const HttpReply reply{
       400, R"({"id": "req-1", "error_code": "INVITE_REFUSED", "title": "For bea@example.com",
@@ -250,6 +250,14 @@ TEST(FailuresTest, ARefusedApprovalHasTheTextOfTheApiOnlyInItsDetails) {
   EXPECT_THAT(message(reply), HasSubstr("bea@example.com"));
 }
 
+TEST(FailuresTest, A404OfAnUnknownPathNamesTheApiUrl) {
+  const std::string hint = "If the object exists, check the API URL";
+  const std::string unknown = R"({"detail":"Not Found"})";
+  EXPECT_THAT(message({404, unknown}), HasSubstr("status 404: Not Found. " + hint));
+  EXPECT_THAT(message({404, R"({"error_code":"NOT_FOUND"})"}), Not(HasSubstr(hint)));
+  EXPECT_THAT(message({400, unknown}), Not(HasSubstr(hint)));
+  EXPECT_THAT(message({404, unknown}, pdp()), Not(HasSubstr(hint)));
+}
 
 TEST(FailuresTest, SaysThatOnlyTheContainerHasTheOperation) {
   const std::string hint = "Only the PDP container has this operation, not the cloud PDP";
@@ -313,8 +321,51 @@ TEST(FailuresTest, NamesTheProxyOfTheCodeIfThereIsNoReply) {
             " Check the API URL, and that this machine can reach it" +
                 hint);
   EXPECT_THAT(message(NoReply(NoReply::Cause::timeout, "x"), server), HasSubstr(hint));
+}
+
+/// Returns the end of the error of a call that can go through a proxy of these variables.
+std::string proxy_hint(const std::map<std::string, std::string>& variables,
+                       NoReply::Cause cause = NoReply::Cause::not_sent) {
+  const std::string before = "that this machine can reach it";
+  Server server = api();
   server.proxy_from = ProxyFrom::environment;
-  EXPECT_THAT(message(NoReply(NoReply::Cause::not_sent, "x"), server), Not(HasSubstr("proxy")));
+  server.variables = variables;
+  const std::string text = message(NoReply(cause, "x"), server);
+  return text.substr(text.find(before) + before.size());
+}
+
+TEST(FailuresTest, NamesTheVariableWithTheProxyThatACallGoesThrough) {
+  const std::string url = "http://user:hunter2@proxy.example.com:3128";
+  const auto through = [](const std::string& name) {
+    return ". The call goes through the proxy in the variable " + name + ", so check that too";
+  };
+  for (const std::string name : {"https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"}) {
+    EXPECT_EQ(proxy_hint({{name, url}}), through(name));
+    EXPECT_EQ(proxy_hint({{name, url}}, NoReply::Cause::timeout), through(name));
+  }
+  // libcurl takes the first of them that is not empty.
+  EXPECT_EQ(proxy_hint({{"ALL_PROXY", url}, {"all_proxy", url}, {"HTTPS_PROXY", url}}),
+            through("HTTPS_PROXY"));
+  EXPECT_EQ(proxy_hint({{"all_proxy", url}, {"https_proxy", ""}}), through("all_proxy"));
+}
+
+TEST(FailuresTest, NamesTheVariableWithTheHostsWithoutAProxy) {
+  EXPECT_EQ(proxy_hint({{"https_proxy", "http://proxy"}, {"no_proxy", ""}, {"NO_PROXY", ".test"}}),
+            ". Unless NO_PROXY has this host, the call goes through the proxy in the variable "
+            "https_proxy, so check that too");
+  EXPECT_EQ(proxy_hint({{"https_proxy", "http://proxy"}, {"no_proxy", "*"}}), "");
+}
+
+TEST(FailuresTest, NamesNoVariableForACallThatUsesNoProxyOfTheEnvironment) {
+  EXPECT_EQ(proxy_hint({}), "");
+  EXPECT_EQ(proxy_hint({{"http_proxy", "http://proxy"}, {"https_proxy", ""}}), "");
+  for (const ProxyFrom other : {ProxyFrom::nowhere, ProxyFrom::code}) {
+    Server server = api();
+    server.proxy_from = other;
+    server.variables = {{"https_proxy", "http://proxy"}};
+    EXPECT_THAT(message(NoReply(NoReply::Cause::not_sent, "x"), server),
+                Not(HasSubstr("https_proxy")));
+  }
 }
 
 TEST(FailuresTest, NamesTheClientThatWasClosed) {

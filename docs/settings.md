@@ -117,7 +117,8 @@ A check without a tenant then throws and sends nothing, so you notice one that y
 
 For an `https:` URL, the client uses the proxy in the environment variables `https_proxy` or
 `all_proxy`, except for the hosts in `no_proxy`. It reaches an `http:` URL, and a PDP on this
-machine, directly. To name a proxy in code:
+machine, directly. If no reply comes, the error names the variable, so that you check that proxy
+too. It never shows the value. To name a proxy in code:
 
 ```cpp
 permit::ClientOptions options;
