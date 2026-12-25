@@ -125,6 +125,26 @@ TEST_F(RoleAssignmentsServiceTest, WaitsOnlyForThePdp) {
   EXPECT_THROW(static_cast<void>(client.role_assignments().wait_for_sync(wait)), std::logic_error);
 }
 
+TEST_F(RoleAssignmentsServiceTest, ABlankTenantOrObjectIsNotSent) {
+  const RoleAssignmentsService assignments = client.role_assignments();
+  RoleAssignmentCreate in_a_tenant("admin", "anna");
+  in_a_tenant.tenant = "";
+  RoleAssignmentCreate on_an_object("editor", "anna");
+  on_an_object.resource_instance = " ";
+  const RoleAssignmentRemove removal("admin", "anna", "\t");
+  const auto refuses = [](const std::string& field, const std::string& what_to_do) {
+    return ThrowsMessage<std::invalid_argument>(field + " is blank. Give it a value" + what_to_do);
+  };
+  EXPECT_THAT([&] { assignments.assign(in_a_tenant); },
+              refuses("RoleAssignmentCreate.tenant", ", or leave it out"));
+  EXPECT_THAT([&] { assignments.bulk_assign({membership(), on_an_object}); },
+              refuses("RoleAssignmentCreate.resource_instance", ", or leave it out"));
+  EXPECT_THAT([&] { assignments.unassign(removal); }, refuses("RoleAssignmentRemove.tenant", ""));
+  EXPECT_THAT([&] { assignments.bulk_unassign({removal}); },
+              refuses("RoleAssignmentRemove.tenant", ""));
+  EXPECT_THAT(server.requests(), IsEmpty());
+}
+
 TEST_F(RoleAssignmentsServiceTest, AClosedClientDoesNotLookAtTheArguments) {
   const RoleAssignmentsService assignments = client.role_assignments();
   client.close();
@@ -137,6 +157,12 @@ TEST_F(RoleAssignmentsServiceTest, AClosedClientDoesNotLookAtTheArguments) {
   EXPECT_THAT([&] { static_cast<void>(assignments.all_detailed(options)); }, is_closed);
   EXPECT_THAT([&] { assignments.bulk_assign({membership()}, MissingUserPolicy("\xff")); },
               is_closed);
+  RoleAssignmentCreate assignment = membership();
+  assignment.tenant = "";
+  const RoleAssignmentRemove removal("admin", "anna", "");
+  EXPECT_THAT([&] { assignments.assign(assignment); }, is_closed);
+  EXPECT_THAT([&] { assignments.unassign(removal); }, is_closed);
+  EXPECT_THAT([&] { assignments.bulk_unassign({removal}); }, is_closed);
 }
 
 }  // namespace

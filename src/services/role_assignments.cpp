@@ -59,10 +59,12 @@ Paged<RoleAssignmentDetailedRead> RoleAssignmentsService::all_detailed(
 }
 
 RoleAssignmentRead RoleAssignmentsService::assign(const RoleAssignmentCreate& assignment) const {
+  api_->require_open();
   return api_->read<RoleAssignmentRead>(detail::assigning(routes::assign_role, assignment));
 }
 
 void RoleAssignmentsService::unassign(const RoleAssignmentRemove& assignment) const {
+  api_->require_open();
   Call call = Call::fact(routes::unassign_role);
   call.body = Codec<RoleAssignmentRemove>::write(assignment);
   api_->run(call);
@@ -80,6 +82,7 @@ BulkRoleAssignmentReport RoleAssignmentsService::bulk_assign(
 
 BulkRoleUnassignmentReport RoleAssignmentsService::bulk_unassign(
     const std::vector<RoleAssignmentRemove>& assignments) const {
+  api_->require_open();
   Call call = Call::fact(routes::bulk_unassign_role);
   call.body = Codec<std::vector<RoleAssignmentRemove>>::write(assignments);
   return api_->read<BulkRoleUnassignmentReport>(call);

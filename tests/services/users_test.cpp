@@ -55,6 +55,16 @@ TEST_F(UsersServiceTest, AnEmptyRoleListsTheUsersWithoutOne) {
   EXPECT_EQ(server.only_request().line, "GET /v2/facts/p/e/users?role=&page=1");
 }
 
+TEST_F(UsersServiceTest, ABlankSearchThrowsBeforeTheLoop) {
+  UserListOptions options;
+  options.search = "";
+  EXPECT_THROW(static_cast<void>(client.users().all(options)), std::invalid_argument);
+  options.search = "a";
+  options.search_operator = SearchOperator("");
+  EXPECT_THROW(static_cast<void>(client.users().all(options)), std::invalid_argument);
+  EXPECT_THAT(server.requests(), IsEmpty());
+}
+
 TEST_F(UsersServiceTest, AllReadsToTheFirstEmptyPage) {
   server.then(200, std::string(R"({"data": [)") + user_json + "]}").then(200, R"({"data": []})");
   std::vector<std::string> keys;
@@ -101,7 +111,9 @@ TEST_F(UsersServiceTest, AssignRoleAddsAUserToATenantOnlyOnce) {
 
 TEST_F(UsersServiceTest, GetAssignedRolesRefusesABlankKeyBeforeTheLoop) {
   const UsersService users = client.users();
-  EXPECT_THROW(static_cast<void>(users.get_assigned_roles(" ")), std::invalid_argument);
+  // The user is an argument that every call needs, so there is nothing to leave out.
+  EXPECT_THAT([&] { static_cast<void>(users.get_assigned_roles(" ")); },
+              ThrowsMessage<std::invalid_argument>("list_role_assignments: user is blank"));
   EXPECT_THROW(static_cast<void>(users.get_assigned_roles("a", "")), std::invalid_argument);
   EXPECT_THAT(server.requests(), IsEmpty());
 }
@@ -154,6 +166,16 @@ TEST_F(UsersServiceTest, AClosedClientDoesNotLookAtTheArguments) {
   EXPECT_THAT([&] { static_cast<void>(users.list(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(users.all(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(users.get_assigned_roles(" ")); }, is_closed);
+  UserRoleCreate role("admin");
+  role.tenant = "";
+  UserCreate user("anna");
+  user.role_assignments = {role};
+  EXPECT_THAT([&] { users.create(user); }, is_closed);
+  EXPECT_THAT([&] { users.sync(user); }, is_closed);
+  EXPECT_THAT([&] { users.bulk_create({user}); }, is_closed);
+  EXPECT_THAT([&] { users.bulk_replace({user}); }, is_closed);
+  EXPECT_THAT([&] { users.assign_role("anna", role); }, is_closed);
+  EXPECT_THAT([&] { users.unassign_role("anna", UserRoleRemove("admin", "")); }, is_closed);
 }
 
 }  // namespace

@@ -20,7 +20,8 @@ class Caller;
 }
 
 /// The page and the filters of UsersService::list and UsersService::all. A filter that is not set,
-/// which is `std::nullopt`, does not filter.
+/// which is `std::nullopt`, does not filter. A blank one throws std::invalid_argument, except for
+/// `role`.
 struct UserListOptions {
   /// The first page is 1.
   int page = 1;
@@ -28,7 +29,7 @@ struct UserListOptions {
   /// pages of 100.
   std::optional<int> per_page{};
   /// Lists only users whose key, email, first name or last name has this text, in upper or lower
-  /// case. An empty text does not filter.
+  /// case.
   std::optional<std::string> search{};
   /// Where the text of `search` has to be. If it is not set, it can be anywhere, as with
   /// SearchOperator::contains.

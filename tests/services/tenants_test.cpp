@@ -35,6 +35,17 @@ TEST_F(TenantsServiceTest, AllRefusesABadAttributeBeforeTheLoop) {
   EXPECT_THAT(server.requests(), IsEmpty());
 }
 
+TEST_F(TenantsServiceTest, ABlankSearchThrowsBeforeTheLoop) {
+  TenantListOptions options;
+  options.search = " ";
+  TenantUserListOptions of_users;
+  of_users.search = "";
+  EXPECT_THROW(static_cast<void>(client.tenants().all(options)), std::invalid_argument);
+  EXPECT_THROW(static_cast<void>(client.tenants().all_tenant_users("acme", of_users)),
+               std::invalid_argument);
+  EXPECT_THAT(server.requests(), IsEmpty());
+}
+
 TEST_F(TenantsServiceTest, UpdateSendsNullOnlyForAClearedField) {
   server.then(200, tenant_json);
   TenantUpdate changes;
@@ -76,7 +87,7 @@ TEST_F(TenantsServiceTest, WaitsOnlyForThePdp) {
   EXPECT_THROW(static_cast<void>(client.tenants().wait_for_sync(wait)), std::logic_error);
 }
 
-TEST_F(TenantsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+TEST_F(TenantsServiceTest, AClosedClientDoesNotLookAtTheArguments) {
   const TenantsService tenants = client.tenants();
   client.close();
   TenantListOptions options;
@@ -88,6 +99,11 @@ TEST_F(TenantsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
   EXPECT_THAT([&] { static_cast<void>(tenants.all(options)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(tenants.list_tenant_users("acme", of_users)); }, is_closed);
   EXPECT_THAT([&] { static_cast<void>(tenants.all_tenant_users("acme", of_users)); }, is_closed);
+  UserRoleCreate role("admin");
+  role.tenant = "";
+  UserCreate user("anna");
+  user.role_assignments = {role};
+  EXPECT_THAT([&] { tenants.add_user("acme", user); }, is_closed);
 }
 
 }  // namespace

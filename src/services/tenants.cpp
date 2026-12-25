@@ -15,16 +15,16 @@ Call list_call(const TenantListOptions& options) {
   Call call = Call::fact(routes::list_tenants);
   call.query.add_attributes(options.attributes)
       .add_flag("include_total_count", options.include_total_count)
-      .add("search", options.search);
+      .add_key("search", options.search);
   return call;
 }
 
 Call list_users_call(std::string_view tenant, const TenantUserListOptions& options) {
   Call call = Call::fact(routes::list_tenant_users, {tenant});
-  // An empty role is a filter too: it lists the users without a role.
+  // An empty role is a filter: it lists the users without a role.
   call.query.add_flag("include_resource_instance_roles", options.include_resource_instance_roles)
       .add("role", options.role)
-      .add("search", options.search);
+      .add_key("search", options.search);
   return call;
 }
 
@@ -73,6 +73,7 @@ Paged<UserRead> TenantsService::all_tenant_users(std::string_view tenant,
 }
 
 UserRead TenantsService::add_user(std::string_view tenant, const UserCreate& user) const {
+  api_->require_open();
   Call call = Call::fact(routes::add_user_to_tenant, {tenant});
   call.body = Codec<UserCreate>::write(user);
   return api_->read<UserRead>(call);

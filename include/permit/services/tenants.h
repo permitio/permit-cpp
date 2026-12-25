@@ -21,7 +21,7 @@ class Caller;
 }
 
 /// The page and the filters of TenantsService::list and TenantsService::all. A filter that is not
-/// set, which is `std::nullopt`, does not filter.
+/// set, which is `std::nullopt`, does not filter. A blank one throws std::invalid_argument.
 struct TenantListOptions {
   /// The first page is 1.
   int page = 1;
@@ -44,7 +44,7 @@ struct TenantListOptions {
 
 /// The page and the filters of TenantsService::list_tenant_users and
 /// TenantsService::all_tenant_users. A filter that is not set, which is `std::nullopt`, does not
-/// filter.
+/// filter. A blank one throws std::invalid_argument, except for `role`.
 struct TenantUserListOptions {
   /// The first page is 1.
   int page = 1;
