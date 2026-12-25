@@ -2,6 +2,7 @@
 #include <gtest/gtest-spi.h>
 #include <gtest/gtest.h>
 #include <chrono>
+#include <thread>
 
 #include "core/curl_transport.h"
 #include "support/fake_transport.h"
@@ -38,6 +39,8 @@ TEST(StubServerTest, ClosesItsConnections) {
     EXPECT_EQ(transport.send({"GET", server.url(), {}}, Deadline(10s), {}).status, 200);
     EXPECT_EQ(server.connections(), static_cast<std::size_t>(round));
     server.close_connections();
+    // The system tells the client a moment after the server closed.
+    std::this_thread::sleep_for(50ms);
   }
 }
 

@@ -47,8 +47,6 @@ class StubServer {
   StubServer& then(int status, const std::string& body = "{}", const HeaderList& headers = {});
   /// Sends these bytes as they are, and keeps the connection.
   StubServer& then_raw(std::string bytes);
-  /// Replies with status 200, and closes the connection without a word about it.
-  StubServer& then_close_after_reply();
   /// Closes the connection without a reply.
   StubServer& then_drop();
   /// Takes no new connection from now on, and then closes this one without a reply, as a server
@@ -79,7 +77,8 @@ class StubServer {
   void wait_for_requests(std::size_t count) const;
   /// Waits until this many connections are open. Fails the test after 10 seconds.
   void wait_for_open_connections(std::size_t count) const;
-  /// Closes every connection, as a server does with those that are idle for too long.
+  /// Closes every connection, as a server does with those that are idle for too long. The client
+  /// can hear of it a moment later.
   void close_connections();
 
  private:

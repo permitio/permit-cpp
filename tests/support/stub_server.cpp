@@ -467,10 +467,6 @@ StubServer& StubServer::then_raw(std::string bytes) {
   loop_->plan({std::move(bytes)});
   return *this;
 }
-StubServer& StubServer::then_close_after_reply() {
-  loop_->plan({reply_of(200, "{}", {}), true});
-  return *this;
-}
 StubServer& StubServer::then_drop() {
   loop_->plan({"", true});
   return *this;

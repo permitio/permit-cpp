@@ -286,9 +286,11 @@ TEST_F(CurlTransportTest, ARequestThatLeftIsLostAlsoIfNoNewConnectionComesUp) {
 }
 
 TEST_F(CurlTransportTest, AfterAnIdleConnectionEndedTheNextRequestHasANewOne) {
-  server.then_close_after_reply().then(200);
+  server.then(200).then(200);
   EXPECT_EQ(attempt(transport, post()).status(), 200);
-  server.wait_for_open_connections(0);
+  server.close_connections();
+  // The system tells the client a moment after the server closed.
+  std::this_thread::sleep_for(50ms);
   EXPECT_EQ(attempt(transport, post()).status(), 200);
   EXPECT_EQ(server.connections(), 2U);
 }
