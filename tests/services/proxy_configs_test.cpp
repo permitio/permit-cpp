@@ -155,6 +155,17 @@ TEST_F(ProxyConfigsServiceTest, SendsAUserNameOrAPasswordAlone) {
   EXPECT_EQ(server.requests().back().body, R"({"auth_mechanism":"Basic","secret":":k7"})");
 }
 
+TEST_F(ProxyConfigsServiceTest, HidesAUserNameWithoutAPasswordInAnError) {
+  const ProxyConfigsService configs = client.proxy_configs();
+  server.then(400, R"({"detail": "cannot use k7"})");
+  EXPECT_THAT([&] { configs.update("stripe", change_to(ProxyConfigSecret::basic("k7", ""))); },
+              ThrowsMessage<ApiError>(HasSubstr("cannot use [REDACTED]")));
+  // Next to a password, the user name is no secret, and it helps to find the mistake.
+  server.then(400, R"({"detail": "cannot use anna"})");
+  EXPECT_THAT([&] { configs.update("stripe", change_to(ProxyConfigSecret::basic("anna", "p7"))); },
+              ThrowsMessage<ApiError>(HasSubstr("cannot use anna")));
+}
+
 TEST_F(ProxyConfigsServiceTest, HidesEachFormOfTheSecretInAnError) {
   const ProxyConfigsService configs = client.proxy_configs();
   // Each reply also repeats the password alone, and the Base64 text of the header of Basic.

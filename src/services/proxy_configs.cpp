@@ -71,7 +71,9 @@ void add_secrets(Call& call, const ProxyConfigSecret& secret) {
   const std::string& text = secret.text()->reveal();
   const std::size_t colon = text.find(':');
   if (colon == std::string::npos) return;
-  call.secrets.emplace_back(text.substr(colon + 1));
+  const std::string password = text.substr(colon + 1);
+  // Some services take a key as the user name, without a password.
+  call.secrets.emplace_back(is_blank(password) ? text.substr(0, colon) : password);
   call.secrets.emplace_back(base64(text));
 }
 
