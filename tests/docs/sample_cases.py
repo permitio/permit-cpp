@@ -426,4 +426,7 @@ CASES: dict[tuple[str, str, int], Case] = {
 }
 
 # More answers for the programs in examples/, for those that need them.
-EXAMPLES: dict[str, Mapping[str, Any]] = {}
+EXAMPLES: dict[str, Mapping[str, Any]] = {
+    # The example asks for this one after it deleted it.
+    "resource_instances": {f"GET {FACTS}/resource_instances/document:report-8": Reply(404)},
+}

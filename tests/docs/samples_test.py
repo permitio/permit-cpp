@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from sample_cases import CASES, DENY, EXAMPLES, Case
-from stand_in import KIT, ROOT, SCOPE, Reply, Request, StandIn
+from stand_in import KIT, ROOT, SCOPE, Reply, Request, StandIn, example, find, reply_to
 
 BUILD = ROOT / "build/docs"
 PAGES = ["README.md", *sorted(f"docs/{file.name}" for file in (ROOT / "docs").glob("*.md"))]
@@ -352,6 +352,23 @@ class FactsTest(unittest.TestCase):
         self.assertIn(f"libcurl {curl[1]}", readme.replace("\n", " "))
         for minimum in re.findall(r"cmake_minimum_required\(.*\)", readme):
             self.assertIn(minimum, build)
+
+
+class StandInTest(unittest.TestCase):
+    """The server that answers the programs."""
+
+    def test_knows_each_operation(self) -> None:
+        for operation in KIT["operations"]:
+            method, body = operation["http_method"], operation["body"]
+            for template in filter(None, (operation["path"], operation["container_path"])):
+                path = re.sub(r"\{\w+\}", "a-key", template)
+                with self.subTest(method, path=path):
+                    found = find(method, path)
+                    assert found is not None
+                    self.assertEqual(operation["id"], found[0]["id"])
+                    sent = example(body["type"], {}) if body else None
+                    reply = reply_to(Request(f"{method} {path}", sent, {}), {})
+                    self.assertIn(reply.status, operation["reply"]["statuses"])
 
 
 class RunTest(unittest.TestCase):

@@ -141,6 +141,9 @@ def body_of(reply: dict[str, Any], given: Mapping[str, Any], sent: Any, answer: 
         return {**example(kind, given), **(answer or {})}
     if isinstance(answer, list):
         return {reply["field"]: answer}
+    if MODELS[kind["name"]]["fields"][0]["type"]["kind"] == "union":
+        # The roles that inherit from a role, or that it inherits from: a list, or a page of it.
+        return {reply["field"]: [example(reply["result"]["items"], {})]}
     # One answer for each question of the request, or one result of a search.
     body = {**example(kind, {}), **(answer or {})}
     asked = sent if isinstance(sent, list) else sent.get(reply["field"])
@@ -157,7 +160,7 @@ def reply_to(request: Request, answers: Mapping[str, Any], turn: int = 0) -> Rep
     """
     method, target = request.line.split(" ", 1)
     url = urlsplit(target)
-    answer = answers.get(f"{method} {url.path}")
+    answer = answers.get(f"{method} {unquote(url.path)}")
     if isinstance(answer, Turns):
         answer = answer.answers[min(turn, len(answer.answers) - 1)]
     if isinstance(answer, Reply):

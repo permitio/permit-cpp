@@ -83,7 +83,7 @@ actions["pay"].name = "Pay";
 client.resources().create(permit::ResourceCreate("invoice", "Invoice", actions));
 
 permit::RoleCreate accountant("accountant", "Accountant");
-accountant.permissions = std::vector<std::string>{"invoice:read"};
+accountant.permissions = {"invoice:read"};
 client.roles().create(accountant);
 client.roles().assign_permissions("accountant", {"invoice:pay"});
 ```

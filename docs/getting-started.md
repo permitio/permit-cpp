@@ -92,7 +92,6 @@ does the same as the first step in the README. Save it as `setup.cpp`, and add
 #include <iostream>
 #include <map>
 #include <string>
-#include <vector>
 
 #include <permit/permit.h>
 
@@ -105,7 +104,7 @@ int main() {
     client.resources().create(permit::ResourceCreate("document", "Document", actions));
 
     permit::RoleCreate viewer("viewer", "Viewer");
-    viewer.permissions = std::vector<std::string>{"document:read"};
+    viewer.permissions = {"document:read"};
     client.roles().create(viewer);
 
     client.users().sync(permit::UserCreate("alice"));
