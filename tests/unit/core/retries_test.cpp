@@ -203,6 +203,10 @@ TEST(DeletedBeforeTest, A404AfterAnUnclearFailureIsSuccess) {
   EXPECT_TRUE(is_deleted_before(call, no_user, true));
   EXPECT_FALSE(is_deleted_before(call, not_found, false));
   EXPECT_FALSE(is_deleted_before(call, no_user, false));
+
+  const detail::HttpReply unreadable_info{
+      404, R"({"error_code": "NOT_FOUND", "additional_info": {"a": 1, "a": 2}})"};
+  EXPECT_TRUE(is_deleted_before(call, unreadable_info, true));
 }
 
 TEST(DeletedBeforeTest, EveryOther404IsAnError) {

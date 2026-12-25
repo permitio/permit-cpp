@@ -2,6 +2,7 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <cstddef>
 #include <string>
 
 namespace permit::test {
@@ -128,6 +129,38 @@ TEST(ErrorBodyTest, AdditionalInfoCanBeAnyValue) {
   EXPECT_EQ(read_error_body(R"({"additional_info": [1, true]})").additional_info,
             Json(JsonArray{1, true}));
   EXPECT_TRUE(read_error_body(R"({"additional_info": null})").additional_info.is_null());
+}
+
+std::string object_of(const std::string& first, const std::string& second) {
+  return "{" + first + " , " + second + "}";
+}
+
+TEST(ErrorBodyTest, AdditionalInfoThatCannotBeReadDoesNotHideTheRest) {
+  const std::string rest =
+      R"("id": "req-1", "error_code": "NOT_FOUND", "message": "\"additional_info\": {")";
+  for (const std::string& info :
+       {std::string(R"({"a": 1, "a": 2})"), std::string(R"({"a": "}\"", "b": ["\ud800", 1]})"),
+        std::string("1e400"), std::string(1001, '9'), std::string("\"\xFF\""),
+        std::string(230, '[') + std::string(230, ']')}) {
+    const std::string member = R"("additional_info" : )" + info;
+    for (const std::string& body : {object_of(rest, member), object_of(member, rest)}) {
+      SCOPED_TRACE(body);
+      const ErrorBody error = read_error_body(body);
+      EXPECT_THAT(error.id, Optional(std::string("req-1")));
+      EXPECT_THAT(error.code, Optional(std::string("NOT_FOUND")));
+      EXPECT_THAT(error.message, Optional(std::string(R"("additional_info": {)")));
+      EXPECT_TRUE(error.additional_info.is_null());
+    }
+  }
+}
+
+TEST(ErrorBodyTest, ABodyThatIsCutGivesNothing) {
+  const std::string body = R"({"message": "m", "additional_info": {"a": ["x", {"b": "\"c"}]}})";
+  for (std::size_t size = 0; size < body.size(); ++size) {
+    SCOPED_TRACE(size);
+    expect_empty(read_error_body(body.substr(0, size)));
+  }
+  EXPECT_THAT(read_error_body(body).message, Optional(std::string("m")));
 }
 
 }  // namespace

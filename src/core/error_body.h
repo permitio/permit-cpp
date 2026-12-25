@@ -26,7 +26,8 @@ struct ErrorBody {
 };
 
 /// Reads the body of an error reply. It never fails: a body that is no JSON object, such as an HTML
-/// page of a proxy, gives an empty result, and a part of another type is left out.
+/// page of a proxy, gives an empty result, and a part of another type is left out. So is an
+/// `additional_info` that is not valid JSON, because it can hold any value.
 ///
 /// It never reads `input` and `token`, because they repeat what the caller sent.
 ErrorBody read_error_body(std::string_view body);

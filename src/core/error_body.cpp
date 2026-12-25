@@ -1,6 +1,7 @@
 #include "core/error_body.h"
 
 #include <array>
+#include <cstddef>
 #include <utility>
 
 #include "json/body.h"
@@ -118,16 +119,58 @@ ErrorBody read_members(const JsonObject& members) {
   return result;
 }
 
+/// Returns the place after `start` where a name or a value of an open object ends.
+std::size_t end_of_part(std::string_view text, std::size_t start) {
+  std::size_t level = 0;
+  bool is_in_text = false;
+  for (std::size_t at = start; at < text.size(); ++at) {
+    const char character = text[at];
+    if (is_in_text) {
+      is_in_text = character != '"';
+      if (character == '\\') ++at;
+    } else if (character == '"') {
+      is_in_text = true;
+    } else if (character == '{' || character == '[') {
+      ++level;
+    } else if (level == 0 && std::string_view(":,}]").find(character) != std::string_view::npos) {
+      return at;
+    } else if (character == '}' || character == ']') {
+      --level;
+    }
+  }
+  return text.size();
+}
+
+/// Returns the body with null in place of `additional_info`.
+std::string without_additional_info(std::string_view body) {
+  std::size_t at = body.find('{');
+  while (at < body.size()) {
+    const std::size_t colon = end_of_part(body, at + 1);
+    const std::size_t end = end_of_part(body, colon + 1);
+    if (body.substr(at, colon - at).find(R"("additional_info")") != std::string_view::npos) {
+      return std::string(body.substr(0, colon + 1)).append("null").append(body.substr(end));
+    }
+    at = end;
+  }
+  return std::string(body);
+}
+
+std::optional<Json> read_if_valid(std::string_view body) {
+  try {
+    return read_body(body);
+  } catch (const InvalidReply&) {
+    return std::nullopt;
+  }
+}
+
 }  // namespace
 
 ErrorBody read_error_body(std::string_view body) {
-  try {
-    const Json json = read_body(body);
-    return json.type() == Json::Type::object ? read_members(json.as_object()) : ErrorBody{};
-  } catch (const InvalidReply&) {
-    // The status alone still says what failed.
-    return {};
-  }
+  std::optional<Json> json = read_if_valid(body);
+  if (!json) json = read_if_valid(without_additional_info(body));
+  // The status alone still says what failed.
+  if (!json || json->type() != Json::Type::object) return {};
+  return read_members(json->as_object());
 }
 
 }  // namespace permit::detail
