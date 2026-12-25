@@ -18,6 +18,7 @@ using testing::Field;
 using testing::IsEmpty;
 using testing::Property;
 using testing::Throws;
+using testing::ThrowsMessage;
 
 using TenantsServiceTest = ServiceTest;
 
@@ -73,6 +74,20 @@ TEST_F(TenantsServiceTest, TheApiRefusesABulkCallWithoutTenants) {
 TEST_F(TenantsServiceTest, WaitsOnlyForThePdp) {
   const SyncWait wait(std::chrono::seconds(1));
   EXPECT_THROW(static_cast<void>(client.tenants().wait_for_sync(wait)), std::logic_error);
+}
+
+TEST_F(TenantsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+  const TenantsService tenants = client.tenants();
+  client.close();
+  TenantListOptions options;
+  options.attributes = {{"tier", nullptr}};
+  TenantUserListOptions of_users;
+  of_users.role = "\xff";
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(tenants.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(tenants.all(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(tenants.list_tenant_users("acme", of_users)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(tenants.all_tenant_users("acme", of_users)); }, is_closed);
 }
 
 }  // namespace

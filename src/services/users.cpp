@@ -33,10 +33,12 @@ Call bulk_call(const Route& route, const std::vector<UserCreate>& users) {
 }  // namespace
 
 Page<UserRead> UsersService::list(const UserListOptions& options) const {
+  api_->require_open();
   return api_->list<UserRead>(list_call(options), detail::paging(options));
 }
 
 Paged<UserRead> UsersService::all(const UserListOptions& options) const {
+  api_->require_open();
   return api_->all<UserRead>(list_call(options), detail::paging(options));
 }
 
@@ -81,6 +83,7 @@ void UsersService::unassign_role(std::string_view user, const UserRoleRemove& ro
 
 Paged<RoleAssignmentRead> UsersService::get_assigned_roles(
     std::string_view user, std::optional<std::string_view> tenant) const {
+  api_->require_open();
   Call call = Call::in_scope(routes::list_role_assignments);
   call.query.add_key("tenant", std::optional<std::string>(tenant))
       .add_key("user", std::string(user));

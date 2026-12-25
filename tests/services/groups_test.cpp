@@ -15,6 +15,7 @@ using testing::ElementsAre;
 using testing::Field;
 using testing::IsEmpty;
 using testing::SizeIs;
+using testing::ThrowsMessage;
 
 using GroupsServiceTest = ServiceTest;
 
@@ -65,6 +66,16 @@ TEST_F(GroupsServiceTest, JoinGroupIsSentOnlyOnceAfterAnUnclearFailure) {
   server.then(503);
   EXPECT_THROW(client.groups().join_group("backend", GroupAssignment("engineering")), ServerError);
   EXPECT_THAT(server.requests(), SizeIs(1));
+}
+
+TEST_F(GroupsServiceTest, AClosedClientDoesNotLookAtTheFilters) {
+  const GroupsService groups = client.groups();
+  client.close();
+  GroupListOptions options;
+  options.tenant = " ";
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(groups.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(groups.all(options)); }, is_closed);
 }
 
 }  // namespace

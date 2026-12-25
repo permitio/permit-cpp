@@ -22,10 +22,12 @@ Call list_call(const UserInviteListOptions& options) {
 }  // namespace
 
 Page<UserInviteRead> UserInvitesService::list(const UserInviteListOptions& options) const {
+  api_->require_open();
   return api_->list<UserInviteRead>(list_call(options), detail::paging(options));
 }
 
 Paged<UserInviteRead> UserInvitesService::all(const UserInviteListOptions& options) const {
+  api_->require_open();
   return api_->all<UserInviteRead>(list_call(options), detail::paging(options));
 }
 
@@ -41,6 +43,7 @@ UserInviteRead UserInvitesService::create(const UserInviteCreate& invite) const 
 
 UserInviteRead UserInvitesService::update(std::string_view invite,
                                           const UserInviteUpdate& changes) const {
+  api_->require_open();
   Call call = Call::in_scope(routes::update_user_invite, {invite});
   call.body = Codec<UserInviteUpdate>::write(changes);
   return api_->read<UserInviteRead>(call);

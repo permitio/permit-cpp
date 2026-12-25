@@ -31,10 +31,12 @@ Call list_users_call(std::string_view tenant, const TenantUserListOptions& optio
 }  // namespace
 
 Page<TenantRead> TenantsService::list(const TenantListOptions& options) const {
+  api_->require_open();
   return api_->list<TenantRead>(list_call(options), detail::paging(options));
 }
 
 Paged<TenantRead> TenantsService::all(const TenantListOptions& options) const {
+  api_->require_open();
   return api_->all<TenantRead>(list_call(options), detail::paging(options));
 }
 
@@ -60,11 +62,13 @@ void TenantsService::remove(std::string_view tenant) const {
 
 Page<UserRead> TenantsService::list_tenant_users(std::string_view tenant,
                                                  const TenantUserListOptions& options) const {
+  api_->require_open();
   return api_->list<UserRead>(list_users_call(tenant, options), detail::paging(options));
 }
 
 Paged<UserRead> TenantsService::all_tenant_users(std::string_view tenant,
                                                  const TenantUserListOptions& options) const {
+  api_->require_open();
   return api_->all<UserRead>(list_users_call(tenant, options), detail::paging(options));
 }
 

@@ -29,6 +29,7 @@ Call list_call(const Route& route, const RoleAssignmentListOptions& options) {
 
 Page<RoleAssignmentRead> RoleAssignmentsService::list(
     const RoleAssignmentListOptions& options) const {
+  api_->require_open();
   Call call = list_call(routes::list_role_assignments, options);
   call.query.add_flag("include_total_count", options.include_total_count);
   return api_->list<RoleAssignmentRead>(std::move(call), detail::paging(options));
@@ -36,6 +37,7 @@ Page<RoleAssignmentRead> RoleAssignmentsService::list(
 
 Paged<RoleAssignmentRead> RoleAssignmentsService::all(
     const RoleAssignmentListOptions& options) const {
+  api_->require_open();
   return api_->all<RoleAssignmentRead>(list_call(routes::list_role_assignments, options),
                                        detail::paging(options),
                                        Caller::max_per_page_of_role_assignments);
@@ -43,12 +45,14 @@ Paged<RoleAssignmentRead> RoleAssignmentsService::all(
 
 Page<RoleAssignmentDetailedRead> RoleAssignmentsService::list_detailed(
     const RoleAssignmentListOptions& options) const {
+  api_->require_open();
   return api_->list<RoleAssignmentDetailedRead>(
       list_call(routes::list_role_assignments_detailed, options), detail::paging(options));
 }
 
 Paged<RoleAssignmentDetailedRead> RoleAssignmentsService::all_detailed(
     const RoleAssignmentListOptions& options) const {
+  api_->require_open();
   return api_->all<RoleAssignmentDetailedRead>(
       list_call(routes::list_role_assignments_detailed, options), detail::paging(options),
       Caller::max_per_page_of_role_assignments);
@@ -67,6 +71,7 @@ void RoleAssignmentsService::unassign(const RoleAssignmentRemove& assignment) co
 BulkRoleAssignmentReport RoleAssignmentsService::bulk_assign(
     const std::vector<RoleAssignmentCreate>& assignments,
     const MissingUserPolicy& missing_users) const {
+  api_->require_open();
   Call call = Call::fact(routes::bulk_assign_role);
   call.query.add("missing_user_policy", missing_users.value());
   call.body = Codec<std::vector<RoleAssignmentCreate>>::write(assignments);

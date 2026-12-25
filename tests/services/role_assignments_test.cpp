@@ -20,6 +20,7 @@ using testing::IsEmpty;
 using testing::Property;
 using testing::SizeIs;
 using testing::Throws;
+using testing::ThrowsMessage;
 
 using RoleAssignmentsServiceTest = ServiceTest;
 
@@ -122,6 +123,20 @@ TEST_F(RoleAssignmentsServiceTest, TheApiRefusesABulkCallWithoutAssignments) {
 TEST_F(RoleAssignmentsServiceTest, WaitsOnlyForThePdp) {
   const SyncWait wait(std::chrono::seconds(1));
   EXPECT_THROW(static_cast<void>(client.role_assignments().wait_for_sync(wait)), std::logic_error);
+}
+
+TEST_F(RoleAssignmentsServiceTest, AClosedClientDoesNotLookAtTheArguments) {
+  const RoleAssignmentsService assignments = client.role_assignments();
+  client.close();
+  RoleAssignmentListOptions options;
+  options.tenants = std::vector<std::string>{};
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(assignments.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(assignments.all(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(assignments.list_detailed(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(assignments.all_detailed(options)); }, is_closed);
+  EXPECT_THAT([&] { assignments.bulk_assign({membership()}, MissingUserPolicy("\xff")); },
+              is_closed);
 }
 
 }  // namespace

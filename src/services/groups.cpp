@@ -22,10 +22,12 @@ Call list_call(const GroupListOptions& options) {
 }  // namespace
 
 Page<GroupRead> GroupsService::list(const GroupListOptions& options) const {
+  api_->require_open();
   return api_->list<GroupRead>(list_call(options), detail::paging(options));
 }
 
 Paged<GroupRead> GroupsService::all(const GroupListOptions& options) const {
+  api_->require_open();
   return api_->all<GroupRead>(list_call(options), detail::paging(options));
 }
 

@@ -13,6 +13,7 @@ namespace {
 
 using testing::ElementsAre;
 using testing::IsEmpty;
+using testing::ThrowsMessage;
 
 using UserInvitesServiceTest = ServiceTest;
 
@@ -108,6 +109,19 @@ TEST_F(UserInvitesServiceTest, AsksTheApiAlsoWithFactsThroughThePdp) {
   Client(settings).user_invites().remove("1");
   EXPECT_EQ(server.only_request().line, "DELETE /v2/facts/p/e/user_invites/1");
   EXPECT_THAT(pdp.requests(), IsEmpty());
+}
+
+TEST_F(UserInvitesServiceTest, AClosedClientDoesNotLookAtTheArguments) {
+  const UserInvitesService invites = client.user_invites();
+  client.close();
+  UserInviteListOptions options;
+  options.role = " ";
+  UserInviteUpdate changes = complete_changes();
+  changes.first_name.reset();
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(invites.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(invites.all(options)); }, is_closed);
+  EXPECT_THAT([&] { invites.update("1", changes); }, is_closed);
 }
 
 }  // namespace

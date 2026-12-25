@@ -20,6 +20,7 @@ using testing::IsEmpty;
 using testing::Property;
 using testing::SizeIs;
 using testing::Throws;
+using testing::ThrowsMessage;
 
 using UsersServiceTest = ServiceTest;
 
@@ -142,6 +143,17 @@ TEST_F(UsersServiceTest, TheApiRefusesABulkCallWithoutUsers) {
 TEST_F(UsersServiceTest, WaitsOnlyForThePdp) {
   const SyncWait wait(std::chrono::seconds(1));
   EXPECT_THROW(static_cast<void>(client.users().wait_for_sync(wait)), std::logic_error);
+}
+
+TEST_F(UsersServiceTest, AClosedClientDoesNotLookAtTheArguments) {
+  const UsersService users = client.users();
+  client.close();
+  UserListOptions options;
+  options.search = "\xff";
+  const auto is_closed = ThrowsMessage<std::logic_error>("the client is closed");
+  EXPECT_THAT([&] { static_cast<void>(users.list(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(users.all(options)); }, is_closed);
+  EXPECT_THAT([&] { static_cast<void>(users.get_assigned_roles(" ")); }, is_closed);
 }
 
 }  // namespace
