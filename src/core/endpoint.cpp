@@ -94,13 +94,15 @@ bool has_special_segment(std::string_view path) {
   return false;
 }
 
-/// Returns whether a host is an address such as `127.0.0.1`.
+/// Returns whether a host is an address such as `127.0.0.1`. One with a number such as `0127` is
+/// not, because libcurl reads it as octal: that is another host.
 bool is_loopback_address(std::string_view host) {
   std::size_t parts = 0;
   while (true) {
     const std::string_view part = take_until(host, ".");
     const std::optional<int> number = to_integer<int>(part);
     if (!number || !is_digit(part.front()) || *number > 255) return false;
+    if (part.size() > 1 && part.front() == '0') return false;
     if (++parts == 1 && *number != 127) return false;
     if (host.empty()) return parts == 4;
     host.remove_prefix(1);

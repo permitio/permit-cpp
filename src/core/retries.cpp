@@ -122,7 +122,9 @@ std::optional<milliseconds> parse_retry_after(std::string_view text,
   }
   const std::optional<Timestamp> date = parse_http_date(text);
   if (!date) return std::nullopt;
-  return std::max(std::chrono::ceil<milliseconds>(*date - now), milliseconds::zero());
+  // A clock that counts nanoseconds cannot hold each date.
+  const auto start = std::chrono::floor<Timestamp::duration>(now);
+  return std::max(std::chrono::ceil<milliseconds>(*date - start), milliseconds::zero());
 }
 
 bool is_deleted_before(const Call& call, const HttpReply& reply, bool unclear) {

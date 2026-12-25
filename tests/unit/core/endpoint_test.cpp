@@ -112,7 +112,9 @@ TEST(EndpointTest, KnowsTheHostsOfThisMachine) {
   for (const char* url :
        {"http://pdp:7766", "http://localhost.example.com", "http://127.0.0.1.example.com",
         "http://127.0.0", "http://127.0.0.256", "http://127.0.0.1.1", "http://128.0.0.1",
-        "http://[::2]", "http://notlocalhost"}) {
+        "http://[::2]", "http://notlocalhost",
+        // libcurl reads a number that starts with 0 as octal: this is 87.0.0.1.
+        "http://0127.0.0.1"}) {
     EXPECT_FALSE(pdp(url).is_loopback()) << url;
   }
 }

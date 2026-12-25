@@ -160,6 +160,14 @@ TEST(RetryAfterTest, AHugeNumberDoesNotOverflow) {
               Optional(Gt(std::chrono::hours(1'000'000))));
 }
 
+/// The clock of some systems counts nanoseconds, and these dates do not fit into 64 bits of them.
+TEST(RetryAfterTest, ADateFarAwayDoesNotOverflow) {
+  const auto now = std::chrono::system_clock::from_time_t(1'798'020'000);
+  EXPECT_THAT(parse_retry_after("Fri, 31 Dec 9999 23:59:59 GMT", now),
+              Optional(Gt(std::chrono::hours(24 * 365 * 7000))));
+  EXPECT_EQ(parse_retry_after("Mon, 01 Jan 0001 00:00:00 GMT", now), 0ms);
+}
+
 TEST(RetryAfterTest, IgnoresAnythingElse) {
   for (const char* text : {"",
                            " ",
