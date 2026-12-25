@@ -22,6 +22,7 @@ function(permit_must_not_compile name)
                TIMEOUT 120)
 endfunction()
 
+permit_must_not_compile(client_options_print)
 permit_must_not_compile(field_bool_from_integer)
 permit_must_not_compile(field_bool_from_text)
 permit_must_not_compile(field_empty_braces)

@@ -9,6 +9,7 @@ namespace permit::test {
 namespace {
 
 using detail::is_blank;
+using detail::is_one_word;
 using detail::is_valid_utf8;
 using detail::one_line;
 using detail::require_text;
@@ -41,6 +42,15 @@ TEST(TextTest, KnowsBlankText) {
   }
   for (const char* text : {"a", " a ", "\xC3\xA9", "\xE2\x80\x8B", "\xC2\x84", "\xFF", " \xC2"}) {
     EXPECT_FALSE(is_blank(text)) << testing::PrintToString(text);
+  }
+}
+
+TEST(TextTest, KnowsOneWordForAHeader) {
+  for (const char* text : {"a", "!~", "permit_key_a-b.c"}) EXPECT_TRUE(is_one_word(text)) << text;
+  for (const std::string& text :
+       {std::string(), std::string(" "), std::string("a b"), std::string("a\n"),
+        std::string("a\0", 2), std::string("\x7F"), std::string("\xC3\xA9")}) {
+    EXPECT_FALSE(is_one_word(text)) << testing::PrintToString(text);
   }
 }
 

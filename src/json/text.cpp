@@ -1,5 +1,6 @@
 #include "json/text.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <stdexcept>
@@ -83,6 +84,12 @@ bool is_blank(std::string_view text) noexcept {
     text.remove_prefix(character.size);
   }
   return true;
+}
+
+bool is_one_word(std::string_view text) noexcept {
+  return !text.empty() && std::all_of(text.begin(), text.end(), [](char character) {
+    return character >= '!' && character <= '~';
+  });
 }
 
 void require_text(std::string_view operation, std::string_view name, std::string_view text) {

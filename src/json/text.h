@@ -12,6 +12,9 @@ bool is_valid_utf8(std::string_view text) noexcept;
 /// nothing at all.
 bool is_blank(std::string_view text) noexcept;
 
+/// Returns whether the text is one word of the characters `!` to `~`, so that a header can hold it.
+bool is_one_word(std::string_view text) noexcept;
+
 /// Throws std::invalid_argument "<operation>: <name> is blank", or "is not valid UTF-8".
 void require_text(std::string_view operation, std::string_view name, std::string_view text);
 
