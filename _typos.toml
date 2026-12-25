@@ -1,9 +1,10 @@
 [files]
-# The OpenAPI snapshot retains server-side names. Its contents are checked separately.
-extend-exclude = [
-  "client/OAI*.cpp",
-  "client/OAI*.h",
-  ".openapi-generator/FILES",
-  ".openapi-generator/client.sha256",
-  "pnpm-lock.yaml",
+extend-exclude = ["pnpm-lock.yaml", ".github/python/requirements.txt"]
+
+[default]
+extend-ignore-re = [
+  # The name of a check of clang-tidy.
+  'clang-analyzer-optin\.',
+  # A word that ends with the bytes of an accented letter.
+  'caf\\xC3\\xA9',
 ]

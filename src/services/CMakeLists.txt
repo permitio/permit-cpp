@@ -1,0 +1,30 @@
+target_sources(
+  permit
+  PRIVATE access_requests.cpp
+          api_keys.cpp
+          audit_logs.cpp
+          auth_zen.cpp
+          condition_set_rules.cpp
+          condition_sets.cpp
+          elements.cpp
+          elements_configs.cpp
+          environments.cpp
+          groups.cpp
+          pdps.cpp
+          policy_guards.cpp
+          projects.cpp
+          proxy_configs.cpp
+          relationship_tuples.cpp
+          resource_action_groups.cpp
+          resource_actions.cpp
+          resource_attributes.cpp
+          resource_instances.cpp
+          resource_relations.cpp
+          resource_roles.cpp
+          resources.cpp
+          role_assignments.cpp
+          roles.cpp
+          tenants.cpp
+          user_attributes.cpp
+          user_invites.cpp
+          users.cpp)

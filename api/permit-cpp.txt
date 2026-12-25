@@ -1,0 +1,4368 @@
+==> permit/auth_zen.h <==
+#ifndef PERMIT_AUTH_ZEN_H
+#define PERMIT_AUTH_ZEN_H
+#include <optional>
+#include <string>
+#include <utility>
+#include <permit/json.h>
+namespace permit {
+struct AuthZenSubject {
+  AuthZenSubject(std::string subject_type, std::string subject_id)
+      : type(std::move(subject_type)), id(std::move(subject_id)) {}
+  AuthZenSubject(std::string subject_type, const char* subject_id)
+      : type(std::move(subject_type)), id(detail::text_of(subject_id)) {}
+  std::string type;
+  std::string id;
+  JsonObject properties{};
+};
+bool operator==(const AuthZenSubject& left, const AuthZenSubject& right);
+bool operator!=(const AuthZenSubject& left, const AuthZenSubject& right);
+struct AuthZenResource {
+  explicit AuthZenResource(std::string resource_type) : type(std::move(resource_type)) {}
+  AuthZenResource(std::string resource_type, std::string resource_id)
+      : type(std::move(resource_type)), id(std::move(resource_id)) {}
+  AuthZenResource(std::string resource_type, const char* resource_id)
+      : type(std::move(resource_type)), id(detail::text_of(resource_id)) {}
+  std::string type;
+  std::optional<std::string> id{};
+  std::optional<std::string> tenant{};
+  JsonObject properties{};
+};
+bool operator==(const AuthZenResource& left, const AuthZenResource& right);
+bool operator!=(const AuthZenResource& left, const AuthZenResource& right);
+struct AuthZenEvaluation {
+  AuthZenEvaluation(AuthZenSubject who, std::string what, AuthZenResource on, JsonObject with = {})
+      : subject(std::move(who)),
+        action(std::move(what)),
+        resource(std::move(on)),
+        context(std::move(with)) {}
+  AuthZenSubject subject;
+  std::string action;
+  AuthZenResource resource;
+  JsonObject context{};
+};
+struct AuthZenDecision {
+  bool decision = false;
+  JsonObject context{};
+};
+struct AuthZenMetadata {
+  std::string policy_decision_point{};
+  std::string access_evaluation_endpoint{};
+  std::string access_evaluations_endpoint{};
+  std::string search_subject_endpoint{};
+  std::string search_action_endpoint{};
+  std::string search_resource_endpoint{};
+};
+}
+#endif
+
+==> permit/checks.h <==
+#ifndef PERMIT_CHECKS_H
+#define PERMIT_CHECKS_H
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <permit/json.h>
+namespace permit {
+struct User {
+  User(std::string user_key) : key(std::move(user_key)) {}
+  User(std::string_view user_key) : key(user_key) {}
+  User(const char* user_key) : key(detail::text_of(user_key)) {}
+  std::string key;
+  std::optional<std::string> first_name{};
+  std::optional<std::string> last_name{};
+  std::optional<std::string> email{};
+  JsonObject attributes{};
+};
+struct Resource {
+  Resource(std::string_view type_or_object);
+  Resource(const std::string& type_or_object) : Resource(std::string_view(type_or_object)) {}
+  Resource(const char* type_or_object) : Resource(detail::text_of(type_or_object)) {}
+  Resource(std::string_view resource_type, std::string_view object_key)
+      : type(resource_type), key(object_key) {}
+  Resource(std::string_view resource_type, const char* object_key)
+      : type(resource_type), key(detail::text_of(object_key)) {}
+  std::string type;
+  std::optional<std::string> key{};
+  std::optional<std::string> tenant{};
+  JsonObject attributes{};
+  JsonObject context{};
+};
+struct CheckRequest {
+  CheckRequest(User who, std::string what, Resource on, JsonObject with = {})
+      : user(std::move(who)),
+        action(std::move(what)),
+        resource(std::move(on)),
+        context(std::move(with)) {}
+  User user;
+  std::string action;
+  Resource resource;
+  JsonObject context{};
+};
+struct Decision {
+  bool allowed = false;
+};
+struct TenantDetails {
+  std::string key{};
+  JsonObject attributes{};
+};
+struct ResourceDetails {
+  std::string type{};
+  std::string key{};
+  JsonObject attributes{};
+};
+struct ObjectPermissions {
+  std::vector<std::string> permissions{};
+  std::vector<std::string> roles{};
+  std::optional<TenantDetails> tenant{};
+  std::optional<ResourceDetails> resource{};
+};
+struct UserPermissionsQuery {
+  explicit UserPermissionsQuery(User who) : user(std::move(who)) {}
+  User user;
+  std::optional<std::vector<std::string>> tenants{};
+  std::optional<std::vector<std::string>> resources{};
+  std::optional<std::vector<std::string>> resource_types{};
+  JsonObject context{};
+};
+struct AuthorizedUserAssignment {
+  std::string user{};
+  std::string tenant{};
+  std::string resource{};
+  std::string role{};
+};
+struct AuthorizedUsers {
+  std::string resource{};
+  std::string tenant{};
+  std::map<std::string, std::vector<AuthorizedUserAssignment>> users{};
+};
+struct LocalRoleAssignment {
+  std::string user{};
+  std::string role{};
+  std::string tenant{};
+  std::optional<std::string> resource_instance{};
+};
+bool operator==(const LocalRoleAssignment& left, const LocalRoleAssignment& right);
+bool operator!=(const LocalRoleAssignment& left, const LocalRoleAssignment& right);
+struct LocalRoleAssignmentListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> user{};
+  std::optional<std::string> role{};
+  std::optional<std::string> tenant{};
+  std::optional<std::string> resource{};
+  std::optional<std::string> resource_instance{};
+};
+}
+#endif
+
+==> permit/client.h <==
+#ifndef PERMIT_CLIENT_H
+#define PERMIT_CLIENT_H
+#include <chrono>
+#include <cstddef>
+#include <iosfwd>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <permit/checks.h>
+#include <permit/client_options.h>
+#include <permit/page.h>
+namespace permit {
+class AccessRequestsService;
+class ApiKeysService;
+class AuditLogsService;
+class AuthZenService;
+class ConditionSetRulesService;
+class ConditionSetsService;
+class ElementsService;
+class ElementsConfigsService;
+class EnvironmentsService;
+class GroupsService;
+class PdpsService;
+class PolicyGuardsService;
+class ProjectsService;
+class ProxyConfigsService;
+class RelationshipTuplesService;
+class ResourceActionGroupsService;
+class ResourceActionsService;
+class ResourceAttributesService;
+class ResourceInstancesService;
+class ResourceRelationsService;
+class ResourceRolesService;
+class ResourcesService;
+class RoleAssignmentsService;
+class RolesService;
+class TenantsService;
+class UserAttributesService;
+class UserInvitesService;
+class UsersService;
+namespace detail {
+class ClientState;
+}
+class Client {
+ public:
+  Client();
+  explicit Client(const ClientOptions& options);
+  Client(const Client&) = default;
+  Client& operator=(const Client&) = default;
+  ~Client() = default;
+  [[nodiscard]] bool check(const User& user, std::string_view action, const Resource& resource,
+                           const JsonObject& context = {}) const;
+  [[nodiscard]] std::vector<Decision> bulk_check(const std::vector<CheckRequest>& checks) const;
+  template <class T, class ResourceOf>
+  [[nodiscard]] std::vector<T> filter_objects(const User& user, std::string_view action,
+                                              const std::vector<T>& objects,
+                                              const ResourceOf& resource_of,
+                                              const JsonObject& context = {}) const {
+    require_open();
+    std::vector<Resource> resources;
+    resources.reserve(objects.size());
+    for (const T& object : objects) resources.push_back(resource_of(object));
+    const std::vector<Decision> decisions = check_each(user, action, resources, context);
+    std::vector<T> allowed;
+    for (std::size_t i = 0; i < objects.size(); ++i) {
+      if (decisions.at(i).allowed) allowed.push_back(objects[i]);
+    }
+    return allowed;
+  }
+  [[nodiscard]] std::vector<TenantDetails> check_in_all_tenants(
+      const User& user, std::string_view action, const Resource& resource,
+      const JsonObject& context = {}) const;
+  [[nodiscard]] bool check_url(const User& user, std::string_view http_method, std::string_view url,
+                               std::string_view tenant, const JsonObject& context = {}) const;
+  [[nodiscard]] std::vector<TenantDetails> get_user_tenants(const User& user,
+                                                            const JsonObject& context = {}) const;
+  [[nodiscard]] std::map<std::string, ObjectPermissions> get_user_permissions(
+      const UserPermissionsQuery& query) const;
+  [[nodiscard]] AuthorizedUsers get_authorized_users(std::string_view action,
+                                                     const Resource& resource,
+                                                     const JsonObject& context = {}) const;
+  [[nodiscard]] Page<LocalRoleAssignment> get_local_role_assignments(
+      const LocalRoleAssignmentListOptions& options = {}) const;
+  [[nodiscard]] Paged<LocalRoleAssignment> get_all_local_role_assignments(
+      const LocalRoleAssignmentListOptions& options = {}) const;
+  [[nodiscard]] Scope get_scope() const;
+  [[nodiscard]] Client with_scope(const Scope& scope) const;
+  [[nodiscard]] Client with_timeout(std::chrono::milliseconds timeout) const;
+  [[nodiscard]] AccessRequestsService access_requests() const;
+  [[nodiscard]] ApiKeysService api_keys() const;
+  [[nodiscard]] AuditLogsService audit_logs() const;
+  [[nodiscard]] AuthZenService auth_zen() const;
+  [[nodiscard]] ConditionSetRulesService condition_set_rules() const;
+  [[nodiscard]] ConditionSetsService condition_sets() const;
+  [[nodiscard]] ElementsService elements() const;
+  [[nodiscard]] ElementsConfigsService elements_configs() const;
+  [[nodiscard]] EnvironmentsService environments() const;
+  [[nodiscard]] GroupsService groups() const;
+  [[nodiscard]] PdpsService pdps() const;
+  [[nodiscard]] PolicyGuardsService policy_guards() const;
+  [[nodiscard]] ProjectsService projects() const;
+  [[nodiscard]] ProxyConfigsService proxy_configs() const;
+  [[nodiscard]] RelationshipTuplesService relationship_tuples() const;
+  [[nodiscard]] ResourceActionGroupsService resource_action_groups() const;
+  [[nodiscard]] ResourceActionsService resource_actions() const;
+  [[nodiscard]] ResourceAttributesService resource_attributes() const;
+  [[nodiscard]] ResourceInstancesService resource_instances() const;
+  [[nodiscard]] ResourceRelationsService resource_relations() const;
+  [[nodiscard]] ResourceRolesService resource_roles() const;
+  [[nodiscard]] ResourcesService resources() const;
+  [[nodiscard]] RoleAssignmentsService role_assignments() const;
+  [[nodiscard]] RolesService roles() const;
+  [[nodiscard]] TenantsService tenants() const;
+  [[nodiscard]] UserAttributesService user_attributes() const;
+  [[nodiscard]] UserInvitesService user_invites() const;
+  [[nodiscard]] UsersService users() const;
+  void close() const noexcept;
+  friend std::ostream& operator<<(std::ostream& out, const Client& client);
+ private:
+  explicit Client(std::shared_ptr<detail::ClientState> state) : state_(std::move(state)) {}
+  void require_open() const;
+  [[nodiscard]] std::vector<Decision> check_each(const User& user, std::string_view action,
+                                                 const std::vector<Resource>& resources,
+                                                 const JsonObject& context) const;
+  std::shared_ptr<detail::ClientState> state_;
+};
+}
+#endif
+
+==> permit/client_options.h <==
+#ifndef PERMIT_CLIENT_OPTIONS_H
+#define PERMIT_CLIENT_OPTIONS_H
+#include <chrono>
+#include <functional>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <permit/json.h>
+namespace permit {
+struct Scope {
+  Scope() = default;
+  explicit Scope(std::string project_key) : project(std::move(project_key)) {}
+  Scope(std::string project_key, std::string environment_key)
+      : project(std::move(project_key)), environment(std::move(environment_key)) {}
+  std::optional<std::string> project{};
+  std::optional<std::string> environment{};
+};
+struct RetryPolicy {
+  int max_retries = 3;
+  std::chrono::milliseconds max_backoff{5000};
+};
+enum class SyncPolicy {
+  ignore,
+  fail
+};
+struct SyncWait {
+  explicit SyncWait(std::chrono::milliseconds limit) : timeout(limit) {}
+  SyncWait(std::chrono::milliseconds limit, SyncPolicy what_then)
+      : timeout(limit), policy(what_then) {}
+  std::chrono::milliseconds timeout;
+  std::optional<SyncPolicy> policy{};
+};
+enum class LogLevel { debug, warning };
+using Logger = std::function<void(LogLevel level, std::string_view line)>;
+struct ClientOptions {
+  std::optional<std::string> api_key{};
+  std::optional<std::string> api_url{};
+  std::optional<std::string> pdp_url{};
+  std::chrono::milliseconds timeout{30000};
+  std::optional<std::chrono::milliseconds> api_timeout{};
+  std::optional<std::chrono::milliseconds> pdp_timeout{};
+  RetryPolicy retry{};
+  std::optional<Scope> scope{};
+  std::optional<std::string> default_tenant = "default";
+  JsonObject context{};
+  bool facts_via_pdp = false;
+  std::optional<SyncWait> wait_for_sync{};
+  std::optional<std::string> ca_file{};
+  std::optional<std::string> proxy{};
+  Logger logger{};
+};
+}
+#endif
+
+==> permit/errors.h <==
+#ifndef PERMIT_ERRORS_H
+#define PERMIT_ERRORS_H
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#include <permit/json.h>
+namespace permit {
+class Error : public std::runtime_error {
+ public:
+  Error(const std::string& operation, const std::string& message)
+      : std::runtime_error(message), operation_(std::make_shared<const std::string>(operation)) {}
+  [[nodiscard]] const std::string& operation() const noexcept { return *operation_; }
+ private:
+  std::shared_ptr<const std::string> operation_;
+};
+struct FieldError {
+  std::string location;
+  std::string message;
+  std::optional<std::string> type{};
+};
+struct ApiErrorDetails {
+  int status = 0;
+  std::optional<std::string> code{};
+  std::optional<std::string> detail{};
+  Json additional_info{};
+  std::optional<std::string> request_id{};
+  std::vector<FieldError> errors{};
+  std::optional<std::chrono::milliseconds> retry_after{};
+};
+class ApiError : public Error {
+ public:
+  ApiError(const std::string& operation, const std::string& message, ApiErrorDetails details)
+      : Error(operation, message),
+        details_(std::make_shared<const ApiErrorDetails>(std::move(details))) {}
+  [[nodiscard]] int status() const noexcept { return details_->status; }
+  [[nodiscard]] const std::optional<std::string>& code() const noexcept { return details_->code; }
+  [[nodiscard]] const std::optional<std::string>& request_id() const noexcept {
+    return details_->request_id;
+  }
+  [[nodiscard]] const ApiErrorDetails& details() const noexcept { return *details_; }
+ private:
+  std::shared_ptr<const ApiErrorDetails> details_;
+};
+class UnauthorizedError final : public ApiError {
+ public:
+  using ApiError::ApiError;
+};
+class ForbiddenError final : public ApiError {
+ public:
+  using ApiError::ApiError;
+};
+class NotFoundError final : public ApiError {
+ public:
+  using ApiError::ApiError;
+};
+class ConflictError final : public ApiError {
+ public:
+  using ApiError::ApiError;
+};
+class ValidationError final : public ApiError {
+ public:
+  using ApiError::ApiError;
+};
+class RateLimitError final : public ApiError {
+ public:
+  using ApiError::ApiError;
+};
+class ServerError final : public ApiError {
+ public:
+  using ApiError::ApiError;
+};
+class ConnectionError : public Error {
+ public:
+  using Error::Error;
+};
+class TimeoutError final : public ConnectionError {
+ public:
+  using ConnectionError::ConnectionError;
+};
+class UnexpectedResponseError final : public Error {
+ public:
+  UnexpectedResponseError(const std::string& operation, const std::string& message, int status,
+                          std::optional<std::string> request_id)
+      : Error(operation, message),
+        status_(status),
+        request_id_(std::make_shared<const std::optional<std::string>>(std::move(request_id))) {}
+  [[nodiscard]] int status() const noexcept { return status_; }
+  [[nodiscard]] const std::optional<std::string>& request_id() const noexcept {
+    return *request_id_;
+  }
+ private:
+  int status_;
+  std::shared_ptr<const std::optional<std::string>> request_id_;
+};
+}
+#endif
+
+==> permit/field.h <==
+#ifndef PERMIT_FIELD_H
+#define PERMIT_FIELD_H
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
+namespace permit {
+template <class T, bool Clearable = false>
+class Field {
+  template <class U>
+  static constexpr bool keeps_value() {
+    if constexpr (std::is_same_v<T, bool>) {
+      return std::is_same_v<U, bool>;
+    } else if constexpr (std::is_same_v<T, std::int64_t>) {
+      return std::is_integral_v<U> && !std::is_same_v<U, bool>;
+    } else {
+      return true;
+    }
+  }
+  template <class U>
+  static constexpr bool is_value =
+      !std::is_same_v<std::decay_t<U>, Field> && !std::is_same_v<std::decay_t<U>, std::nullptr_t> &&
+      !std::is_same_v<std::decay_t<U>, std::nullopt_t> && std::is_convertible_v<U, T> &&
+      keeps_value<std::decay_t<U>>();
+  template <class U>
+  static constexpr bool is_null_value =
+      Clearable && std::is_same_v<std::decay_t<U>, std::nullptr_t>;
+  struct Braces {};
+ public:
+  explicit Field() = default;
+  template <class U = T, std::enable_if_t<is_value<U>, int> = 0>
+  Field& operator=(U&& value) {
+    if constexpr (std::is_same_v<T, std::int64_t> && std::is_unsigned_v<std::decay_t<U>>) {
+      if (value > static_cast<std::uint64_t>(INT64_MAX))
+        throw std::invalid_argument("an integer is above 2^63 - 1");
+    }
+    if constexpr (std::is_pointer_v<std::remove_reference_t<U>>) {
+      if (value == nullptr) throw std::invalid_argument("a text is a null pointer");
+    }
+    value_ = std::optional<T>(std::forward<U>(value));
+    is_set_ = true;
+    return *this;
+  }
+  template <class U, std::enable_if_t<is_null_value<U>, char> = 0>
+  Field& operator=(U&&) {
+    value_.reset();
+    is_set_ = true;
+    return *this;
+  }
+  Field& operator=(Braces) = delete;
+  void reset() noexcept {
+    value_.reset();
+    is_set_ = false;
+  }
+  [[nodiscard]] bool is_set() const noexcept { return is_set_; }
+  [[nodiscard]] bool is_null() const noexcept { return is_set_ && !value_; }
+  [[nodiscard]] const std::optional<T>& value() const noexcept { return value_; }
+  friend bool operator==(const Field& left, const Field& right) {
+    return left.is_set_ == right.is_set_ && left.value_ == right.value_;
+  }
+  friend bool operator!=(const Field& left, const Field& right) { return !(left == right); }
+ private:
+  std::optional<T> value_;
+  bool is_set_ = false;
+};
+template <class T>
+using ClearableField = Field<T, true>;
+}
+#endif
+
+==> permit/json.h <==
+#ifndef PERMIT_JSON_H
+#define PERMIT_JSON_H
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <initializer_list>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+namespace permit {
+class Json;
+using JsonArray = std::vector<Json>;
+using JsonObject = std::map<std::string, Json, std::less<>>;
+namespace detail {
+class JsonReader;
+inline std::string text_of(const char* text) {
+  if (text == nullptr) throw std::invalid_argument("a text is a null pointer");
+  return text;
+}
+}
+class Json {
+  template <class N>
+  static constexpr bool is_integer =
+      std::is_integral_v<N> && !std::is_same_v<N, bool> && !std::is_same_v<N, char> &&
+      !std::is_same_v<N, wchar_t> && !std::is_same_v<N, char16_t> && !std::is_same_v<N, char32_t>;
+ public:
+  enum class Type { null, boolean, number, string, array, object };
+  explicit Json() noexcept = default;
+  Json(std::nullptr_t) noexcept {}
+  template <class B, std::enable_if_t<std::is_same_v<B, bool>, int> = 0>
+  Json(B value) noexcept : value_(value) {}
+  template <class N, std::enable_if_t<is_integer<N>, char> = 0>
+  Json(N value) : value_(Number{std::to_string(value)}) {}
+  Json(double value);
+  Json(const char* value) : value_(detail::text_of(value)) {}
+  Json(std::string_view value) : value_(std::string(value)) {}
+  Json(std::string value) : value_(std::move(value)) {}
+  Json(JsonArray value);
+  Json(JsonObject value);
+  Json(char) = delete;
+  Json(wchar_t) = delete;
+  Json(char16_t) = delete;
+  Json(char32_t) = delete;
+#ifdef __cpp_char8_t
+  Json(char8_t) = delete;
+#endif
+  Json(std::initializer_list<Json>) = delete;
+  Json(const Json&) = default;
+  Json& operator=(const Json& other) { return *this = Json(other); }
+  Json(Json&& other) noexcept {
+    value_.swap(other.value_);
+  }
+  Json& operator=(Json&& other) noexcept {
+    Json taken(std::move(other));
+    value_.swap(taken.value_);
+    return *this;
+  }
+  ~Json() = default;
+  [[nodiscard]] static Json parse(std::string_view text);
+  [[nodiscard]] std::string dump() const;
+  [[nodiscard]] Type type() const noexcept { return static_cast<Type>(value_.index()); }
+  [[nodiscard]] bool is_null() const noexcept { return type() == Type::null; }
+  [[nodiscard]] bool as_bool() const;
+  [[nodiscard]] std::int64_t as_int64() const;
+  [[nodiscard]] std::uint64_t as_uint64() const;
+  [[nodiscard]] double as_double() const;
+  [[nodiscard]] const std::string& as_string() const;
+  [[nodiscard]] const JsonArray& as_array() const;
+  [[nodiscard]] const JsonObject& as_object() const;
+  [[nodiscard]] const std::string& number_text() const;
+  friend bool operator==(const Json& left, const Json& right);
+  friend bool operator!=(const Json& left, const Json& right) { return !(left == right); }
+ private:
+  struct Number {
+    std::string text;
+  };
+  std::variant<std::monostate, bool, Number, std::string, std::shared_ptr<const JsonArray>,
+               std::shared_ptr<const JsonObject>>
+      value_;
+  friend class detail::JsonReader;
+  template <class T>
+  [[nodiscard]] const T& get(Type wanted, const char* method) const;
+};
+}
+#endif
+
+==> permit/models/enums.h <==
+#ifndef PERMIT_MODELS_ENUMS_H
+#define PERMIT_MODELS_ENUMS_H
+#include <iosfwd>
+#include <string>
+#include <utility>
+namespace permit {
+class ApiErrorCode {
+ public:
+  enum Known { invalid_input, invalid_jwks_configuration, unexpected_error, not_found,
+               duplicate_entity, empty_decision_logs, missing_request_attribute, forbidden_access,
+               invalid_permission_format, missing_permissions, unsupported_attribute_type,
+               missing_resource_attribute, mismatch_attributes_types, invalid_policy_repo_status,
+               invalid_smtp_configuration, mismatch_resource_instances_tenants,
+               pagination_size_overreached, mismatch_relation_type, concurrent_operation_disallowed,
+               unauthorized, condition_set_over_depth, policy_guard_protected, key_scope,
+               not_provisioned, policy_build_not_recorded };
+  ApiErrorCode(Known value);
+  explicit ApiErrorCode(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const ApiErrorCode& left, const ApiErrorCode& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const ApiErrorCode& left, const ApiErrorCode& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const ApiErrorCode& value);
+std::ostream& operator<<(std::ostream& out, ApiErrorCode::Known value);
+class ApiKeyObjectType {
+ public:
+  enum Known { org, project, env };
+  ApiKeyObjectType(Known value);
+  explicit ApiKeyObjectType(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const ApiKeyObjectType& left, const ApiKeyObjectType& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const ApiKeyObjectType& left, const ApiKeyObjectType& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const ApiKeyObjectType& value);
+std::ostream& operator<<(std::ostream& out, ApiKeyObjectType::Known value);
+class ApiKeyOwnerType {
+ public:
+  enum Known { pdp_config, member, elements, nats_pdp_config };
+  ApiKeyOwnerType(Known value);
+  explicit ApiKeyOwnerType(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const ApiKeyOwnerType& left, const ApiKeyOwnerType& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const ApiKeyOwnerType& left, const ApiKeyOwnerType& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const ApiKeyOwnerType& value);
+std::ostream& operator<<(std::ostream& out, ApiKeyOwnerType::Known value);
+class AttributeType {
+ public:
+  enum Known { bool_, number, string, time, array, json, object, object_array };
+  AttributeType(Known value);
+  explicit AttributeType(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const AttributeType& left, const AttributeType& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const AttributeType& left, const AttributeType& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const AttributeType& value);
+std::ostream& operator<<(std::ostream& out, AttributeType::Known value);
+class AuditLogQueryType {
+ public:
+  enum Known { check, get_user_permissions, get_authorized_users, none };
+  AuditLogQueryType(Known value);
+  explicit AuditLogQueryType(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const AuditLogQueryType& left, const AuditLogQueryType& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const AuditLogQueryType& left, const AuditLogQueryType& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const AuditLogQueryType& value);
+std::ostream& operator<<(std::ostream& out, AuditLogQueryType::Known value);
+class AuthMechanism {
+ public:
+  enum Known { bearer, basic, headers };
+  AuthMechanism(Known value);
+  explicit AuthMechanism(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const AuthMechanism& left, const AuthMechanism& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const AuthMechanism& left, const AuthMechanism& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const AuthMechanism& value);
+std::ostream& operator<<(std::ostream& out, AuthMechanism::Known value);
+class ConditionSetType {
+ public:
+  enum Known { userset, resourceset };
+  ConditionSetType(Known value);
+  explicit ConditionSetType(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const ConditionSetType& left, const ConditionSetType& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const ConditionSetType& left, const ConditionSetType& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const ConditionSetType& value);
+std::ostream& operator<<(std::ostream& out, ConditionSetType::Known value);
+class ElementsType {
+ public:
+  enum Known { user_management, audit_log, approval_flow, operation_approval, approval_management };
+  ElementsType(Known value);
+  explicit ElementsType(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const ElementsType& left, const ElementsType& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const ElementsType& left, const ElementsType& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const ElementsType& value);
+std::ostream& operator<<(std::ostream& out, ElementsType::Known value);
+class EnvironmentCopyConflictStrategy {
+ public:
+  enum Known { fail, overwrite };
+  EnvironmentCopyConflictStrategy(Known value);
+  explicit EnvironmentCopyConflictStrategy(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const EnvironmentCopyConflictStrategy& left,
+                         const EnvironmentCopyConflictStrategy& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const EnvironmentCopyConflictStrategy& left,
+                         const EnvironmentCopyConflictStrategy& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const EnvironmentCopyConflictStrategy& value);
+std::ostream& operator<<(std::ostream& out, EnvironmentCopyConflictStrategy::Known value);
+class MappingRuleHttpMethod {
+ public:
+  enum Known { get, post, put, patch, delete_, head, options };
+  MappingRuleHttpMethod(Known value);
+  explicit MappingRuleHttpMethod(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const MappingRuleHttpMethod& left, const MappingRuleHttpMethod& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const MappingRuleHttpMethod& left, const MappingRuleHttpMethod& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const MappingRuleHttpMethod& value);
+std::ostream& operator<<(std::ostream& out, MappingRuleHttpMethod::Known value);
+class MappingRuleUrlType {
+ public:
+  enum Known { regex };
+  MappingRuleUrlType(Known value);
+  explicit MappingRuleUrlType(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const MappingRuleUrlType& left, const MappingRuleUrlType& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const MappingRuleUrlType& left, const MappingRuleUrlType& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const MappingRuleUrlType& value);
+std::ostream& operator<<(std::ostream& out, MappingRuleUrlType::Known value);
+class MemberAccessLevel {
+ public:
+  enum Known { admin, write, read, no_access };
+  MemberAccessLevel(Known value);
+  explicit MemberAccessLevel(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const MemberAccessLevel& left, const MemberAccessLevel& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const MemberAccessLevel& left, const MemberAccessLevel& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const MemberAccessLevel& value);
+std::ostream& operator<<(std::ostream& out, MemberAccessLevel::Known value);
+class MissingUserPolicy {
+ public:
+  enum Known { fail, ignore, create };
+  MissingUserPolicy(Known value);
+  explicit MissingUserPolicy(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const MissingUserPolicy& left, const MissingUserPolicy& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const MissingUserPolicy& left, const MissingUserPolicy& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const MissingUserPolicy& value);
+std::ostream& operator<<(std::ostream& out, MissingUserPolicy::Known value);
+class RenderIssueCode {
+ public:
+  enum Known { opa_check, unreadable, portability, too_large };
+  RenderIssueCode(Known value);
+  explicit RenderIssueCode(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const RenderIssueCode& left, const RenderIssueCode& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const RenderIssueCode& left, const RenderIssueCode& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const RenderIssueCode& value);
+std::ostream& operator<<(std::ostream& out, RenderIssueCode::Known value);
+class RequestStatus {
+ public:
+  enum Known { pending, approved, denied, canceled };
+  RequestStatus(Known value);
+  explicit RequestStatus(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const RequestStatus& left, const RequestStatus& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const RequestStatus& left, const RequestStatus& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const RequestStatus& value);
+std::ostream& operator<<(std::ostream& out, RequestStatus::Known value);
+class RequestType {
+ public:
+  enum Known { access_request, operation_approval };
+  RequestType(Known value);
+  explicit RequestType(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const RequestType& left, const RequestType& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const RequestType& left, const RequestType& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const RequestType& value);
+std::ostream& operator<<(std::ostream& out, RequestType::Known value);
+class SearchOperator {
+ public:
+  enum Known { startswith, endswith, contains };
+  SearchOperator(Known value);
+  explicit SearchOperator(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const SearchOperator& left, const SearchOperator& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const SearchOperator& left, const SearchOperator& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const SearchOperator& value);
+std::ostream& operator<<(std::ostream& out, SearchOperator::Known value);
+class TaskStatus {
+ public:
+  enum Known { processing, success, failure, cancelled };
+  TaskStatus(Known value);
+  explicit TaskStatus(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const TaskStatus& left, const TaskStatus& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const TaskStatus& left, const TaskStatus& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const TaskStatus& value);
+std::ostream& operator<<(std::ostream& out, TaskStatus::Known value);
+class UserInviteStatus {
+ public:
+  enum Known { pending, approved };
+  UserInviteStatus(Known value);
+  explicit UserInviteStatus(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const UserInviteStatus& left, const UserInviteStatus& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const UserInviteStatus& left, const UserInviteStatus& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const UserInviteStatus& value);
+std::ostream& operator<<(std::ostream& out, UserInviteStatus::Known value);
+class UserStatus {
+ public:
+  enum Known { active, pending };
+  UserStatus(Known value);
+  explicit UserStatus(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const UserStatus& left, const UserStatus& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const UserStatus& left, const UserStatus& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const UserStatus& value);
+std::ostream& operator<<(std::ostream& out, UserStatus::Known value);
+class WebhookType {
+ public:
+  enum Known { elements, pdp_sync_error };
+  WebhookType(Known value);
+  explicit WebhookType(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& value() const noexcept { return value_; }
+  [[nodiscard]] bool is_known() const noexcept;
+  friend bool operator==(const WebhookType& left, const WebhookType& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const WebhookType& left, const WebhookType& right) {
+    return !(left == right);
+  }
+ private:
+  std::string value_;
+};
+std::ostream& operator<<(std::ostream& out, const WebhookType& value);
+std::ostream& operator<<(std::ostream& out, WebhookType::Known value);
+}
+#endif
+
+==> permit/models/objects.h <==
+#ifndef PERMIT_MODELS_OBJECTS_H
+#define PERMIT_MODELS_OBJECTS_H
+#include <cstdint>
+#include <iosfwd>
+#include <map>
+#include <optional>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+#include <permit/field.h>
+#include <permit/json.h>
+#include <permit/models/enums.h>
+#include <permit/proxy_config_secret.h>
+#include <permit/secret.h>
+#include <permit/timestamp.h>
+namespace permit {
+struct AccessRequestCreateDetails {
+  AccessRequestCreateDetails(std::string tenant_value, std::string role_value)
+      : tenant(std::move(tenant_value)),
+        role(std::move(role_value)) {}
+  std::string tenant;
+  std::string role;
+  Field<std::string> resource{};
+  Field<std::string> resource_instance{};
+};
+bool operator==(const AccessRequestCreateDetails& left, const AccessRequestCreateDetails& right);
+bool operator!=(const AccessRequestCreateDetails& left, const AccessRequestCreateDetails& right);
+std::ostream& operator<<(std::ostream& out, const AccessRequestCreateDetails& value);
+struct AccessRequestDetails {
+  std::optional<std::string> elements_config_id{};
+  std::string resource{};
+  std::optional<std::string> resource_instance{};
+  std::string role{};
+  std::string tenant{};
+};
+bool operator==(const AccessRequestDetails& left, const AccessRequestDetails& right);
+bool operator!=(const AccessRequestDetails& left, const AccessRequestDetails& right);
+std::ostream& operator<<(std::ostream& out, const AccessRequestDetails& value);
+struct AccessRequestListItem {
+  AccessRequestDetails details{};
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::optional<std::string> reason{};
+  std::optional<std::string> requesting_user_email{};
+  std::optional<std::string> requesting_user_first_name{};
+  std::optional<std::string> requesting_user_id{};
+  std::optional<std::string> requesting_user_last_name{};
+  std::optional<Timestamp> reviewed_at{};
+  std::optional<std::string> reviewer_comment{};
+  std::optional<std::string> reviewer_user_id{};
+  RequestStatus status{""};
+  RequestType type = RequestType::access_request;
+  Timestamp updated_at{};
+};
+bool operator==(const AccessRequestListItem& left, const AccessRequestListItem& right);
+bool operator!=(const AccessRequestListItem& left, const AccessRequestListItem& right);
+std::ostream& operator<<(std::ostream& out, const AccessRequestListItem& value);
+struct AccessRequestRead {
+  AccessRequestDetails details{};
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::optional<std::string> reason{};
+  std::optional<std::string> requesting_user_id{};
+  std::optional<Timestamp> reviewed_at{};
+  std::optional<std::string> reviewer_comment{};
+  std::optional<std::string> reviewer_user_id{};
+  RequestStatus status{""};
+  RequestType type = RequestType::access_request;
+  Timestamp updated_at{};
+};
+bool operator==(const AccessRequestRead& left, const AccessRequestRead& right);
+bool operator!=(const AccessRequestRead& left, const AccessRequestRead& right);
+std::ostream& operator<<(std::ostream& out, const AccessRequestRead& value);
+struct AccessRequestReview {
+  Field<std::string> reviewer_comment{};
+  Field<std::string> role{};
+};
+bool operator==(const AccessRequestReview& left, const AccessRequestReview& right);
+bool operator!=(const AccessRequestReview& left, const AccessRequestReview& right);
+std::ostream& operator<<(std::ostream& out, const AccessRequestReview& value);
+struct AccessRequestReviewDeny {
+  Field<std::string> reviewer_comment{};
+};
+bool operator==(const AccessRequestReviewDeny& left, const AccessRequestReviewDeny& right);
+bool operator!=(const AccessRequestReviewDeny& left, const AccessRequestReviewDeny& right);
+std::ostream& operator<<(std::ostream& out, const AccessRequestReviewDeny& value);
+struct AccessRequestUserCreate {
+  explicit AccessRequestUserCreate(AccessRequestCreateDetails details_value)
+      : details(std::move(details_value)) {}
+  AccessRequestCreateDetails details;
+  Field<std::string> reason{};
+};
+bool operator==(const AccessRequestUserCreate& left, const AccessRequestUserCreate& right);
+bool operator!=(const AccessRequestUserCreate& left, const AccessRequestUserCreate& right);
+std::ostream& operator<<(std::ostream& out, const AccessRequestUserCreate& value);
+struct ActionBlockEditable {
+  ClearableField<JsonObject> attributes{};
+  ClearableField<std::string> description{};
+  Field<std::string> name{};
+};
+bool operator==(const ActionBlockEditable& left, const ActionBlockEditable& right);
+bool operator!=(const ActionBlockEditable& left, const ActionBlockEditable& right);
+std::ostream& operator<<(std::ostream& out, const ActionBlockEditable& value);
+struct ActionBlockRead {
+  std::optional<JsonObject> attributes{};
+  std::optional<std::string> description{};
+  std::string id{};
+  std::optional<std::string> key{};
+  std::optional<std::string> name{};
+};
+bool operator==(const ActionBlockRead& left, const ActionBlockRead& right);
+bool operator!=(const ActionBlockRead& left, const ActionBlockRead& right);
+std::ostream& operator<<(std::ostream& out, const ActionBlockRead& value);
+struct ApiKeyCreate {
+  explicit ApiKeyCreate(std::string organization_id_value)
+      : organization_id(std::move(organization_id_value)) {}
+  std::string organization_id;
+  Field<MemberAccessLevel> access_level{};
+  Field<std::string> environment_id{};
+  Field<std::string> name{};
+  Field<ApiKeyObjectType> object_type{};
+  Field<ApiKeyOwnerType> owner_type{};
+  Field<std::string> project_id{};
+};
+bool operator==(const ApiKeyCreate& left, const ApiKeyCreate& right);
+bool operator!=(const ApiKeyCreate& left, const ApiKeyCreate& right);
+std::ostream& operator<<(std::ostream& out, const ApiKeyCreate& value);
+struct Jwks {
+  Jwks() = default;
+  explicit Jwks(std::vector<JsonObject> keys_value) : keys(std::move(keys_value)) {}
+  std::vector<JsonObject> keys{};
+};
+bool operator==(const Jwks& left, const Jwks& right);
+bool operator!=(const Jwks& left, const Jwks& right);
+std::ostream& operator<<(std::ostream& out, const Jwks& value);
+struct JwksConfig {
+  ClearableField<std::vector<std::string>> audience{};
+  ClearableField<std::vector<std::string>> issuer{};
+  Field<Jwks> jwks{};
+  ClearableField<std::int64_t> ttl{};
+  Field<std::string> url{};
+  ClearableField<std::string> user_key_claim{};
+};
+bool operator==(const JwksConfig& left, const JwksConfig& right);
+bool operator!=(const JwksConfig& left, const JwksConfig& right);
+std::ostream& operator<<(std::ostream& out, const JwksConfig& value);
+struct EnvironmentRead {
+  Timestamp created_at{};
+  std::optional<std::string> custom_branch_name{};
+  std::optional<std::string> description{};
+  std::optional<std::string> email_configuration{};
+  std::string id{};
+  std::optional<JwksConfig> jwks{};
+  std::optional<std::vector<std::string>> jwks_unpinned{};
+  std::string key{};
+  std::string name{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::optional<JsonObject> settings{};
+  Timestamp updated_at{};
+};
+bool operator==(const EnvironmentRead& left, const EnvironmentRead& right);
+bool operator!=(const EnvironmentRead& left, const EnvironmentRead& right);
+std::ostream& operator<<(std::ostream& out, const EnvironmentRead& value);
+struct ProjectRead {
+  std::optional<std::string> active_policy_repo_id{};
+  Timestamp created_at{};
+  std::optional<std::string> description{};
+  std::string id{};
+  std::string key{};
+  std::string name{};
+  std::string organization_id{};
+  std::optional<JsonObject> settings{};
+  Timestamp updated_at{};
+  std::optional<std::string> urn_namespace{};
+};
+bool operator==(const ProjectRead& left, const ProjectRead& right);
+bool operator!=(const ProjectRead& left, const ProjectRead& right);
+std::ostream& operator<<(std::ostream& out, const ProjectRead& value);
+struct ApiKeyRead {
+  MemberAccessLevel access_level = MemberAccessLevel::admin;
+  Timestamp created_at{};
+  std::optional<EnvironmentRead> environment{};
+  std::optional<std::string> environment_id{};
+  std::string id{};
+  std::optional<Timestamp> last_used_at{};
+  std::optional<std::string> name{};
+  ApiKeyObjectType object_type = ApiKeyObjectType::env;
+  std::string organization_id{};
+  ApiKeyOwnerType owner_type{""};
+  std::optional<ProjectRead> project{};
+  std::optional<std::string> project_id{};
+  std::optional<Secret> secret{};
+};
+bool operator==(const ApiKeyRead& left, const ApiKeyRead& right);
+bool operator!=(const ApiKeyRead& left, const ApiKeyRead& right);
+std::ostream& operator<<(std::ostream& out, const ApiKeyRead& value);
+struct AttributeBlockEditable {
+  explicit AttributeBlockEditable(AttributeType type_value) : type(std::move(type_value)) {}
+  AttributeType type;
+  ClearableField<std::string> description{};
+};
+bool operator==(const AttributeBlockEditable& left, const AttributeBlockEditable& right);
+bool operator!=(const AttributeBlockEditable& left, const AttributeBlockEditable& right);
+std::ostream& operator<<(std::ostream& out, const AttributeBlockEditable& value);
+struct AttributeBlockRead {
+  std::optional<std::string> description{};
+  std::string id{};
+  std::optional<std::string> key{};
+  AttributeType type{""};
+};
+bool operator==(const AttributeBlockRead& left, const AttributeBlockRead& right);
+bool operator!=(const AttributeBlockRead& left, const AttributeBlockRead& right);
+std::ostream& operator<<(std::ostream& out, const AttributeBlockRead& value);
+struct AuditLogAction {
+  Timestamp created_at{};
+  std::string id{};
+  std::string key{};
+  std::optional<std::string> name{};
+  Timestamp updated_at{};
+};
+bool operator==(const AuditLogAction& left, const AuditLogAction& right);
+bool operator!=(const AuditLogAction& left, const AuditLogAction& right);
+std::ostream& operator<<(std::ostream& out, const AuditLogAction& value);
+struct AuditLogResourceAttribute {
+  std::string key{};
+  AttributeType type{""};
+};
+bool operator==(const AuditLogResourceAttribute& left, const AuditLogResourceAttribute& right);
+bool operator!=(const AuditLogResourceAttribute& left, const AuditLogResourceAttribute& right);
+std::ostream& operator<<(std::ostream& out, const AuditLogResourceAttribute& value);
+struct AuditLogResource {
+  std::optional<std::vector<AuditLogResourceAttribute>> attributes{};
+  Timestamp created_at{};
+  std::string id{};
+  std::string key{};
+  std::optional<std::string> name{};
+  Timestamp updated_at{};
+};
+bool operator==(const AuditLogResource& left, const AuditLogResource& right);
+bool operator!=(const AuditLogResource& left, const AuditLogResource& right);
+std::ostream& operator<<(std::ostream& out, const AuditLogResource& value);
+struct AuditLogTenant {
+  std::optional<JsonObject> attributes{};
+  Timestamp created_at{};
+  std::string id{};
+  std::string key{};
+  std::optional<std::string> name{};
+  Timestamp updated_at{};
+};
+bool operator==(const AuditLogTenant& left, const AuditLogTenant& right);
+bool operator!=(const AuditLogTenant& left, const AuditLogTenant& right);
+std::ostream& operator<<(std::ostream& out, const AuditLogTenant& value);
+struct AuditLogUser {
+  std::optional<std::vector<std::string>> assigned_roles{};
+  std::optional<JsonObject> attributes{};
+  Timestamp created_at{};
+  std::optional<std::string> email{};
+  std::optional<std::string> first_name{};
+  std::string id{};
+  std::string key{};
+  std::optional<std::string> last_name{};
+  Timestamp updated_at{};
+};
+bool operator==(const AuditLogUser& left, const AuditLogUser& right);
+bool operator!=(const AuditLogUser& left, const AuditLogUser& right);
+std::ostream& operator<<(std::ostream& out, const AuditLogUser& value);
+struct AuditLogObjects {
+  std::optional<AuditLogAction> action_object{};
+  std::optional<JsonObject> environment_object{};
+  std::optional<JsonObject> organization_object{};
+  std::optional<JsonObject> pdp_config_object{};
+  std::optional<JsonObject> project_object{};
+  std::optional<AuditLogResource> resource_type_object{};
+  std::optional<AuditLogTenant> tenant_object{};
+  std::optional<AuditLogUser> user_object{};
+};
+bool operator==(const AuditLogObjects& left, const AuditLogObjects& right);
+bool operator!=(const AuditLogObjects& left, const AuditLogObjects& right);
+std::ostream& operator<<(std::ostream& out, const AuditLogObjects& value);
+struct AuditLogDetailedRead {
+  std::optional<std::string> action{};
+  std::optional<Json> context{};
+  std::optional<bool> decision{};
+  std::string environment_id{};
+  std::string id{};
+  std::optional<Json> input{};
+  std::optional<AuditLogObjects> objects{};
+  std::string organization_id{};
+  std::optional<std::string> pdp_config_id{};
+  std::string project_id{};
+  std::optional<std::string> query{};
+  JsonObject raw_data{};
+  std::optional<std::string> resource_type{};
+  std::optional<Json> result{};
+  std::optional<std::string> tenant{};
+  Timestamp timestamp{};
+  std::optional<std::string> user_email{};
+  std::optional<std::string> user_key{};
+  std::optional<std::string> user_name{};
+};
+bool operator==(const AuditLogDetailedRead& left, const AuditLogDetailedRead& right);
+bool operator!=(const AuditLogDetailedRead& left, const AuditLogDetailedRead& right);
+std::ostream& operator<<(std::ostream& out, const AuditLogDetailedRead& value);
+struct AuditLogRead {
+  std::optional<std::string> action{};
+  std::optional<Json> context{};
+  std::optional<bool> decision{};
+  std::string environment_id{};
+  std::string id{};
+  std::optional<Json> input{};
+  std::string organization_id{};
+  std::optional<std::string> pdp_config_id{};
+  std::string project_id{};
+  std::optional<std::string> query{};
+  std::optional<std::string> resource_type{};
+  std::optional<Json> result{};
+  std::optional<std::string> tenant{};
+  Timestamp timestamp{};
+  std::optional<std::string> user_email{};
+  std::optional<std::string> user_key{};
+  std::optional<std::string> user_name{};
+};
+bool operator==(const AuditLogRead& left, const AuditLogRead& right);
+bool operator!=(const AuditLogRead& left, const AuditLogRead& right);
+std::ostream& operator<<(std::ostream& out, const AuditLogRead& value);
+struct BulkRoleAssignmentReport {
+  std::int64_t assignments_created = 0;
+};
+bool operator==(const BulkRoleAssignmentReport& left, const BulkRoleAssignmentReport& right);
+bool operator!=(const BulkRoleAssignmentReport& left, const BulkRoleAssignmentReport& right);
+std::ostream& operator<<(std::ostream& out, const BulkRoleAssignmentReport& value);
+struct BulkRoleUnassignmentReport {
+  std::int64_t assignments_removed = 0;
+};
+bool operator==(const BulkRoleUnassignmentReport& left, const BulkRoleUnassignmentReport& right);
+bool operator!=(const BulkRoleUnassignmentReport& left, const BulkRoleUnassignmentReport& right);
+std::ostream& operator<<(std::ostream& out, const BulkRoleUnassignmentReport& value);
+struct ConditionSetCreate {
+  ConditionSetCreate(std::string key_value, std::string name_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)) {}
+  std::string key;
+  std::string name;
+  Field<JsonObject> conditions{};
+  Field<std::string> description{};
+  Field<std::string> parent_id{};
+  Field<std::string> resource_id{};
+  Field<ConditionSetType> type{};
+};
+bool operator==(const ConditionSetCreate& left, const ConditionSetCreate& right);
+bool operator!=(const ConditionSetCreate& left, const ConditionSetCreate& right);
+std::ostream& operator<<(std::ostream& out, const ConditionSetCreate& value);
+struct ConditionSetRenderIssueRead {
+  RenderIssueCode code{""};
+  std::string message{};
+  Timestamp since{};
+};
+bool operator==(const ConditionSetRenderIssueRead& left, const ConditionSetRenderIssueRead& right);
+bool operator!=(const ConditionSetRenderIssueRead& left, const ConditionSetRenderIssueRead& right);
+std::ostream& operator<<(std::ostream& out, const ConditionSetRenderIssueRead& value);
+struct RelationBlockRead {
+  std::string resource{};
+  std::string resource_id{};
+};
+bool operator==(const RelationBlockRead& left, const RelationBlockRead& right);
+bool operator!=(const RelationBlockRead& left, const RelationBlockRead& right);
+std::ostream& operator<<(std::ostream& out, const RelationBlockRead& value);
+struct RoleDerivationSettings {
+  Field<bool> no_direct_roles_on_object{};
+};
+bool operator==(const RoleDerivationSettings& left, const RoleDerivationSettings& right);
+bool operator!=(const RoleDerivationSettings& left, const RoleDerivationSettings& right);
+std::ostream& operator<<(std::ostream& out, const RoleDerivationSettings& value);
+struct DerivedRoleRuleRead {
+  std::string linked_by_relation{};
+  std::string on_resource{};
+  std::string relation_id{};
+  std::string resource_id{};
+  std::string role{};
+  std::string role_id{};
+  std::optional<RoleDerivationSettings> settings{};
+};
+bool operator==(const DerivedRoleRuleRead& left, const DerivedRoleRuleRead& right);
+bool operator!=(const DerivedRoleRuleRead& left, const DerivedRoleRuleRead& right);
+std::ostream& operator<<(std::ostream& out, const DerivedRoleRuleRead& value);
+struct DerivedRoleBlockRead {
+  std::string id{};
+  std::vector<DerivedRoleRuleRead> users_with_role{};
+  std::optional<RoleDerivationSettings> settings{};
+};
+bool operator==(const DerivedRoleBlockRead& left, const DerivedRoleBlockRead& right);
+bool operator!=(const DerivedRoleBlockRead& left, const DerivedRoleBlockRead& right);
+std::ostream& operator<<(std::ostream& out, const DerivedRoleBlockRead& value);
+struct ResourceRoleRead {
+  std::optional<JsonObject> attributes{};
+  Timestamp created_at{};
+  std::optional<std::string> description{};
+  std::string environment_id{};
+  std::vector<std::string> extended_roles{};
+  std::optional<DerivedRoleBlockRead> granted_to{};
+  std::string id{};
+  std::string key{};
+  std::string name{};
+  std::string organization_id{};
+  std::optional<std::vector<std::string>> permissions{};
+  std::string project_id{};
+  std::string resource{};
+  std::string resource_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const ResourceRoleRead& left, const ResourceRoleRead& right);
+bool operator!=(const ResourceRoleRead& left, const ResourceRoleRead& right);
+std::ostream& operator<<(std::ostream& out, const ResourceRoleRead& value);
+struct ResourceRead {
+  std::map<std::string, std::vector<std::string>> action_groups{};
+  std::map<std::string, ActionBlockRead> actions{};
+  std::optional<std::map<std::string, AttributeBlockRead>> attributes{};
+  Timestamp created_at{};
+  std::optional<std::string> description{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  std::string name{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::map<std::string, RelationBlockRead> relations{};
+  std::optional<std::map<std::string, ResourceRoleRead>> roles{};
+  std::optional<JsonObject> type_attributes{};
+  Timestamp updated_at{};
+  std::optional<std::string> urn{};
+};
+bool operator==(const ResourceRead& left, const ResourceRead& right);
+bool operator!=(const ResourceRead& left, const ResourceRead& right);
+std::ostream& operator<<(std::ostream& out, const ResourceRead& value);
+struct ConditionSetRead {
+  JsonObject conditions{};
+  Timestamp created_at{};
+  std::optional<std::string> description{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  std::string name{};
+  std::string organization_id{};
+  std::optional<std::string> parent_id{};
+  std::string project_id{};
+  std::optional<ConditionSetRenderIssueRead> render_issue{};
+  std::optional<ResourceRead> resource{};
+  std::optional<std::string> resource_id{};
+  ConditionSetType type = ConditionSetType::userset;
+  Timestamp updated_at{};
+};
+bool operator==(const ConditionSetRead& left, const ConditionSetRead& right);
+bool operator!=(const ConditionSetRead& left, const ConditionSetRead& right);
+std::ostream& operator<<(std::ostream& out, const ConditionSetRead& value);
+struct ConditionSetRuleCreate {
+  ConditionSetRuleCreate(std::string user_set_value, std::string permission_value,
+                         std::string resource_set_value)
+      : user_set(std::move(user_set_value)),
+        permission(std::move(permission_value)),
+        resource_set(std::move(resource_set_value)) {}
+  std::string user_set;
+  std::string permission;
+  std::string resource_set;
+  Field<bool> is_resource{};
+  Field<bool> is_role{};
+};
+bool operator==(const ConditionSetRuleCreate& left, const ConditionSetRuleCreate& right);
+bool operator!=(const ConditionSetRuleCreate& left, const ConditionSetRuleCreate& right);
+std::ostream& operator<<(std::ostream& out, const ConditionSetRuleCreate& value);
+struct ConditionSetRuleRead {
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  std::string organization_id{};
+  std::string permission{};
+  std::string project_id{};
+  std::string resource_set{};
+  Timestamp updated_at{};
+  std::string user_set{};
+};
+bool operator==(const ConditionSetRuleRead& left, const ConditionSetRuleRead& right);
+bool operator!=(const ConditionSetRuleRead& left, const ConditionSetRuleRead& right);
+std::ostream& operator<<(std::ostream& out, const ConditionSetRuleRead& value);
+struct ConditionSetRuleRemove {
+  ConditionSetRuleRemove(std::string user_set_value, std::string permission_value,
+                         std::string resource_set_value)
+      : user_set(std::move(user_set_value)),
+        permission(std::move(permission_value)),
+        resource_set(std::move(resource_set_value)) {}
+  std::string user_set;
+  std::string permission;
+  std::string resource_set;
+  Field<bool> is_resource{};
+  Field<bool> is_role{};
+};
+bool operator==(const ConditionSetRuleRemove& left, const ConditionSetRuleRemove& right);
+bool operator!=(const ConditionSetRuleRemove& left, const ConditionSetRuleRemove& right);
+std::ostream& operator<<(std::ostream& out, const ConditionSetRuleRemove& value);
+struct ConditionSetUpdate {
+  Field<JsonObject> conditions{};
+  ClearableField<std::string> description{};
+  Field<std::string> name{};
+  ClearableField<std::string> parent_id{};
+};
+bool operator==(const ConditionSetUpdate& left, const ConditionSetUpdate& right);
+bool operator!=(const ConditionSetUpdate& left, const ConditionSetUpdate& right);
+std::ostream& operator<<(std::ostream& out, const ConditionSetUpdate& value);
+struct DerivedRoleRuleCreate {
+  DerivedRoleRuleCreate(std::string role_value, std::string on_resource_value,
+                        std::string linked_by_relation_value)
+      : role(std::move(role_value)),
+        on_resource(std::move(on_resource_value)),
+        linked_by_relation(std::move(linked_by_relation_value)) {}
+  std::string role;
+  std::string on_resource;
+  std::string linked_by_relation;
+  Field<RoleDerivationSettings> settings{};
+};
+bool operator==(const DerivedRoleRuleCreate& left, const DerivedRoleRuleCreate& right);
+bool operator!=(const DerivedRoleRuleCreate& left, const DerivedRoleRuleCreate& right);
+std::ostream& operator<<(std::ostream& out, const DerivedRoleRuleCreate& value);
+struct DerivedRoleBlockEdit {
+  Field<std::vector<DerivedRoleRuleCreate>> users_with_role{};
+  Field<RoleDerivationSettings> settings{};
+};
+bool operator==(const DerivedRoleBlockEdit& left, const DerivedRoleBlockEdit& right);
+bool operator!=(const DerivedRoleBlockEdit& left, const DerivedRoleBlockEdit& right);
+std::ostream& operator<<(std::ostream& out, const DerivedRoleBlockEdit& value);
+struct DerivedRoleRuleDelete {
+  DerivedRoleRuleDelete(std::string role_value, std::string on_resource_value,
+                        std::string linked_by_relation_value)
+      : role(std::move(role_value)),
+        on_resource(std::move(on_resource_value)),
+        linked_by_relation(std::move(linked_by_relation_value)) {}
+  std::string role;
+  std::string on_resource;
+  std::string linked_by_relation;
+  Field<RoleDerivationSettings> settings{};
+};
+bool operator==(const DerivedRoleRuleDelete& left, const DerivedRoleRuleDelete& right);
+bool operator!=(const DerivedRoleRuleDelete& left, const DerivedRoleRuleDelete& right);
+std::ostream& operator<<(std::ostream& out, const DerivedRoleRuleDelete& value);
+struct WebhookCreateWithElements {
+  explicit WebhookCreateWithElements(std::string url_value) : url(std::move(url_value)) {}
+  std::string url;
+  Field<Secret> bearer_token{};
+};
+bool operator==(const WebhookCreateWithElements& left, const WebhookCreateWithElements& right);
+bool operator!=(const WebhookCreateWithElements& left, const WebhookCreateWithElements& right);
+std::ostream& operator<<(std::ostream& out, const WebhookCreateWithElements& value);
+struct ElementsConfigCreate {
+  ElementsConfigCreate(std::string key_value, std::string name_value,
+                       ElementsType elements_type_value, JsonObject settings_value,
+                       std::map<std::string, std::vector<std::string>> roles_to_levels_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)),
+        elements_type(std::move(elements_type_value)),
+        settings(std::move(settings_value)),
+        roles_to_levels(std::move(roles_to_levels_value)) {}
+  std::string key;
+  std::string name;
+  ElementsType elements_type;
+  JsonObject settings;
+  std::map<std::string, std::vector<std::string>> roles_to_levels;
+  Field<bool> email_notifications{};
+  Field<WebhookCreateWithElements> webhook{};
+};
+bool operator==(const ElementsConfigCreate& left, const ElementsConfigCreate& right);
+bool operator!=(const ElementsConfigCreate& left, const ElementsConfigCreate& right);
+std::ostream& operator<<(std::ostream& out, const ElementsConfigCreate& value);
+struct PermissionLevelRoleRead {
+  std::string id{};
+  std::string key{};
+  std::string name{};
+  std::string resource_id{};
+};
+bool operator==(const PermissionLevelRoleRead& left, const PermissionLevelRoleRead& right);
+bool operator!=(const PermissionLevelRoleRead& left, const PermissionLevelRoleRead& right);
+std::ostream& operator<<(std::ostream& out, const PermissionLevelRoleRead& value);
+struct WebhookRead {
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string organization_id{};
+  std::string project_id{};
+  WebhookType type{""};
+  Timestamp updated_at{};
+  std::string url{};
+};
+bool operator==(const WebhookRead& left, const WebhookRead& right);
+bool operator!=(const WebhookRead& left, const WebhookRead& right);
+std::ostream& operator<<(std::ostream& out, const WebhookRead& value);
+struct ElementsConfigRead {
+  Timestamp created_at{};
+  ElementsType elements_type{""};
+  bool email_notifications = false;
+  std::string environment_id{};
+  std::string id{};
+  bool is_active{};
+  std::string key{};
+  std::string name{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::map<std::string, std::vector<PermissionLevelRoleRead>> roles_to_levels{};
+  JsonObject settings{};
+  Timestamp updated_at{};
+  std::optional<WebhookRead> webhook{};
+};
+bool operator==(const ElementsConfigRead& left, const ElementsConfigRead& right);
+bool operator!=(const ElementsConfigRead& left, const ElementsConfigRead& right);
+std::ostream& operator<<(std::ostream& out, const ElementsConfigRead& value);
+struct WebhookUpdate {
+  explicit WebhookUpdate(std::string url_value) : url(std::move(url_value)) {}
+  std::string url;
+  Field<Secret> bearer_token{};
+};
+bool operator==(const WebhookUpdate& left, const WebhookUpdate& right);
+bool operator!=(const WebhookUpdate& left, const WebhookUpdate& right);
+std::ostream& operator<<(std::ostream& out, const WebhookUpdate& value);
+struct ElementsConfigUpdate {
+  explicit ElementsConfigUpdate(
+      std::map<std::string, std::vector<std::string>> roles_to_levels_value)
+      : roles_to_levels(std::move(roles_to_levels_value)) {}
+  std::map<std::string, std::vector<std::string>> roles_to_levels;
+  Field<ElementsType> elements_type{};
+  Field<bool> email_notifications{};
+  Field<std::string> name{};
+  Field<JsonObject> settings{};
+  Field<WebhookUpdate> webhook{};
+};
+bool operator==(const ElementsConfigUpdate& left, const ElementsConfigUpdate& right);
+bool operator!=(const ElementsConfigUpdate& left, const ElementsConfigUpdate& right);
+std::ostream& operator<<(std::ostream& out, const ElementsConfigUpdate& value);
+struct ElementsLogin {
+  std::optional<Secret> elements_token{};
+  std::optional<std::string> error{};
+  std::optional<std::int64_t> error_code{};
+  std::optional<std::string> extra{};
+  Secret redirect_url{""};
+  std::optional<Secret> token{};
+};
+bool operator==(const ElementsLogin& left, const ElementsLogin& right);
+bool operator!=(const ElementsLogin& left, const ElementsLogin& right);
+std::ostream& operator<<(std::ostream& out, const ElementsLogin& value);
+struct EnvironmentCopyScopeFilters {
+  Field<std::vector<std::string>> exclude{};
+  Field<std::vector<std::string>> include{};
+};
+bool operator==(const EnvironmentCopyScopeFilters& left, const EnvironmentCopyScopeFilters& right);
+bool operator!=(const EnvironmentCopyScopeFilters& left, const EnvironmentCopyScopeFilters& right);
+std::ostream& operator<<(std::ostream& out, const EnvironmentCopyScopeFilters& value);
+struct EnvironmentCopyScope {
+  Field<EnvironmentCopyScopeFilters> custom_policies{};
+  Field<EnvironmentCopyScopeFilters> resource_sets{};
+  Field<EnvironmentCopyScopeFilters> resources{};
+  Field<EnvironmentCopyScopeFilters> roles{};
+  Field<EnvironmentCopyScopeFilters> user_sets{};
+};
+bool operator==(const EnvironmentCopyScope& left, const EnvironmentCopyScope& right);
+bool operator!=(const EnvironmentCopyScope& left, const EnvironmentCopyScope& right);
+std::ostream& operator<<(std::ostream& out, const EnvironmentCopyScope& value);
+struct EnvironmentCreate {
+  EnvironmentCreate(std::string key_value, std::string name_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)) {}
+  std::string key;
+  std::string name;
+  Field<std::string> custom_branch_name{};
+  Field<std::string> description{};
+  Field<JwksConfig> jwks{};
+  Field<JsonObject> settings{};
+};
+bool operator==(const EnvironmentCreate& left, const EnvironmentCreate& right);
+bool operator!=(const EnvironmentCreate& left, const EnvironmentCreate& right);
+std::ostream& operator<<(std::ostream& out, const EnvironmentCreate& value);
+struct EnvironmentCopyTarget {
+  Field<std::string> existing{};
+  Field<EnvironmentCreate> new_environment{};
+};
+bool operator==(const EnvironmentCopyTarget& left, const EnvironmentCopyTarget& right);
+bool operator!=(const EnvironmentCopyTarget& left, const EnvironmentCopyTarget& right);
+std::ostream& operator<<(std::ostream& out, const EnvironmentCopyTarget& value);
+struct EnvironmentCopy {
+  explicit EnvironmentCopy(EnvironmentCopyTarget target_environment_value)
+      : target_environment(std::move(target_environment_value)) {}
+  EnvironmentCopyTarget target_environment;
+  Field<EnvironmentCopyConflictStrategy> conflict_strategy{};
+  Field<bool> delete_target_only_condition_sets{};
+  Field<EnvironmentCopyScope> scope{};
+};
+bool operator==(const EnvironmentCopy& left, const EnvironmentCopy& right);
+bool operator!=(const EnvironmentCopy& left, const EnvironmentCopy& right);
+std::ostream& operator<<(std::ostream& out, const EnvironmentCopy& value);
+struct EnvironmentStatistics {
+  bool has_decision_logs{};
+  std::int64_t mau{};
+  std::int64_t policies{};
+  std::int64_t resources{};
+  std::int64_t roles{};
+  std::int64_t tenants{};
+  std::int64_t users{};
+};
+bool operator==(const EnvironmentStatistics& left, const EnvironmentStatistics& right);
+bool operator!=(const EnvironmentStatistics& left, const EnvironmentStatistics& right);
+std::ostream& operator<<(std::ostream& out, const EnvironmentStatistics& value);
+struct EnvironmentUpdate {
+  ClearableField<std::string> custom_branch_name{};
+  ClearableField<std::string> description{};
+  ClearableField<JwksConfig> jwks{};
+  Field<std::string> name{};
+  ClearableField<JsonObject> settings{};
+};
+bool operator==(const EnvironmentUpdate& left, const EnvironmentUpdate& right);
+bool operator!=(const EnvironmentUpdate& left, const EnvironmentUpdate& right);
+std::ostream& operator<<(std::ostream& out, const EnvironmentUpdate& value);
+struct PdpConfigRead {
+  bool debug_audit_logs = true;
+  std::string environment_id{};
+  std::string id{};
+  std::optional<std::string> min_pdp_version{};
+  std::optional<std::string> name{};
+  std::optional<std::int64_t> num_shards{};
+  std::string organization_id{};
+  std::string project_id{};
+};
+bool operator==(const PdpConfigRead& left, const PdpConfigRead& right);
+bool operator!=(const PdpConfigRead& left, const PdpConfigRead& right);
+std::ostream& operator<<(std::ostream& out, const PdpConfigRead& value);
+struct EnvironmentWithStatistics {
+  Timestamp created_at{};
+  std::optional<std::string> custom_branch_name{};
+  std::optional<std::string> description{};
+  std::string id{};
+  std::optional<JwksConfig> jwks{};
+  std::optional<std::vector<std::string>> jwks_unpinned{};
+  std::string key{};
+  std::string name{};
+  std::string organization_id{};
+  std::vector<PdpConfigRead> pdp_configs{};
+  std::string project_id{};
+  std::optional<JsonObject> settings{};
+  EnvironmentStatistics stats{};
+  Timestamp updated_at{};
+};
+bool operator==(const EnvironmentWithStatistics& left, const EnvironmentWithStatistics& right);
+bool operator!=(const EnvironmentWithStatistics& left, const EnvironmentWithStatistics& right);
+std::ostream& operator<<(std::ostream& out, const EnvironmentWithStatistics& value);
+struct ErrorDetails {
+  std::optional<Json> additional_info{};
+  ApiErrorCode error_code{""};
+  std::string id{};
+  std::string message{};
+  std::optional<std::string> support_link{};
+  std::string title{};
+};
+bool operator==(const ErrorDetails& left, const ErrorDetails& right);
+bool operator!=(const ErrorDetails& left, const ErrorDetails& right);
+std::ostream& operator<<(std::ostream& out, const ErrorDetails& value);
+struct GroupAddRole {
+  GroupAddRole(std::string role_value, std::string resource_instance_value,
+               std::string resource_value, std::string tenant_value)
+      : role(std::move(role_value)),
+        resource_instance(std::move(resource_instance_value)),
+        resource(std::move(resource_value)),
+        tenant(std::move(tenant_value)) {}
+  std::string role;
+  std::string resource_instance;
+  std::string resource;
+  std::string tenant;
+};
+bool operator==(const GroupAddRole& left, const GroupAddRole& right);
+bool operator!=(const GroupAddRole& left, const GroupAddRole& right);
+std::ostream& operator<<(std::ostream& out, const GroupAddRole& value);
+struct GroupAssignUser {
+  explicit GroupAssignUser(std::string tenant_value) : tenant(std::move(tenant_value)) {}
+  std::string tenant;
+};
+bool operator==(const GroupAssignUser& left, const GroupAssignUser& right);
+bool operator!=(const GroupAssignUser& left, const GroupAssignUser& right);
+std::ostream& operator<<(std::ostream& out, const GroupAssignUser& value);
+struct GroupAssignment {
+  explicit GroupAssignment(std::string group_instance_key_value)
+      : group_instance_key(std::move(group_instance_key_value)) {}
+  std::string group_instance_key;
+};
+bool operator==(const GroupAssignment& left, const GroupAssignment& right);
+bool operator!=(const GroupAssignment& left, const GroupAssignment& right);
+std::ostream& operator<<(std::ostream& out, const GroupAssignment& value);
+struct GroupCreate {
+  GroupCreate(std::string group_instance_key_value, std::string group_tenant_value)
+      : group_instance_key(std::move(group_instance_key_value)),
+        group_tenant(std::move(group_tenant_value)) {}
+  std::string group_instance_key;
+  std::string group_tenant;
+  Field<std::string> group_resource_type_key{};
+};
+bool operator==(const GroupCreate& left, const GroupCreate& right);
+bool operator!=(const GroupCreate& left, const GroupCreate& right);
+std::ostream& operator<<(std::ostream& out, const GroupCreate& value);
+struct GroupRead {
+  std::string group_instance_key{};
+  std::optional<std::string> group_resource_type_key{};
+  std::string group_tenant{};
+  std::string id{};
+};
+bool operator==(const GroupRead& left, const GroupRead& right);
+bool operator!=(const GroupRead& left, const GroupRead& right);
+std::ostream& operator<<(std::ostream& out, const GroupRead& value);
+struct GroupRoleResource {
+  std::string id{};
+  std::string key{};
+};
+bool operator==(const GroupRoleResource& left, const GroupRoleResource& right);
+bool operator!=(const GroupRoleResource& left, const GroupRoleResource& right);
+std::ostream& operator<<(std::ostream& out, const GroupRoleResource& value);
+struct GroupRoleRead {
+  std::string key{};
+  GroupRoleResource resource{};
+  GroupRoleResource resource_instance{};
+};
+bool operator==(const GroupRoleRead& left, const GroupRoleRead& right);
+bool operator!=(const GroupRoleRead& left, const GroupRoleRead& right);
+std::ostream& operator<<(std::ostream& out, const GroupRoleRead& value);
+struct GroupUserRead {
+  std::string id{};
+  std::string key{};
+};
+bool operator==(const GroupUserRead& left, const GroupUserRead& right);
+bool operator!=(const GroupUserRead& left, const GroupUserRead& right);
+std::ostream& operator<<(std::ostream& out, const GroupUserRead& value);
+struct GroupWithMembers {
+  std::optional<std::vector<std::string>> assigned_roles{};
+  std::string group_instance_key{};
+  std::optional<std::string> group_resource_type_key{};
+  std::string group_tenant{};
+  std::optional<std::vector<std::string>> users{};
+};
+bool operator==(const GroupWithMembers& left, const GroupWithMembers& right);
+bool operator!=(const GroupWithMembers& left, const GroupWithMembers& right);
+std::ostream& operator<<(std::ostream& out, const GroupWithMembers& value);
+struct MappingRule {
+  MappingRule() = default;
+  MappingRule(MappingRuleHttpMethod http_method_value, std::string url_value,
+              std::string resource_value)
+      : http_method(std::move(http_method_value)),
+        url(std::move(url_value)),
+        resource(std::move(resource_value)) {}
+  MappingRuleHttpMethod http_method{""};
+  std::string url{};
+  std::string resource{};
+  Field<std::string> action{};
+  Field<std::map<std::string, std::string>> headers{};
+  Field<std::int64_t> priority{};
+  Field<MappingRuleUrlType> url_type{};
+};
+bool operator==(const MappingRule& left, const MappingRule& right);
+bool operator!=(const MappingRule& left, const MappingRule& right);
+std::ostream& operator<<(std::ostream& out, const MappingRule& value);
+struct MappingRuleUpdate {
+  MappingRuleUpdate(MappingRuleHttpMethod http_method_value, std::string url_value,
+                    std::string resource_value)
+      : http_method(std::move(http_method_value)),
+        url(std::move(url_value)),
+        resource(std::move(resource_value)) {}
+  MappingRuleHttpMethod http_method;
+  std::string url;
+  std::string resource;
+  Field<std::string> action{};
+  Field<std::map<std::string, std::string>> headers{};
+  Field<std::int64_t> priority{};
+  Field<bool> should_delete{};
+  Field<MappingRuleUrlType> url_type{};
+};
+bool operator==(const MappingRuleUpdate& left, const MappingRuleUpdate& right);
+bool operator!=(const MappingRuleUpdate& left, const MappingRuleUpdate& right);
+std::ostream& operator<<(std::ostream& out, const MappingRuleUpdate& value);
+struct OperationApprovalCreateDetails {
+  OperationApprovalCreateDetails(std::string tenant_value, std::string resource_value)
+      : tenant(std::move(tenant_value)),
+        resource(std::move(resource_value)) {}
+  std::string tenant;
+  std::string resource;
+  Field<std::string> resource_instance{};
+};
+bool operator==(const OperationApprovalCreateDetails& left,
+                const OperationApprovalCreateDetails& right);
+bool operator!=(const OperationApprovalCreateDetails& left,
+                const OperationApprovalCreateDetails& right);
+std::ostream& operator<<(std::ostream& out, const OperationApprovalCreateDetails& value);
+struct OperationApprovalDetails {
+  std::optional<std::string> elements_config_id{};
+  std::string resource{};
+  std::string resource_instance{};
+  std::string tenant{};
+};
+bool operator==(const OperationApprovalDetails& left, const OperationApprovalDetails& right);
+bool operator!=(const OperationApprovalDetails& left, const OperationApprovalDetails& right);
+std::ostream& operator<<(std::ostream& out, const OperationApprovalDetails& value);
+struct OperationApprovalListItem {
+  OperationApprovalDetails details{};
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::optional<std::string> reason{};
+  std::optional<std::string> requesting_user_email{};
+  std::optional<std::string> requesting_user_first_name{};
+  std::string requesting_user_id{};
+  std::optional<std::string> requesting_user_last_name{};
+  std::optional<std::string> resource_instance_key{};
+  std::optional<std::string> resource_key{};
+  std::optional<Timestamp> reviewed_at{};
+  std::optional<std::string> reviewer_comment{};
+  std::optional<std::string> reviewer_user_id{};
+  RequestStatus status{""};
+  RequestType type = RequestType::operation_approval;
+  Timestamp updated_at{};
+};
+bool operator==(const OperationApprovalListItem& left, const OperationApprovalListItem& right);
+bool operator!=(const OperationApprovalListItem& left, const OperationApprovalListItem& right);
+std::ostream& operator<<(std::ostream& out, const OperationApprovalListItem& value);
+struct OperationApprovalRead {
+  OperationApprovalDetails details{};
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::optional<std::string> reason{};
+  std::string requesting_user_id{};
+  std::optional<Timestamp> reviewed_at{};
+  std::optional<std::string> reviewer_comment{};
+  std::optional<std::string> reviewer_user_id{};
+  RequestStatus status{""};
+  RequestType type = RequestType::operation_approval;
+  Timestamp updated_at{};
+};
+bool operator==(const OperationApprovalRead& left, const OperationApprovalRead& right);
+bool operator!=(const OperationApprovalRead& left, const OperationApprovalRead& right);
+std::ostream& operator<<(std::ostream& out, const OperationApprovalRead& value);
+struct OperationApprovalReview {
+  Field<std::string> reviewer_comment{};
+};
+bool operator==(const OperationApprovalReview& left, const OperationApprovalReview& right);
+bool operator!=(const OperationApprovalReview& left, const OperationApprovalReview& right);
+std::ostream& operator<<(std::ostream& out, const OperationApprovalReview& value);
+struct OperationApprovalUserCreate {
+  explicit OperationApprovalUserCreate(OperationApprovalCreateDetails details_value)
+      : details(std::move(details_value)) {}
+  OperationApprovalCreateDetails details;
+  Field<std::string> reason{};
+};
+bool operator==(const OperationApprovalUserCreate& left, const OperationApprovalUserCreate& right);
+bool operator!=(const OperationApprovalUserCreate& left, const OperationApprovalUserCreate& right);
+std::ostream& operator<<(std::ostream& out, const OperationApprovalUserCreate& value);
+struct PdpDataRefreshRequest {
+  Field<std::string> reason{};
+  Field<std::int64_t> shard_id{};
+};
+bool operator==(const PdpDataRefreshRequest& left, const PdpDataRefreshRequest& right);
+bool operator!=(const PdpDataRefreshRequest& left, const PdpDataRefreshRequest& right);
+std::ostream& operator<<(std::ostream& out, const PdpDataRefreshRequest& value);
+struct PdpDataRefreshResponse {
+  std::vector<std::string> pdp_ids{};
+  std::string update_id{};
+};
+bool operator==(const PdpDataRefreshResponse& left, const PdpDataRefreshResponse& right);
+bool operator!=(const PdpDataRefreshResponse& left, const PdpDataRefreshResponse& right);
+std::ostream& operator<<(std::ostream& out, const PdpDataRefreshResponse& value);
+struct PolicyGuardConditionSet {
+  PolicyGuardConditionSet() = default;
+  PolicyGuardConditionSet(std::string key_value, std::string attribute_value,
+                          std::string operator_value, std::string value_value)
+      : key(std::move(key_value)),
+        attribute(std::move(attribute_value)),
+        operator_(std::move(operator_value)),
+        value(std::move(value_value)) {}
+  std::string key{};
+  std::string attribute{};
+  std::string operator_{};
+  std::string value{};
+};
+bool operator==(const PolicyGuardConditionSet& left, const PolicyGuardConditionSet& right);
+bool operator!=(const PolicyGuardConditionSet& left, const PolicyGuardConditionSet& right);
+std::ostream& operator<<(std::ostream& out, const PolicyGuardConditionSet& value);
+struct PolicyGuardRuleCreate {
+  PolicyGuardRuleCreate(std::string resource_key_value, std::string action_key_value,
+                        bool is_allowed_value)
+      : resource_key(std::move(resource_key_value)),
+        action_key(std::move(action_key_value)),
+        is_allowed(is_allowed_value) {}
+  template <class T, std::enable_if_t<!std::is_same_v<T, bool>, int> = 0>
+  PolicyGuardRuleCreate(std::string resource_key_value, std::string action_key_value,
+                        T is_allowed_value) = delete;
+  std::string resource_key;
+  std::string action_key;
+  bool is_allowed;
+  Field<PolicyGuardConditionSet> resource_set{};
+  Field<std::string> role_key{};
+  Field<PolicyGuardConditionSet> user_set{};
+};
+bool operator==(const PolicyGuardRuleCreate& left, const PolicyGuardRuleCreate& right);
+bool operator!=(const PolicyGuardRuleCreate& left, const PolicyGuardRuleCreate& right);
+std::ostream& operator<<(std::ostream& out, const PolicyGuardRuleCreate& value);
+struct PolicyGuardRuleItem {
+  PolicyGuardRuleItem(std::string resource_key_value, std::string action_key_value)
+      : resource_key(std::move(resource_key_value)),
+        action_key(std::move(action_key_value)) {}
+  std::string resource_key;
+  std::string action_key;
+  Field<PolicyGuardConditionSet> resource_set{};
+  Field<std::string> role_key{};
+  Field<PolicyGuardConditionSet> user_set{};
+};
+bool operator==(const PolicyGuardRuleItem& left, const PolicyGuardRuleItem& right);
+bool operator!=(const PolicyGuardRuleItem& left, const PolicyGuardRuleItem& right);
+std::ostream& operator<<(std::ostream& out, const PolicyGuardRuleItem& value);
+struct PolicyGuardRuleRead {
+  std::string action_key{};
+  std::string id{};
+  bool is_allowed{};
+  std::string organization_id{};
+  std::string resource_key{};
+  std::optional<PolicyGuardConditionSet> resource_set{};
+  std::optional<std::string> role_key{};
+  std::string scope_id{};
+  std::optional<PolicyGuardConditionSet> user_set{};
+};
+bool operator==(const PolicyGuardRuleRead& left, const PolicyGuardRuleRead& right);
+bool operator!=(const PolicyGuardRuleRead& left, const PolicyGuardRuleRead& right);
+std::ostream& operator<<(std::ostream& out, const PolicyGuardRuleRead& value);
+struct PolicyGuardScopeAssociate {
+  explicit PolicyGuardScopeAssociate(std::string project_id_value)
+      : project_id(std::move(project_id_value)) {}
+  std::string project_id;
+};
+bool operator==(const PolicyGuardScopeAssociate& left, const PolicyGuardScopeAssociate& right);
+bool operator!=(const PolicyGuardScopeAssociate& left, const PolicyGuardScopeAssociate& right);
+std::ostream& operator<<(std::ostream& out, const PolicyGuardScopeAssociate& value);
+struct PolicyGuardScopeDetailCreate {
+  explicit PolicyGuardScopeDetailCreate(std::string project_id_value)
+      : project_id(std::move(project_id_value)) {}
+  std::string project_id;
+};
+bool operator==(const PolicyGuardScopeDetailCreate& left,
+                const PolicyGuardScopeDetailCreate& right);
+bool operator!=(const PolicyGuardScopeDetailCreate& left,
+                const PolicyGuardScopeDetailCreate& right);
+std::ostream& operator<<(std::ostream& out, const PolicyGuardScopeDetailCreate& value);
+struct PolicyGuardScopeCreate {
+  explicit PolicyGuardScopeCreate(std::string key_value) : key(std::move(key_value)) {}
+  std::string key;
+  Field<std::vector<PolicyGuardScopeDetailCreate>> policy_guard_scope_details{};
+};
+bool operator==(const PolicyGuardScopeCreate& left, const PolicyGuardScopeCreate& right);
+bool operator!=(const PolicyGuardScopeCreate& left, const PolicyGuardScopeCreate& right);
+std::ostream& operator<<(std::ostream& out, const PolicyGuardScopeCreate& value);
+struct PolicyGuardScopeDetail {
+  std::string project_id{};
+};
+bool operator==(const PolicyGuardScopeDetail& left, const PolicyGuardScopeDetail& right);
+bool operator!=(const PolicyGuardScopeDetail& left, const PolicyGuardScopeDetail& right);
+std::ostream& operator<<(std::ostream& out, const PolicyGuardScopeDetail& value);
+struct PolicyGuardScopeRead {
+  std::string id{};
+  std::string key{};
+  std::string organization_id{};
+  std::vector<PolicyGuardScopeDetail> policy_guard_scope_details{};
+};
+bool operator==(const PolicyGuardScopeRead& left, const PolicyGuardScopeRead& right);
+bool operator!=(const PolicyGuardScopeRead& left, const PolicyGuardScopeRead& right);
+std::ostream& operator<<(std::ostream& out, const PolicyGuardScopeRead& value);
+struct ProjectCreate {
+  ProjectCreate(std::string key_value, std::string name_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)) {}
+  std::string key;
+  std::string name;
+  Field<std::string> active_policy_repo_id{};
+  Field<std::string> description{};
+  Field<std::vector<EnvironmentCreate>> initial_environments{};
+  Field<JsonObject> settings{};
+  Field<std::string> urn_namespace{};
+};
+bool operator==(const ProjectCreate& left, const ProjectCreate& right);
+bool operator!=(const ProjectCreate& left, const ProjectCreate& right);
+std::ostream& operator<<(std::ostream& out, const ProjectCreate& value);
+struct ProjectUpdate {
+  ClearableField<std::string> active_policy_repo_id{};
+  ClearableField<std::string> description{};
+  Field<std::string> name{};
+  ClearableField<JsonObject> settings{};
+};
+bool operator==(const ProjectUpdate& left, const ProjectUpdate& right);
+bool operator!=(const ProjectUpdate& left, const ProjectUpdate& right);
+std::ostream& operator<<(std::ostream& out, const ProjectUpdate& value);
+struct ProxyConfigCreate {
+  ProxyConfigCreate(std::string key_value, std::string name_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)) {}
+  std::string key;
+  std::string name;
+  ClearableField<AuthMechanism> auth_mechanism{};
+  Field<std::vector<MappingRule>> mapping_rules{};
+  ClearableField<ProxyConfigSecret> secret{};
+};
+bool operator==(const ProxyConfigCreate& left, const ProxyConfigCreate& right);
+bool operator!=(const ProxyConfigCreate& left, const ProxyConfigCreate& right);
+std::ostream& operator<<(std::ostream& out, const ProxyConfigCreate& value);
+struct ProxyConfigRead {
+  std::optional<AuthMechanism> auth_mechanism{};
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  std::vector<MappingRule> mapping_rules{};
+  std::string name{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::optional<ProxyConfigSecret> secret{};
+  Timestamp updated_at{};
+};
+bool operator==(const ProxyConfigRead& left, const ProxyConfigRead& right);
+bool operator!=(const ProxyConfigRead& left, const ProxyConfigRead& right);
+std::ostream& operator<<(std::ostream& out, const ProxyConfigRead& value);
+struct ProxyConfigUpdate {
+  ClearableField<AuthMechanism> auth_mechanism{};
+  Field<std::vector<MappingRuleUpdate>> mapping_rules{};
+  Field<std::string> name{};
+  ClearableField<ProxyConfigSecret> secret{};
+};
+bool operator==(const ProxyConfigUpdate& left, const ProxyConfigUpdate& right);
+bool operator!=(const ProxyConfigUpdate& left, const ProxyConfigUpdate& right);
+std::ostream& operator<<(std::ostream& out, const ProxyConfigUpdate& value);
+struct RelationCreate {
+  RelationCreate(std::string key_value, std::string name_value, std::string subject_resource_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)),
+        subject_resource(std::move(subject_resource_value)) {}
+  std::string key;
+  std::string name;
+  std::string subject_resource;
+  Field<std::string> description{};
+};
+bool operator==(const RelationCreate& left, const RelationCreate& right);
+bool operator!=(const RelationCreate& left, const RelationCreate& right);
+std::ostream& operator<<(std::ostream& out, const RelationCreate& value);
+struct RelationRead {
+  Timestamp created_at{};
+  std::optional<std::string> description{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  std::string name{};
+  std::string object_resource{};
+  std::string object_resource_id{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::string subject_resource{};
+  std::string subject_resource_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const RelationRead& left, const RelationRead& right);
+bool operator!=(const RelationRead& left, const RelationRead& right);
+std::ostream& operator<<(std::ostream& out, const RelationRead& value);
+struct RelationSummary {
+  std::optional<std::string> description{};
+  std::string key{};
+  std::string name{};
+};
+bool operator==(const RelationSummary& left, const RelationSummary& right);
+bool operator!=(const RelationSummary& left, const RelationSummary& right);
+std::ostream& operator<<(std::ostream& out, const RelationSummary& value);
+struct RelationshipTupleCreate {
+  RelationshipTupleCreate(std::string subject_value, std::string relation_value,
+                          std::string object_key_value)
+      : subject(std::move(subject_value)),
+        relation(std::move(relation_value)),
+        object_key(std::move(object_key_value)) {}
+  std::string subject;
+  std::string relation;
+  std::string object_key;
+  Field<std::string> tenant{};
+};
+bool operator==(const RelationshipTupleCreate& left, const RelationshipTupleCreate& right);
+bool operator!=(const RelationshipTupleCreate& left, const RelationshipTupleCreate& right);
+std::ostream& operator<<(std::ostream& out, const RelationshipTupleCreate& value);
+struct RelationshipTupleDelete {
+  RelationshipTupleDelete(std::string subject_value, std::string relation_value,
+                          std::string object_key_value)
+      : subject(std::move(subject_value)),
+        relation(std::move(relation_value)),
+        object_key(std::move(object_key_value)) {}
+  std::string subject;
+  std::string relation;
+  std::string object_key;
+};
+bool operator==(const RelationshipTupleDelete& left, const RelationshipTupleDelete& right);
+bool operator!=(const RelationshipTupleDelete& left, const RelationshipTupleDelete& right);
+std::ostream& operator<<(std::ostream& out, const RelationshipTupleDelete& value);
+struct ResourceInstanceSummary {
+  JsonObject attributes{};
+  std::string key{};
+  std::string resource{};
+  std::string tenant{};
+};
+bool operator==(const ResourceInstanceSummary& left, const ResourceInstanceSummary& right);
+bool operator!=(const ResourceInstanceSummary& left, const ResourceInstanceSummary& right);
+std::ostream& operator<<(std::ostream& out, const ResourceInstanceSummary& value);
+struct TenantSummary {
+  JsonObject attributes{};
+  std::optional<std::string> description{};
+  std::string key{};
+  std::string name{};
+};
+bool operator==(const TenantSummary& left, const TenantSummary& right);
+bool operator!=(const TenantSummary& left, const TenantSummary& right);
+std::ostream& operator<<(std::ostream& out, const TenantSummary& value);
+struct RelationshipTupleDetailedRead {
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string object_key{};
+  std::optional<ResourceInstanceSummary> object_details{};
+  std::optional<std::string> object_id{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::string relation{};
+  std::optional<RelationSummary> relation_details{};
+  std::string relation_id{};
+  std::string subject{};
+  std::optional<ResourceInstanceSummary> subject_details{};
+  std::string subject_id{};
+  std::string tenant{};
+  std::optional<TenantSummary> tenant_details{};
+  std::string tenant_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const RelationshipTupleDetailedRead& left,
+                const RelationshipTupleDetailedRead& right);
+bool operator!=(const RelationshipTupleDetailedRead& left,
+                const RelationshipTupleDetailedRead& right);
+std::ostream& operator<<(std::ostream& out, const RelationshipTupleDetailedRead& value);
+struct RelationshipTupleRead {
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string object_key{};
+  std::optional<std::string> object_id{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::string relation{};
+  std::string relation_id{};
+  std::string subject{};
+  std::string subject_id{};
+  std::string tenant{};
+  std::string tenant_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const RelationshipTupleRead& left, const RelationshipTupleRead& right);
+bool operator!=(const RelationshipTupleRead& left, const RelationshipTupleRead& right);
+std::ostream& operator<<(std::ostream& out, const RelationshipTupleRead& value);
+struct RelationshipTupleSummary {
+  std::string object_key{};
+  std::string relation{};
+  std::string subject{};
+};
+bool operator==(const RelationshipTupleSummary& left, const RelationshipTupleSummary& right);
+bool operator!=(const RelationshipTupleSummary& left, const RelationshipTupleSummary& right);
+std::ostream& operator<<(std::ostream& out, const RelationshipTupleSummary& value);
+struct ResourceActionCreate {
+  ResourceActionCreate(std::string key_value, std::string name_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)) {}
+  std::string key;
+  std::string name;
+  Field<JsonObject> attributes{};
+  Field<std::string> description{};
+};
+bool operator==(const ResourceActionCreate& left, const ResourceActionCreate& right);
+bool operator!=(const ResourceActionCreate& left, const ResourceActionCreate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceActionCreate& value);
+struct ResourceActionGroupCreate {
+  ResourceActionGroupCreate(std::string key_value, std::string name_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)) {}
+  std::string key;
+  std::string name;
+  Field<std::vector<std::string>> actions{};
+  Field<JsonObject> attributes{};
+  Field<std::string> description{};
+};
+bool operator==(const ResourceActionGroupCreate& left, const ResourceActionGroupCreate& right);
+bool operator!=(const ResourceActionGroupCreate& left, const ResourceActionGroupCreate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceActionGroupCreate& value);
+struct ResourceActionGroupRead {
+  std::vector<std::string> actions{};
+  std::optional<JsonObject> attributes{};
+  Timestamp created_at{};
+  std::optional<std::string> description{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  std::string name{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::string resource_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const ResourceActionGroupRead& left, const ResourceActionGroupRead& right);
+bool operator!=(const ResourceActionGroupRead& left, const ResourceActionGroupRead& right);
+std::ostream& operator<<(std::ostream& out, const ResourceActionGroupRead& value);
+struct ResourceActionGroupUpdate {
+  Field<std::vector<std::string>> actions{};
+  ClearableField<JsonObject> attributes{};
+  ClearableField<std::string> description{};
+  Field<std::string> name{};
+};
+bool operator==(const ResourceActionGroupUpdate& left, const ResourceActionGroupUpdate& right);
+bool operator!=(const ResourceActionGroupUpdate& left, const ResourceActionGroupUpdate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceActionGroupUpdate& value);
+struct ResourceActionRead {
+  std::optional<JsonObject> attributes{};
+  Timestamp created_at{};
+  std::optional<std::string> description{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  std::string name{};
+  std::string organization_id{};
+  std::string permission_name{};
+  std::string project_id{};
+  std::string resource_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const ResourceActionRead& left, const ResourceActionRead& right);
+bool operator!=(const ResourceActionRead& left, const ResourceActionRead& right);
+std::ostream& operator<<(std::ostream& out, const ResourceActionRead& value);
+struct ResourceActionUpdate {
+  ClearableField<JsonObject> attributes{};
+  ClearableField<std::string> description{};
+  Field<std::string> name{};
+};
+bool operator==(const ResourceActionUpdate& left, const ResourceActionUpdate& right);
+bool operator!=(const ResourceActionUpdate& left, const ResourceActionUpdate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceActionUpdate& value);
+struct ResourceAttributeCreate {
+  ResourceAttributeCreate(std::string key_value, AttributeType type_value)
+      : key(std::move(key_value)),
+        type(std::move(type_value)) {}
+  std::string key;
+  AttributeType type;
+  Field<std::string> description{};
+};
+bool operator==(const ResourceAttributeCreate& left, const ResourceAttributeCreate& right);
+bool operator!=(const ResourceAttributeCreate& left, const ResourceAttributeCreate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceAttributeCreate& value);
+struct ResourceAttributeRead {
+  bool built_in{};
+  Timestamp created_at{};
+  std::optional<std::string> description{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::string resource_id{};
+  std::string resource_key{};
+  AttributeType type{""};
+  Timestamp updated_at{};
+};
+bool operator==(const ResourceAttributeRead& left, const ResourceAttributeRead& right);
+bool operator!=(const ResourceAttributeRead& left, const ResourceAttributeRead& right);
+std::ostream& operator<<(std::ostream& out, const ResourceAttributeRead& value);
+struct ResourceAttributeUpdate {
+  ClearableField<std::string> description{};
+  Field<AttributeType> type{};
+};
+bool operator==(const ResourceAttributeUpdate& left, const ResourceAttributeUpdate& right);
+bool operator!=(const ResourceAttributeUpdate& left, const ResourceAttributeUpdate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceAttributeUpdate& value);
+struct RoleBlockEditable {
+  explicit RoleBlockEditable(std::string name_value) : name(std::move(name_value)) {}
+  std::string name;
+  ClearableField<JsonObject> attributes{};
+  ClearableField<std::string> description{};
+  Field<std::vector<std::string>> extended_roles{};
+  ClearableField<DerivedRoleBlockEdit> granted_to{};
+  Field<std::vector<std::string>> permissions{};
+};
+bool operator==(const RoleBlockEditable& left, const RoleBlockEditable& right);
+bool operator!=(const RoleBlockEditable& left, const RoleBlockEditable& right);
+std::ostream& operator<<(std::ostream& out, const RoleBlockEditable& value);
+struct ResourceCreate {
+  ResourceCreate(std::string key_value, std::string name_value,
+                 std::map<std::string, ActionBlockEditable> actions_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)),
+        actions(std::move(actions_value)) {}
+  std::string key;
+  std::string name;
+  std::map<std::string, ActionBlockEditable> actions;
+  Field<std::map<std::string, AttributeBlockEditable>> attributes{};
+  Field<std::string> description{};
+  Field<std::map<std::string, std::string>> relations{};
+  Field<std::map<std::string, RoleBlockEditable>> roles{};
+  Field<JsonObject> type_attributes{};
+  Field<std::string> urn{};
+};
+bool operator==(const ResourceCreate& left, const ResourceCreate& right);
+bool operator!=(const ResourceCreate& left, const ResourceCreate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceCreate& value);
+struct ResourceInstanceCreate {
+  ResourceInstanceCreate(std::string key_value, std::string resource_value,
+                         std::string tenant_value)
+      : key(std::move(key_value)),
+        resource(std::move(resource_value)),
+        tenant(std::move(tenant_value)) {}
+  std::string key;
+  std::string resource;
+  std::string tenant;
+  Field<JsonObject> attributes{};
+};
+bool operator==(const ResourceInstanceCreate& left, const ResourceInstanceCreate& right);
+bool operator!=(const ResourceInstanceCreate& left, const ResourceInstanceCreate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceInstanceCreate& value);
+struct ResourceInstanceDetailedRead {
+  JsonObject attributes{};
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::vector<RelationshipTupleSummary> relationships{};
+  std::string resource{};
+  std::string resource_id{};
+  std::string tenant{};
+  std::string tenant_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const ResourceInstanceDetailedRead& left,
+                const ResourceInstanceDetailedRead& right);
+bool operator!=(const ResourceInstanceDetailedRead& left,
+                const ResourceInstanceDetailedRead& right);
+std::ostream& operator<<(std::ostream& out, const ResourceInstanceDetailedRead& value);
+struct ResourceInstanceRead {
+  JsonObject attributes{};
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::string resource{};
+  std::string resource_id{};
+  std::string tenant{};
+  std::string tenant_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const ResourceInstanceRead& left, const ResourceInstanceRead& right);
+bool operator!=(const ResourceInstanceRead& left, const ResourceInstanceRead& right);
+std::ostream& operator<<(std::ostream& out, const ResourceInstanceRead& value);
+struct ResourceInstanceUpdate {
+  ClearableField<JsonObject> attributes{};
+};
+bool operator==(const ResourceInstanceUpdate& left, const ResourceInstanceUpdate& right);
+bool operator!=(const ResourceInstanceUpdate& left, const ResourceInstanceUpdate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceInstanceUpdate& value);
+struct ResourceReplace {
+  ResourceReplace(std::string name_value, std::map<std::string, ActionBlockEditable> actions_value)
+      : name(std::move(name_value)),
+        actions(std::move(actions_value)) {}
+  std::string name;
+  std::map<std::string, ActionBlockEditable> actions;
+  Field<std::map<std::string, AttributeBlockEditable>> attributes{};
+  ClearableField<std::string> description{};
+  Field<std::map<std::string, std::string>> relations{};
+  Field<std::map<std::string, RoleBlockEditable>> roles{};
+  ClearableField<JsonObject> type_attributes{};
+  Field<std::string> urn{};
+};
+bool operator==(const ResourceReplace& left, const ResourceReplace& right);
+bool operator!=(const ResourceReplace& left, const ResourceReplace& right);
+std::ostream& operator<<(std::ostream& out, const ResourceReplace& value);
+struct ResourceRoleCreate {
+  ResourceRoleCreate(std::string key_value, std::string name_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)) {}
+  std::string key;
+  std::string name;
+  Field<JsonObject> attributes{};
+  Field<std::string> description{};
+  Field<std::vector<std::string>> extended_roles{};
+  Field<DerivedRoleBlockEdit> granted_to{};
+  Field<std::vector<std::string>> permissions{};
+};
+bool operator==(const ResourceRoleCreate& left, const ResourceRoleCreate& right);
+bool operator!=(const ResourceRoleCreate& left, const ResourceRoleCreate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceRoleCreate& value);
+struct ResourceRoleUpdate {
+  ClearableField<JsonObject> attributes{};
+  ClearableField<std::string> description{};
+  Field<std::vector<std::string>> extended_roles{};
+  ClearableField<DerivedRoleBlockEdit> granted_to{};
+  Field<std::string> name{};
+  Field<std::vector<std::string>> permissions{};
+};
+bool operator==(const ResourceRoleUpdate& left, const ResourceRoleUpdate& right);
+bool operator!=(const ResourceRoleUpdate& left, const ResourceRoleUpdate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceRoleUpdate& value);
+struct ResourceUpdate {
+  Field<std::map<std::string, ActionBlockEditable>> actions{};
+  Field<std::map<std::string, AttributeBlockEditable>> attributes{};
+  ClearableField<std::string> description{};
+  Field<std::string> name{};
+  Field<std::map<std::string, std::string>> relations{};
+  Field<std::map<std::string, RoleBlockEditable>> roles{};
+  ClearableField<JsonObject> type_attributes{};
+  Field<std::string> urn{};
+};
+bool operator==(const ResourceUpdate& left, const ResourceUpdate& right);
+bool operator!=(const ResourceUpdate& left, const ResourceUpdate& right);
+std::ostream& operator<<(std::ostream& out, const ResourceUpdate& value);
+struct RoleAssignmentCreate {
+  RoleAssignmentCreate(std::string role_value, std::string user_value)
+      : role(std::move(role_value)),
+        user(std::move(user_value)) {}
+  std::string role;
+  std::string user;
+  Field<std::string> resource_instance{};
+  Field<std::string> tenant{};
+};
+bool operator==(const RoleAssignmentCreate& left, const RoleAssignmentCreate& right);
+bool operator!=(const RoleAssignmentCreate& left, const RoleAssignmentCreate& right);
+std::ostream& operator<<(std::ostream& out, const RoleAssignmentCreate& value);
+struct RoleAssignmentResourceInstance {
+  JsonObject attributes{};
+  std::string id{};
+  std::string key{};
+  std::string resource{};
+};
+bool operator==(const RoleAssignmentResourceInstance& left,
+                const RoleAssignmentResourceInstance& right);
+bool operator!=(const RoleAssignmentResourceInstance& left,
+                const RoleAssignmentResourceInstance& right);
+std::ostream& operator<<(std::ostream& out, const RoleAssignmentResourceInstance& value);
+struct RoleAssignmentRole {
+  std::string id{};
+  std::string key{};
+  std::string name{};
+  std::optional<std::vector<std::string>> permissions{};
+};
+bool operator==(const RoleAssignmentRole& left, const RoleAssignmentRole& right);
+bool operator!=(const RoleAssignmentRole& left, const RoleAssignmentRole& right);
+std::ostream& operator<<(std::ostream& out, const RoleAssignmentRole& value);
+struct RoleAssignmentTenant {
+  JsonObject attributes{};
+  std::string id{};
+  std::string key{};
+  std::string name{};
+};
+bool operator==(const RoleAssignmentTenant& left, const RoleAssignmentTenant& right);
+bool operator!=(const RoleAssignmentTenant& left, const RoleAssignmentTenant& right);
+std::ostream& operator<<(std::ostream& out, const RoleAssignmentTenant& value);
+struct RoleAssignmentUser {
+  JsonObject attributes{};
+  std::optional<std::string> email{};
+  std::optional<std::string> first_name{};
+  std::string id{};
+  std::string key{};
+  std::optional<std::string> last_name{};
+};
+bool operator==(const RoleAssignmentUser& left, const RoleAssignmentUser& right);
+bool operator!=(const RoleAssignmentUser& left, const RoleAssignmentUser& right);
+std::ostream& operator<<(std::ostream& out, const RoleAssignmentUser& value);
+struct RoleAssignmentDetailedRead {
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::optional<RoleAssignmentResourceInstance> resource_instance{};
+  RoleAssignmentRole role{};
+  RoleAssignmentTenant tenant{};
+  RoleAssignmentUser user{};
+};
+bool operator==(const RoleAssignmentDetailedRead& left, const RoleAssignmentDetailedRead& right);
+bool operator!=(const RoleAssignmentDetailedRead& left, const RoleAssignmentDetailedRead& right);
+std::ostream& operator<<(std::ostream& out, const RoleAssignmentDetailedRead& value);
+struct RoleAssignmentRead {
+  Timestamp created_at{};
+  std::string environment_id{};
+  std::string id{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::optional<std::string> resource_instance{};
+  std::optional<std::string> resource_instance_id{};
+  std::string role{};
+  std::string role_id{};
+  std::optional<std::string> tenant{};
+  std::string tenant_id{};
+  std::string user{};
+  std::string user_id{};
+};
+bool operator==(const RoleAssignmentRead& left, const RoleAssignmentRead& right);
+bool operator!=(const RoleAssignmentRead& left, const RoleAssignmentRead& right);
+std::ostream& operator<<(std::ostream& out, const RoleAssignmentRead& value);
+struct RoleAssignmentRemove {
+  RoleAssignmentRemove(std::string role_value, std::string user_value, std::string tenant_value)
+      : role(std::move(role_value)),
+        user(std::move(user_value)),
+        tenant(std::move(tenant_value)) {}
+  std::string role;
+  std::string user;
+  std::string tenant;
+  Field<std::string> resource_instance{};
+};
+bool operator==(const RoleAssignmentRemove& left, const RoleAssignmentRemove& right);
+bool operator!=(const RoleAssignmentRemove& left, const RoleAssignmentRemove& right);
+std::ostream& operator<<(std::ostream& out, const RoleAssignmentRemove& value);
+struct RoleCreate {
+  RoleCreate(std::string key_value, std::string name_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)) {}
+  std::string key;
+  std::string name;
+  Field<JsonObject> attributes{};
+  Field<std::string> description{};
+  Field<std::vector<std::string>> extended_roles{};
+  Field<DerivedRoleBlockEdit> granted_to{};
+  Field<std::vector<std::string>> permissions{};
+};
+bool operator==(const RoleCreate& left, const RoleCreate& right);
+bool operator!=(const RoleCreate& left, const RoleCreate& right);
+std::ostream& operator<<(std::ostream& out, const RoleCreate& value);
+struct RoleCreateBulk {
+  RoleCreateBulk(std::string key_value, std::string name_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)) {}
+  std::string key;
+  std::string name;
+  Field<JsonObject> attributes{};
+  Field<std::string> description{};
+  Field<std::vector<std::string>> extended_roles{};
+  Field<DerivedRoleBlockEdit> granted_to{};
+  Field<std::vector<std::string>> permissions{};
+  Field<std::string> resource{};
+};
+bool operator==(const RoleCreateBulk& left, const RoleCreateBulk& right);
+bool operator!=(const RoleCreateBulk& left, const RoleCreateBulk& right);
+std::ostream& operator<<(std::ostream& out, const RoleCreateBulk& value);
+struct RoleCreateBulkOperationResult {
+  std::vector<std::string> created{};
+  std::vector<std::string> updated{};
+};
+bool operator==(const RoleCreateBulkOperationResult& left,
+                const RoleCreateBulkOperationResult& right);
+bool operator!=(const RoleCreateBulkOperationResult& left,
+                const RoleCreateBulkOperationResult& right);
+std::ostream& operator<<(std::ostream& out, const RoleCreateBulkOperationResult& value);
+struct RoleRead {
+  std::optional<JsonObject> attributes{};
+  Timestamp created_at{};
+  std::optional<std::string> description{};
+  std::string environment_id{};
+  std::optional<std::vector<std::string>> extended_roles{};
+  std::optional<DerivedRoleBlockRead> granted_to{};
+  std::string id{};
+  std::string key{};
+  std::string name{};
+  std::string organization_id{};
+  std::optional<std::vector<std::string>> permissions{};
+  std::string project_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const RoleRead& left, const RoleRead& right);
+bool operator!=(const RoleRead& left, const RoleRead& right);
+std::ostream& operator<<(std::ostream& out, const RoleRead& value);
+struct RoleUpdate {
+  ClearableField<JsonObject> attributes{};
+  ClearableField<std::string> description{};
+  Field<std::vector<std::string>> extended_roles{};
+  ClearableField<DerivedRoleBlockEdit> granted_to{};
+  Field<std::string> name{};
+  Field<std::vector<std::string>> permissions{};
+};
+bool operator==(const RoleUpdate& left, const RoleUpdate& right);
+bool operator!=(const RoleUpdate& left, const RoleUpdate& right);
+std::ostream& operator<<(std::ostream& out, const RoleUpdate& value);
+struct TaskResultEnvironmentRead {
+  std::optional<ErrorDetails> error{};
+  std::optional<EnvironmentRead> result{};
+  TaskStatus status{""};
+  std::string task_id{};
+};
+bool operator==(const TaskResultEnvironmentRead& left, const TaskResultEnvironmentRead& right);
+bool operator!=(const TaskResultEnvironmentRead& left, const TaskResultEnvironmentRead& right);
+std::ostream& operator<<(std::ostream& out, const TaskResultEnvironmentRead& value);
+struct TaskResultPolicyGuardScopeRead {
+  std::optional<ErrorDetails> error{};
+  std::optional<PolicyGuardScopeRead> result{};
+  TaskStatus status{""};
+  std::string task_id{};
+};
+bool operator==(const TaskResultPolicyGuardScopeRead& left,
+                const TaskResultPolicyGuardScopeRead& right);
+bool operator!=(const TaskResultPolicyGuardScopeRead& left,
+                const TaskResultPolicyGuardScopeRead& right);
+std::ostream& operator<<(std::ostream& out, const TaskResultPolicyGuardScopeRead& value);
+struct TenantCreate {
+  TenantCreate(std::string key_value, std::string name_value)
+      : key(std::move(key_value)),
+        name(std::move(name_value)) {}
+  std::string key;
+  std::string name;
+  Field<JsonObject> attributes{};
+  Field<std::string> description{};
+};
+bool operator==(const TenantCreate& left, const TenantCreate& right);
+bool operator!=(const TenantCreate& left, const TenantCreate& right);
+std::ostream& operator<<(std::ostream& out, const TenantCreate& value);
+struct TenantRead {
+  JsonObject attributes{};
+  Timestamp created_at{};
+  std::optional<std::string> description{};
+  std::string environment_id{};
+  std::string id{};
+  std::string key{};
+  Timestamp last_action_at{};
+  std::string name{};
+  std::string organization_id{};
+  std::string project_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const TenantRead& left, const TenantRead& right);
+bool operator!=(const TenantRead& left, const TenantRead& right);
+std::ostream& operator<<(std::ostream& out, const TenantRead& value);
+struct TenantUpdate {
+  ClearableField<JsonObject> attributes{};
+  ClearableField<std::string> description{};
+  Field<std::string> name{};
+};
+bool operator==(const TenantUpdate& left, const TenantUpdate& right);
+bool operator!=(const TenantUpdate& left, const TenantUpdate& right);
+std::ostream& operator<<(std::ostream& out, const TenantUpdate& value);
+struct UserRoleCreate {
+  explicit UserRoleCreate(std::string role_value) : role(std::move(role_value)) {}
+  std::string role;
+  Field<std::string> resource_instance{};
+  Field<std::string> tenant{};
+};
+bool operator==(const UserRoleCreate& left, const UserRoleCreate& right);
+bool operator!=(const UserRoleCreate& left, const UserRoleCreate& right);
+std::ostream& operator<<(std::ostream& out, const UserRoleCreate& value);
+struct UserCreate {
+  explicit UserCreate(std::string key_value) : key(std::move(key_value)) {}
+  std::string key;
+  Field<JsonObject> attributes{};
+  Field<std::string> email{};
+  Field<std::string> first_name{};
+  Field<std::string> last_name{};
+  Field<std::vector<UserRoleCreate>> role_assignments{};
+};
+bool operator==(const UserCreate& left, const UserCreate& right);
+bool operator!=(const UserCreate& left, const UserCreate& right);
+std::ostream& operator<<(std::ostream& out, const UserCreate& value);
+struct UserResourceInstanceRole {
+  std::string resource{};
+  std::string resource_instance{};
+  std::string role{};
+};
+bool operator==(const UserResourceInstanceRole& left, const UserResourceInstanceRole& right);
+bool operator!=(const UserResourceInstanceRole& left, const UserResourceInstanceRole& right);
+std::ostream& operator<<(std::ostream& out, const UserResourceInstanceRole& value);
+struct UserInTenant {
+  std::vector<UserResourceInstanceRole> resource_instance_roles{};
+  std::vector<std::string> roles{};
+  UserStatus status{""};
+  std::string tenant{};
+};
+bool operator==(const UserInTenant& left, const UserInTenant& right);
+bool operator!=(const UserInTenant& left, const UserInTenant& right);
+std::ostream& operator<<(std::ostream& out, const UserInTenant& value);
+struct UserInviteApprove {
+  UserInviteApprove(std::string email_value, std::string key_value)
+      : email(std::move(email_value)),
+        key(std::move(key_value)) {}
+  std::string email;
+  std::string key;
+  Field<JsonObject> attributes{};
+};
+bool operator==(const UserInviteApprove& left, const UserInviteApprove& right);
+bool operator!=(const UserInviteApprove& left, const UserInviteApprove& right);
+std::ostream& operator<<(std::ostream& out, const UserInviteApprove& value);
+struct UserInviteCreate {
+  UserInviteCreate(std::string email_value, std::string role_id_value, std::string tenant_id_value,
+                   UserInviteStatus status_value)
+      : email(std::move(email_value)),
+        role_id(std::move(role_id_value)),
+        tenant_id(std::move(tenant_id_value)),
+        status(std::move(status_value)) {}
+  std::string email;
+  std::string role_id;
+  std::string tenant_id;
+  UserInviteStatus status;
+  Field<std::string> first_name{};
+  Field<std::string> key{};
+  Field<std::string> last_name{};
+  Field<std::string> resource_instance_id{};
+};
+bool operator==(const UserInviteCreate& left, const UserInviteCreate& right);
+bool operator!=(const UserInviteCreate& left, const UserInviteCreate& right);
+std::ostream& operator<<(std::ostream& out, const UserInviteCreate& value);
+struct UserInviteRead {
+  Timestamp created_at{};
+  std::string email{};
+  std::string environment_id{};
+  std::optional<std::string> first_name{};
+  std::string id{};
+  std::optional<std::string> key{};
+  std::optional<std::string> last_name{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::optional<std::string> resource_instance_id{};
+  std::string role_id{};
+  UserInviteStatus status{""};
+  std::string tenant_id{};
+  Timestamp updated_at{};
+};
+bool operator==(const UserInviteRead& left, const UserInviteRead& right);
+bool operator!=(const UserInviteRead& left, const UserInviteRead& right);
+std::ostream& operator<<(std::ostream& out, const UserInviteRead& value);
+struct UserInviteUpdate {
+  UserInviteUpdate(std::string email_value, std::string role_id_value, std::string tenant_id_value,
+                   UserInviteStatus status_value)
+      : email(std::move(email_value)),
+        role_id(std::move(role_id_value)),
+        tenant_id(std::move(tenant_id_value)),
+        status(std::move(status_value)) {}
+  std::string email;
+  std::string role_id;
+  std::string tenant_id;
+  UserInviteStatus status;
+  ClearableField<std::string> first_name{};
+  ClearableField<std::string> key{};
+  ClearableField<std::string> last_name{};
+  ClearableField<std::string> resource_instance_id{};
+};
+bool operator==(const UserInviteUpdate& left, const UserInviteUpdate& right);
+bool operator!=(const UserInviteUpdate& left, const UserInviteUpdate& right);
+std::ostream& operator<<(std::ostream& out, const UserInviteUpdate& value);
+struct UserRole {
+  std::string role{};
+  std::string tenant{};
+};
+bool operator==(const UserRole& left, const UserRole& right);
+bool operator!=(const UserRole& left, const UserRole& right);
+std::ostream& operator<<(std::ostream& out, const UserRole& value);
+struct UserRead {
+  std::vector<UserInTenant> associated_tenants{};
+  JsonObject attributes{};
+  Timestamp created_at{};
+  std::optional<std::string> email{};
+  std::string environment_id{};
+  std::optional<std::string> first_name{};
+  std::string id{};
+  std::string key{};
+  std::optional<std::string> last_name{};
+  std::string organization_id{};
+  std::string project_id{};
+  std::vector<UserRole> roles{};
+  Timestamp updated_at{};
+};
+bool operator==(const UserRead& left, const UserRead& right);
+bool operator!=(const UserRead& left, const UserRead& right);
+std::ostream& operator<<(std::ostream& out, const UserRead& value);
+struct UserRoleRemove {
+  UserRoleRemove(std::string role_value, std::string tenant_value)
+      : role(std::move(role_value)),
+        tenant(std::move(tenant_value)) {}
+  std::string role;
+  std::string tenant;
+  Field<std::string> resource_instance{};
+};
+bool operator==(const UserRoleRemove& left, const UserRoleRemove& right);
+bool operator!=(const UserRoleRemove& left, const UserRoleRemove& right);
+std::ostream& operator<<(std::ostream& out, const UserRoleRemove& value);
+struct UserUpdate {
+  ClearableField<JsonObject> attributes{};
+  ClearableField<std::string> email{};
+  ClearableField<std::string> first_name{};
+  ClearableField<std::string> last_name{};
+};
+bool operator==(const UserUpdate& left, const UserUpdate& right);
+bool operator!=(const UserUpdate& left, const UserUpdate& right);
+std::ostream& operator<<(std::ostream& out, const UserUpdate& value);
+}
+#endif
+
+==> permit/models.h <==
+#ifndef PERMIT_MODELS_H
+#define PERMIT_MODELS_H
+#include <permit/models/enums.h>
+#include <permit/models/objects.h>
+#include <permit/proxy_config_secret.h>
+#endif
+
+==> permit/page.h <==
+#ifndef PERMIT_PAGE_H
+#define PERMIT_PAGE_H
+#include <climits>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+namespace permit {
+struct ListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+};
+template <class T>
+struct Page {
+  std::vector<T> items;
+  std::optional<std::int64_t> total_count{};
+  std::optional<std::int64_t> page_count{};
+};
+template <class T>
+class Paged {
+ public:
+  class iterator {
+   public:
+    using iterator_category = std::input_iterator_tag;
+    using value_type = T;
+    using difference_type = std::ptrdiff_t;
+    using pointer = const T*;
+    using reference = const T&;
+    iterator() = default;
+    reference operator*() const { return state_->items[state_->index]; }
+    pointer operator->() const { return &**this; }
+    iterator& operator++() {
+      if (state_->index + 1 < state_->items.size()) {
+        ++state_->index;
+      } else {
+        load();
+      }
+      return *this;
+    }
+    void operator++(int) { ++*this; }
+    friend bool operator==(const iterator& left, const iterator& right) {
+      return left.state_ == right.state_;
+    }
+    friend bool operator!=(const iterator& left, const iterator& right) { return !(left == right); }
+   private:
+    friend class Paged;
+    struct State {
+      std::function<Page<T>(int)> read;
+      std::int64_t next_page = 1;
+      std::vector<T> items{};
+      std::size_t index = 0;
+      int repeated = 0;
+    };
+    explicit iterator(std::shared_ptr<State> state) : state_(std::move(state)) { load(); }
+    void load() {
+      while (state_->repeated < 2 && state_->next_page <= INT_MAX) {
+        std::vector<T> items = state_->read(static_cast<int>(state_->next_page)).items;
+        ++state_->next_page;
+        if (items.empty()) break;
+        if (items == state_->items) {
+          ++state_->repeated;
+          continue;
+        }
+        state_->items = std::move(items);
+        state_->index = 0;
+        state_->repeated = 0;
+        return;
+      }
+      state_.reset();
+    }
+    std::shared_ptr<State> state_;
+  };
+  using const_iterator = iterator;
+  Paged(std::function<Page<T>(int)> read, int first_page)
+      : read_(std::move(read)), first_page_(first_page) {}
+  [[nodiscard]] iterator begin() const {
+    return iterator(
+        std::make_shared<typename iterator::State>(typename iterator::State{read_, first_page_}));
+  }
+  [[nodiscard]] iterator end() const { return iterator(); }
+ private:
+  std::function<Page<T>(int)> read_;
+  int first_page_;
+};
+}
+#endif
+
+==> permit/permit.h <==
+#ifndef PERMIT_PERMIT_H
+#define PERMIT_PERMIT_H
+#include <permit/auth_zen.h>
+#include <permit/checks.h>
+#include <permit/client.h>
+#include <permit/client_options.h>
+#include <permit/errors.h>
+#include <permit/models.h>
+#include <permit/page.h>
+#include <permit/services/access_requests.h>
+#include <permit/services/api_keys.h>
+#include <permit/services/audit_logs.h>
+#include <permit/services/auth_zen.h>
+#include <permit/services/condition_set_rules.h>
+#include <permit/services/condition_sets.h>
+#include <permit/services/elements.h>
+#include <permit/services/elements_configs.h>
+#include <permit/services/environments.h>
+#include <permit/services/groups.h>
+#include <permit/services/pdps.h>
+#include <permit/services/policy_guards.h>
+#include <permit/services/projects.h>
+#include <permit/services/proxy_configs.h>
+#include <permit/services/relationship_tuples.h>
+#include <permit/services/resource_action_groups.h>
+#include <permit/services/resource_actions.h>
+#include <permit/services/resource_attributes.h>
+#include <permit/services/resource_instances.h>
+#include <permit/services/resource_relations.h>
+#include <permit/services/resource_roles.h>
+#include <permit/services/resources.h>
+#include <permit/services/role_assignments.h>
+#include <permit/services/roles.h>
+#include <permit/services/tenants.h>
+#include <permit/services/user_attributes.h>
+#include <permit/services/user_invites.h>
+#include <permit/services/users.h>
+#include <permit/version.h>
+#endif
+
+==> permit/proxy_config_secret.h <==
+#ifndef PERMIT_PROXY_CONFIG_SECRET_H
+#define PERMIT_PROXY_CONFIG_SECRET_H
+#include <map>
+#include <optional>
+#include <string>
+#include <permit/models/enums.h>
+#include <permit/secret.h>
+namespace permit {
+class ProxyConfigSecret {
+ public:
+  [[nodiscard]] static ProxyConfigSecret bearer(std::string token);
+  [[nodiscard]] static ProxyConfigSecret basic(const std::string& username,
+                                               const std::string& password);
+  [[nodiscard]] static ProxyConfigSecret headers(std::map<std::string, std::string> headers);
+  [[nodiscard]] static ProxyConfigSecret stored(std::string text);
+  [[nodiscard]] const std::optional<Secret>& text() const noexcept { return text_; }
+  [[nodiscard]] const std::optional<std::map<std::string, Secret>>& header_values() const noexcept {
+    return headers_;
+  }
+  [[nodiscard]] const std::optional<AuthMechanism>& mechanism() const noexcept {
+    return mechanism_;
+  }
+  friend bool operator==(const ProxyConfigSecret& left, const ProxyConfigSecret& right) {
+    return left.text_ == right.text_ && left.headers_ == right.headers_;
+  }
+  friend bool operator!=(const ProxyConfigSecret& left, const ProxyConfigSecret& right) {
+    return !(left == right);
+  }
+ private:
+  ProxyConfigSecret() = default;
+  std::optional<Secret> text_{};
+  std::optional<std::map<std::string, Secret>> headers_{};
+  std::optional<AuthMechanism> mechanism_{};
+};
+}
+#endif
+
+==> permit/secret.h <==
+#ifndef PERMIT_SECRET_H
+#define PERMIT_SECRET_H
+#include <string>
+#include <utility>
+namespace permit {
+class Secret {
+ public:
+  explicit Secret(std::string value) : value_(std::move(value)) {}
+  [[nodiscard]] const std::string& reveal() const noexcept { return value_; }
+  friend bool operator==(const Secret& left, const Secret& right) {
+    return left.value_ == right.value_;
+  }
+  friend bool operator!=(const Secret& left, const Secret& right) { return !(left == right); }
+ private:
+  std::string value_;
+};
+}
+#endif
+
+==> permit/services/access_requests.h <==
+#ifndef PERMIT_SERVICES_ACCESS_REQUESTS_H
+#define PERMIT_SERVICES_ACCESS_REQUESTS_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct AccessRequestListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<RequestStatus> status{};
+  std::optional<std::string> role{};
+  std::optional<std::string> resource{};
+  std::optional<std::string> resource_instance{};
+};
+class AccessRequestsService {
+ public:
+  [[nodiscard]] Page<AccessRequestListItem> list(
+      std::string_view config, std::string_view user, std::string_view tenant,
+      const AccessRequestListOptions& options = {}) const;
+  [[nodiscard]] Paged<AccessRequestListItem> all(
+      std::string_view config, std::string_view user, std::string_view tenant,
+      const AccessRequestListOptions& options = {}) const;
+  [[nodiscard]] AccessRequestRead get(std::string_view config, std::string_view user,
+                                      std::string_view tenant, std::string_view request) const;
+  AccessRequestRead create(std::string_view config, std::string_view user, std::string_view tenant,
+                           const AccessRequestUserCreate& request) const;
+  AccessRequestRead approve(std::string_view config, std::string_view user, std::string_view tenant,
+                            std::string_view request, const AccessRequestReview& review) const;
+  AccessRequestRead deny(std::string_view config, std::string_view user, std::string_view tenant,
+                         std::string_view request, const AccessRequestReviewDeny& review) const;
+  AccessRequestRead cancel(std::string_view config, std::string_view user, std::string_view tenant,
+                           std::string_view request) const;
+  AccessRequestRead update_reviewer(std::string_view config, std::string_view user,
+                                    std::string_view tenant, std::string_view request,
+                                    const AccessRequestReview& review) const;
+ private:
+  friend class Client;
+  explicit AccessRequestsService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/api_keys.h <==
+#ifndef PERMIT_SERVICES_API_KEYS_H
+#define PERMIT_SERVICES_API_KEYS_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct ApiKeyListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<ApiKeyObjectType> object_type{};
+  std::optional<std::string> project_id{};
+};
+class ApiKeysService {
+ public:
+  [[nodiscard]] Page<ApiKeyRead> list(const ApiKeyListOptions& options = {}) const;
+  [[nodiscard]] Paged<ApiKeyRead> all(const ApiKeyListOptions& options = {}) const;
+  [[nodiscard]] ApiKeyRead get(std::string_view api_key_id) const;
+  [[nodiscard]] ApiKeyRead get_environment_key(std::string_view project,
+                                               std::string_view environment) const;
+  ApiKeyRead create(const ApiKeyCreate& api_key) const;
+  void remove(std::string_view api_key_id) const;
+  ApiKeyRead rotate_secret(std::string_view api_key_id) const;
+ private:
+  friend class Client;
+  explicit ApiKeysService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/audit_logs.h <==
+#ifndef PERMIT_SERVICES_AUDIT_LOGS_H
+#define PERMIT_SERVICES_AUDIT_LOGS_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <permit/models.h>
+#include <permit/page.h>
+#include <permit/timestamp.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct AuditLogListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::vector<std::string>> users{};
+  std::optional<std::string> action{};
+  std::optional<std::vector<std::string>> resources{};
+  std::optional<std::string> tenant{};
+  std::optional<bool> decision{};
+  std::optional<Timestamp> from{};
+  std::optional<Timestamp> to{};
+  std::optional<std::string> pdp_id{};
+  std::optional<AuditLogQueryType> query_type{};
+};
+class AuditLogsService {
+ public:
+  [[nodiscard]] Page<AuditLogRead> list(const AuditLogListOptions& options = {}) const;
+  [[nodiscard]] Paged<AuditLogRead> all(const AuditLogListOptions& options = {}) const;
+  [[nodiscard]] AuditLogDetailedRead get(std::string_view audit_log_id) const;
+ private:
+  friend class Client;
+  explicit AuditLogsService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/auth_zen.h <==
+#ifndef PERMIT_SERVICES_AUTH_ZEN_H
+#define PERMIT_SERVICES_AUTH_ZEN_H
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <permit/auth_zen.h>
+#include <permit/json.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class AuthZenService {
+ public:
+  [[nodiscard]] AuthZenDecision evaluation(const AuthZenEvaluation& evaluation) const;
+  [[nodiscard]] std::vector<AuthZenDecision> evaluations(
+      const std::vector<AuthZenEvaluation>& evaluations) const;
+  [[nodiscard]] AuthZenMetadata metadata() const;
+  [[nodiscard]] std::vector<std::string> search_actions(const AuthZenSubject& subject,
+                                                        const AuthZenResource& resource,
+                                                        const JsonObject& context = {}) const;
+  [[nodiscard]] std::vector<AuthZenResource> search_resources(const AuthZenSubject& subject,
+                                                              std::string_view action,
+                                                              std::string_view resource_type,
+                                                              const JsonObject& context = {}) const;
+  [[nodiscard]] std::vector<AuthZenSubject> search_subjects(std::string_view subject_type,
+                                                            std::string_view action,
+                                                            const AuthZenResource& resource,
+                                                            const JsonObject& context = {}) const;
+ private:
+  friend class Client;
+  AuthZenService(std::shared_ptr<const detail::Caller> api, JsonObject context)
+      : api_(std::move(api)), context_(std::move(context)) {}
+  std::shared_ptr<const detail::Caller> api_;
+  JsonObject context_;
+};
+}
+#endif
+
+==> permit/services/condition_set_rules.h <==
+#ifndef PERMIT_SERVICES_CONDITION_SET_RULES_H
+#define PERMIT_SERVICES_CONDITION_SET_RULES_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct ConditionSetRuleListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> user_set{};
+  std::optional<std::string> permission{};
+  std::optional<std::string> resource_set{};
+};
+class ConditionSetRulesService {
+ public:
+  [[nodiscard]] Page<ConditionSetRuleRead> list(
+      const ConditionSetRuleListOptions& options = {}) const;
+  [[nodiscard]] Paged<ConditionSetRuleRead> all(
+      const ConditionSetRuleListOptions& options = {}) const;
+  std::vector<ConditionSetRuleRead> create(const ConditionSetRuleCreate& rule) const;
+  void remove(const ConditionSetRuleRemove& rule) const;
+ private:
+  friend class Client;
+  explicit ConditionSetRulesService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/condition_sets.h <==
+#ifndef PERMIT_SERVICES_CONDITION_SETS_H
+#define PERMIT_SERVICES_CONDITION_SETS_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct ConditionSetListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<ConditionSetType> type{};
+  std::optional<std::string> search{};
+  bool include_total_count = false;
+};
+class ConditionSetsService {
+ public:
+  [[nodiscard]] Page<ConditionSetRead> list(const ConditionSetListOptions& options = {}) const;
+  [[nodiscard]] Paged<ConditionSetRead> all(const ConditionSetListOptions& options = {}) const;
+  [[nodiscard]] ConditionSetRead get(std::string_view condition_set) const;
+  ConditionSetRead create(const ConditionSetCreate& condition_set) const;
+  ConditionSetRead update(std::string_view condition_set, const ConditionSetUpdate& changes) const;
+  void remove(std::string_view condition_set) const;
+  [[nodiscard]] std::vector<ConditionSetRead> ancestors(std::string_view condition_set) const;
+  [[nodiscard]] std::vector<ConditionSetRead> descendants(std::string_view condition_set) const;
+ private:
+  friend class Client;
+  explicit ConditionSetsService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/elements.h <==
+#ifndef PERMIT_SERVICES_ELEMENTS_H
+#define PERMIT_SERVICES_ELEMENTS_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+#include <permit/secret.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct ElementsAccessRequestListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<RequestStatus> status{};
+  std::optional<std::string> tenant{};
+  std::optional<std::string> role{};
+  std::optional<std::string> resource{};
+  std::optional<std::string> resource_instance{};
+};
+struct OperationApprovalListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<RequestStatus> status{};
+  std::optional<std::string> resource{};
+  std::optional<std::string> resource_instance{};
+};
+class ElementsService {
+ public:
+  ElementsLogin login_as(std::string_view user, std::string_view tenant) const;
+  [[nodiscard]] Page<AccessRequestListItem> list_access_requests(
+      std::string_view config, const Secret& elements_token,
+      const ElementsAccessRequestListOptions& options = {}) const;
+  [[nodiscard]] Paged<AccessRequestListItem> all_access_requests(
+      std::string_view config, const Secret& elements_token,
+      const ElementsAccessRequestListOptions& options = {}) const;
+  [[nodiscard]] AccessRequestRead get_access_request(std::string_view config,
+                                                     const Secret& elements_token,
+                                                     std::string_view request) const;
+  AccessRequestRead create_access_request(std::string_view config, const Secret& elements_token,
+                                          const AccessRequestUserCreate& request) const;
+  AccessRequestRead approve_access_request(std::string_view config, const Secret& elements_token,
+                                           std::string_view request,
+                                           const AccessRequestReview& review) const;
+  AccessRequestRead deny_access_request(std::string_view config, const Secret& elements_token,
+                                        std::string_view request,
+                                        const AccessRequestReviewDeny& review) const;
+  AccessRequestRead cancel_access_request(std::string_view config, const Secret& elements_token,
+                                          std::string_view request) const;
+  AccessRequestRead update_access_request_reviewer(std::string_view config,
+                                                   const Secret& elements_token,
+                                                   std::string_view request,
+                                                   const AccessRequestReview& review) const;
+  [[nodiscard]] Page<OperationApprovalListItem> list_operation_approvals(
+      std::string_view config, const Secret& elements_token,
+      const OperationApprovalListOptions& options = {}) const;
+  [[nodiscard]] OperationApprovalRead get_operation_approval(std::string_view config,
+                                                             const Secret& elements_token,
+                                                             std::string_view approval) const;
+  OperationApprovalRead create_operation_approval(
+      std::string_view config, const Secret& elements_token,
+      const OperationApprovalUserCreate& approval) const;
+  OperationApprovalRead approve_operation_approval(std::string_view config,
+                                                   const Secret& elements_token,
+                                                   std::string_view approval,
+                                                   const OperationApprovalReview& review) const;
+  OperationApprovalRead deny_operation_approval(std::string_view config,
+                                                const Secret& elements_token,
+                                                std::string_view approval,
+                                                const OperationApprovalReview& review) const;
+  OperationApprovalRead cancel_operation_approval(std::string_view config,
+                                                  const Secret& elements_token,
+                                                  std::string_view approval) const;
+  OperationApprovalRead update_operation_approval_reviewer(
+      std::string_view config, const Secret& elements_token, std::string_view approval,
+      const OperationApprovalReview& review) const;
+ private:
+  friend class Client;
+  explicit ElementsService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/elements_configs.h <==
+#ifndef PERMIT_SERVICES_ELEMENTS_CONFIGS_H
+#define PERMIT_SERVICES_ELEMENTS_CONFIGS_H
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class ElementsConfigsService {
+ public:
+  [[nodiscard]] Page<ElementsConfigRead> list(const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<ElementsConfigRead> all(const ListOptions& options = {}) const;
+  [[nodiscard]] ElementsConfigRead get(std::string_view config) const;
+  ElementsConfigRead create(const ElementsConfigCreate& config) const;
+  ElementsConfigRead update(std::string_view config, const ElementsConfigUpdate& changes) const;
+  void remove(std::string_view config) const;
+ private:
+  friend class Client;
+  explicit ElementsConfigsService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/environments.h <==
+#ifndef PERMIT_SERVICES_ENVIRONMENTS_H
+#define PERMIT_SERVICES_ENVIRONMENTS_H
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class EnvironmentsService {
+ public:
+  [[nodiscard]] Page<EnvironmentRead> list(std::string_view project,
+                                           const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<EnvironmentRead> all(std::string_view project,
+                                           const ListOptions& options = {}) const;
+  [[nodiscard]] EnvironmentRead get(std::string_view project, std::string_view environment) const;
+  EnvironmentRead create(std::string_view project, const EnvironmentCreate& environment) const;
+  EnvironmentRead update(std::string_view project, std::string_view environment,
+                         const EnvironmentUpdate& changes) const;
+  void remove(std::string_view project, std::string_view environment) const;
+  [[nodiscard]] EnvironmentWithStatistics stats(std::string_view project,
+                                                std::string_view environment) const;
+  EnvironmentRead copy(std::string_view project, std::string_view environment,
+                       const EnvironmentCopy& copy) const;
+  TaskResultEnvironmentRead start_copy(
+      std::string_view project, std::string_view environment, const EnvironmentCopy& copy,
+      std::optional<std::chrono::milliseconds> wait = std::nullopt) const;
+  [[nodiscard]] TaskResultEnvironmentRead get_copy_result(
+      std::string_view project, std::string_view environment, std::string_view task_id,
+      std::optional<std::chrono::milliseconds> wait = std::nullopt) const;
+ private:
+  friend class Client;
+  explicit EnvironmentsService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/groups.h <==
+#ifndef PERMIT_SERVICES_GROUPS_H
+#define PERMIT_SERVICES_GROUPS_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct GroupListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> tenant{};
+  std::optional<std::string> resource{};
+  std::optional<std::string> search{};
+};
+class GroupsService {
+ public:
+  [[nodiscard]] Page<GroupRead> list(const GroupListOptions& options = {}) const;
+  [[nodiscard]] Paged<GroupRead> all(const GroupListOptions& options = {}) const;
+  [[nodiscard]] GroupRead get(std::string_view group) const;
+  GroupWithMembers create(const GroupCreate& group) const;
+  void remove(std::string_view group) const;
+  GroupWithMembers assign_user_to_group(std::string_view user, std::string_view group,
+                                        const GroupAssignUser& assignment) const;
+  void remove_user_from_group(std::string_view user, std::string_view group,
+                              const GroupAssignUser& assignment) const;
+  [[nodiscard]] Page<GroupUserRead> list_users(std::string_view group,
+                                               const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<GroupUserRead> all_users(std::string_view group,
+                                               const ListOptions& options = {}) const;
+  GroupWithMembers assign_role_to_group(std::string_view group, const GroupAddRole& role) const;
+  void remove_role_from_group(std::string_view group, const GroupAddRole& role) const;
+  [[nodiscard]] Page<GroupRoleRead> list_roles(std::string_view group,
+                                               const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<GroupRoleRead> all_roles(std::string_view group,
+                                               const ListOptions& options = {}) const;
+  GroupWithMembers join_group(std::string_view member, const GroupAssignment& group) const;
+  void leave_group(std::string_view member, const GroupAssignment& group) const;
+  [[nodiscard]] Page<GroupRead> list_children(std::string_view group,
+                                              const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<GroupRead> all_children(std::string_view group,
+                                              const ListOptions& options = {}) const;
+  [[nodiscard]] Page<GroupRead> list_parents(std::string_view group,
+                                             const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<GroupRead> all_parents(std::string_view group,
+                                             const ListOptions& options = {}) const;
+ private:
+  friend class Client;
+  explicit GroupsService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/pdps.h <==
+#ifndef PERMIT_SERVICES_PDPS_H
+#define PERMIT_SERVICES_PDPS_H
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class PdpsService {
+ public:
+  [[nodiscard]] Page<PdpConfigRead> list(const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<PdpConfigRead> all(const ListOptions& options = {}) const;
+  PdpDataRefreshResponse refresh(const PdpDataRefreshRequest& request) const;
+  PdpDataRefreshResponse refresh_pdp(std::string_view pdp_id,
+                                     const PdpDataRefreshRequest& request) const;
+ private:
+  friend class Client;
+  explicit PdpsService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/policy_guards.h <==
+#ifndef PERMIT_SERVICES_POLICY_GUARDS_H
+#define PERMIT_SERVICES_POLICY_GUARDS_H
+#include <chrono>
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class PolicyGuardsService {
+ public:
+  [[nodiscard]] Page<PolicyGuardScopeRead> list_scopes(const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<PolicyGuardScopeRead> all_scopes(const ListOptions& options = {}) const;
+  [[nodiscard]] PolicyGuardScopeRead get_scope(std::string_view scope) const;
+  PolicyGuardScopeRead create_scope(const PolicyGuardScopeCreate& scope) const;
+  void delete_scope(std::string_view scope) const;
+  TaskResultPolicyGuardScopeRead associate_project(std::string_view scope,
+                                                   const PolicyGuardScopeAssociate& project,
+                                                   std::chrono::milliseconds wait) const;
+  void disassociate_project(std::string_view scope, const PolicyGuardScopeAssociate& project) const;
+  [[nodiscard]] Page<PolicyGuardRuleRead> list_rules(std::string_view scope,
+                                                     const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<PolicyGuardRuleRead> all_rules(std::string_view scope,
+                                                     const ListOptions& options = {}) const;
+  TaskResultPolicyGuardScopeRead create_rule(std::string_view scope,
+                                             const PolicyGuardRuleCreate& rule,
+                                             std::chrono::milliseconds wait) const;
+  void delete_rule(std::string_view scope, const PolicyGuardRuleItem& rule) const;
+ private:
+  friend class Client;
+  explicit PolicyGuardsService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/projects.h <==
+#ifndef PERMIT_SERVICES_PROJECTS_H
+#define PERMIT_SERVICES_PROJECTS_H
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class ProjectsService {
+ public:
+  [[nodiscard]] Page<ProjectRead> list(const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<ProjectRead> all(const ListOptions& options = {}) const;
+  [[nodiscard]] ProjectRead get(std::string_view project) const;
+  ProjectRead create(const ProjectCreate& project) const;
+  ProjectRead update(std::string_view project, const ProjectUpdate& changes) const;
+  void remove(std::string_view project) const;
+ private:
+  friend class Client;
+  explicit ProjectsService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/proxy_configs.h <==
+#ifndef PERMIT_SERVICES_PROXY_CONFIGS_H
+#define PERMIT_SERVICES_PROXY_CONFIGS_H
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class ProxyConfigsService {
+ public:
+  [[nodiscard]] Page<ProxyConfigRead> list(const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<ProxyConfigRead> all(const ListOptions& options = {}) const;
+  [[nodiscard]] ProxyConfigRead get(std::string_view proxy_config) const;
+  ProxyConfigRead create(const ProxyConfigCreate& proxy_config) const;
+  ProxyConfigRead update(std::string_view proxy_config, const ProxyConfigUpdate& changes) const;
+  void remove(std::string_view proxy_config) const;
+ private:
+  friend class Client;
+  explicit ProxyConfigsService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/relationship_tuples.h <==
+#ifndef PERMIT_SERVICES_RELATIONSHIP_TUPLES_H
+#define PERMIT_SERVICES_RELATIONSHIP_TUPLES_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+#include <permit/client_options.h>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct RelationshipTupleListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> object_key{};
+  std::optional<std::string> object_type{};
+  std::optional<std::string> relation{};
+  std::optional<std::string> subject{};
+  std::optional<std::string> subject_type{};
+  std::optional<std::string> tenant{};
+};
+class RelationshipTuplesService {
+ public:
+  [[nodiscard]] Page<RelationshipTupleRead> list(
+      const RelationshipTupleListOptions& options = {}) const;
+  [[nodiscard]] Paged<RelationshipTupleRead> all(
+      const RelationshipTupleListOptions& options = {}) const;
+  [[nodiscard]] Page<RelationshipTupleDetailedRead> list_detailed(
+      const RelationshipTupleListOptions& options = {}) const;
+  [[nodiscard]] Paged<RelationshipTupleDetailedRead> all_detailed(
+      const RelationshipTupleListOptions& options = {}) const;
+  RelationshipTupleRead create(const RelationshipTupleCreate& tuple) const;
+  void remove(const RelationshipTupleDelete& tuple) const;
+  void bulk_create(const std::vector<RelationshipTupleCreate>& tuples) const;
+  void bulk_delete(const std::vector<RelationshipTupleDelete>& tuples) const;
+  [[nodiscard]] RelationshipTuplesService wait_for_sync(const SyncWait& wait) const;
+ private:
+  friend class Client;
+  explicit RelationshipTuplesService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/resource_action_groups.h <==
+#ifndef PERMIT_SERVICES_RESOURCE_ACTION_GROUPS_H
+#define PERMIT_SERVICES_RESOURCE_ACTION_GROUPS_H
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <permit/json.h>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct ResourceActionGroupListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  JsonObject attributes{};
+};
+class ResourceActionGroupsService {
+ public:
+  [[nodiscard]] Page<ResourceActionGroupRead> list(
+      std::string_view resource, const ResourceActionGroupListOptions& options = {}) const;
+  [[nodiscard]] Paged<ResourceActionGroupRead> all(
+      std::string_view resource, const ResourceActionGroupListOptions& options = {}) const;
+  [[nodiscard]] ResourceActionGroupRead get(std::string_view resource,
+                                            std::string_view action_group) const;
+  ResourceActionGroupRead create(std::string_view resource,
+                                 const ResourceActionGroupCreate& action_group) const;
+  ResourceActionGroupRead update(std::string_view resource, std::string_view action_group,
+                                 const ResourceActionGroupUpdate& changes) const;
+  void remove(std::string_view resource, std::string_view action_group) const;
+ private:
+  friend class Client;
+  explicit ResourceActionGroupsService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/resource_actions.h <==
+#ifndef PERMIT_SERVICES_RESOURCE_ACTIONS_H
+#define PERMIT_SERVICES_RESOURCE_ACTIONS_H
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <permit/json.h>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct ResourceActionListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  JsonObject attributes{};
+};
+class ResourceActionsService {
+ public:
+  [[nodiscard]] Page<ResourceActionRead> list(std::string_view resource,
+                                              const ResourceActionListOptions& options = {}) const;
+  [[nodiscard]] Paged<ResourceActionRead> all(std::string_view resource,
+                                              const ResourceActionListOptions& options = {}) const;
+  [[nodiscard]] ResourceActionRead get(std::string_view resource, std::string_view action) const;
+  ResourceActionRead create(std::string_view resource, const ResourceActionCreate& action) const;
+  ResourceActionRead update(std::string_view resource, std::string_view action,
+                            const ResourceActionUpdate& changes) const;
+  void remove(std::string_view resource, std::string_view action) const;
+ private:
+  friend class Client;
+  explicit ResourceActionsService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/resource_attributes.h <==
+#ifndef PERMIT_SERVICES_RESOURCE_ATTRIBUTES_H
+#define PERMIT_SERVICES_RESOURCE_ATTRIBUTES_H
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class ResourceAttributesService {
+ public:
+  [[nodiscard]] Page<ResourceAttributeRead> list(std::string_view resource,
+                                                 const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<ResourceAttributeRead> all(std::string_view resource,
+                                                 const ListOptions& options = {}) const;
+  [[nodiscard]] ResourceAttributeRead get(std::string_view resource,
+                                          std::string_view attribute) const;
+  ResourceAttributeRead create(std::string_view resource,
+                               const ResourceAttributeCreate& attribute) const;
+  ResourceAttributeRead update(std::string_view resource, std::string_view attribute,
+                               const ResourceAttributeUpdate& changes) const;
+  void remove(std::string_view resource, std::string_view attribute) const;
+ private:
+  friend class Client;
+  explicit ResourceAttributesService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/resource_instances.h <==
+#ifndef PERMIT_SERVICES_RESOURCE_INSTANCES_H
+#define PERMIT_SERVICES_RESOURCE_INSTANCES_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <permit/client_options.h>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct ResourceInstanceListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> tenant{};
+  std::optional<std::string> resource{};
+  std::optional<std::vector<std::string>> search{};
+};
+class ResourceInstancesService {
+ public:
+  [[nodiscard]] Page<ResourceInstanceRead> list(
+      const ResourceInstanceListOptions& options = {}) const;
+  [[nodiscard]] Paged<ResourceInstanceRead> all(
+      const ResourceInstanceListOptions& options = {}) const;
+  [[nodiscard]] Page<ResourceInstanceDetailedRead> list_detailed(
+      const ResourceInstanceListOptions& options = {}) const;
+  [[nodiscard]] Paged<ResourceInstanceDetailedRead> all_detailed(
+      const ResourceInstanceListOptions& options = {}) const;
+  [[nodiscard]] ResourceInstanceRead get(std::string_view instance) const;
+  ResourceInstanceRead create(const ResourceInstanceCreate& instance) const;
+  ResourceInstanceRead update(std::string_view instance,
+                              const ResourceInstanceUpdate& changes) const;
+  void remove(std::string_view instance) const;
+  void bulk_replace(const std::vector<ResourceInstanceCreate>& instances) const;
+  void bulk_delete(const std::vector<std::string>& instances) const;
+  [[nodiscard]] ResourceInstancesService wait_for_sync(const SyncWait& wait) const;
+ private:
+  friend class Client;
+  explicit ResourceInstancesService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/resource_relations.h <==
+#ifndef PERMIT_SERVICES_RESOURCE_RELATIONS_H
+#define PERMIT_SERVICES_RESOURCE_RELATIONS_H
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class ResourceRelationsService {
+ public:
+  [[nodiscard]] Page<RelationRead> list(std::string_view resource,
+                                        const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<RelationRead> all(std::string_view resource,
+                                        const ListOptions& options = {}) const;
+  [[nodiscard]] RelationRead get(std::string_view resource, std::string_view relation) const;
+  RelationRead create(std::string_view resource, const RelationCreate& relation) const;
+  void remove(std::string_view resource, std::string_view relation) const;
+ private:
+  friend class Client;
+  explicit ResourceRelationsService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/resource_roles.h <==
+#ifndef PERMIT_SERVICES_RESOURCE_ROLES_H
+#define PERMIT_SERVICES_RESOURCE_ROLES_H
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class ResourceRolesService {
+ public:
+  [[nodiscard]] Page<ResourceRoleRead> list(std::string_view resource,
+                                            const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<ResourceRoleRead> all(std::string_view resource,
+                                            const ListOptions& options = {}) const;
+  [[nodiscard]] ResourceRoleRead get(std::string_view resource, std::string_view role) const;
+  ResourceRoleRead create(std::string_view resource, const ResourceRoleCreate& role) const;
+  ResourceRoleRead update(std::string_view resource, std::string_view role,
+                          const ResourceRoleUpdate& changes) const;
+  void remove(std::string_view resource, std::string_view role) const;
+  [[nodiscard]] std::vector<ResourceRoleRead> ancestors(std::string_view resource,
+                                                        std::string_view role) const;
+  [[nodiscard]] std::vector<ResourceRoleRead> descendants(std::string_view resource,
+                                                          std::string_view role) const;
+  ResourceRoleRead assign_permissions(std::string_view resource, std::string_view role,
+                                      const std::vector<std::string>& permissions) const;
+  ResourceRoleRead remove_permissions(std::string_view resource, std::string_view role,
+                                      const std::vector<std::string>& permissions) const;
+  DerivedRoleRuleRead create_role_derivation(std::string_view resource, std::string_view role,
+                                             const DerivedRoleRuleCreate& rule) const;
+  void delete_role_derivation(std::string_view resource, std::string_view role,
+                              const DerivedRoleRuleDelete& rule) const;
+  RoleDerivationSettings update_role_derivation_conditions(
+      std::string_view resource, std::string_view role,
+      const RoleDerivationSettings& conditions) const;
+ private:
+  friend class Client;
+  explicit ResourceRolesService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/resources.h <==
+#ifndef PERMIT_SERVICES_RESOURCES_H
+#define PERMIT_SERVICES_RESOURCES_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <permit/json.h>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct ResourceListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> search{};
+  JsonObject attributes{};
+  bool include_built_in = false;
+  bool include_total_count = false;
+};
+class ResourcesService {
+ public:
+  [[nodiscard]] Page<ResourceRead> list(const ResourceListOptions& options = {}) const;
+  [[nodiscard]] Paged<ResourceRead> all(const ResourceListOptions& options = {}) const;
+  [[nodiscard]] ResourceRead get(std::string_view resource) const;
+  ResourceRead create(const ResourceCreate& resource) const;
+  ResourceRead update(std::string_view resource, const ResourceUpdate& changes) const;
+  ResourceRead replace(std::string_view resource, const ResourceReplace& replacement) const;
+  void remove(std::string_view resource) const;
+ private:
+  friend class Client;
+  explicit ResourcesService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/role_assignments.h <==
+#ifndef PERMIT_SERVICES_ROLE_ASSIGNMENTS_H
+#define PERMIT_SERVICES_ROLE_ASSIGNMENTS_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+#include <permit/client_options.h>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct RoleAssignmentListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::vector<std::string>> users{};
+  std::optional<std::vector<std::string>> roles{};
+  std::optional<std::vector<std::string>> tenants{};
+  std::optional<std::string> resource{};
+  std::optional<std::string> resource_instance{};
+  bool include_total_count = false;
+};
+class RoleAssignmentsService {
+ public:
+  [[nodiscard]] Page<RoleAssignmentRead> list(const RoleAssignmentListOptions& options = {}) const;
+  [[nodiscard]] Paged<RoleAssignmentRead> all(const RoleAssignmentListOptions& options = {}) const;
+  [[nodiscard]] Page<RoleAssignmentDetailedRead> list_detailed(
+      const RoleAssignmentListOptions& options = {}) const;
+  [[nodiscard]] Paged<RoleAssignmentDetailedRead> all_detailed(
+      const RoleAssignmentListOptions& options = {}) const;
+  RoleAssignmentRead assign(const RoleAssignmentCreate& assignment) const;
+  void unassign(const RoleAssignmentRemove& assignment) const;
+  BulkRoleAssignmentReport bulk_assign(
+      const std::vector<RoleAssignmentCreate>& assignments,
+      const MissingUserPolicy& missing_users = MissingUserPolicy::fail) const;
+  BulkRoleUnassignmentReport bulk_unassign(
+      const std::vector<RoleAssignmentRemove>& assignments) const;
+  [[nodiscard]] RoleAssignmentsService wait_for_sync(const SyncWait& wait) const;
+ private:
+  friend class Client;
+  explicit RoleAssignmentsService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/roles.h <==
+#ifndef PERMIT_SERVICES_ROLES_H
+#define PERMIT_SERVICES_ROLES_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <permit/json.h>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct RoleListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> search{};
+  JsonObject attributes{};
+  bool include_total_count = false;
+};
+class RolesService {
+ public:
+  [[nodiscard]] Page<RoleRead> list(const RoleListOptions& options = {}) const;
+  [[nodiscard]] Paged<RoleRead> all(const RoleListOptions& options = {}) const;
+  [[nodiscard]] RoleRead get(std::string_view role) const;
+  RoleRead create(const RoleCreate& role) const;
+  RoleRead update(std::string_view role, const RoleUpdate& changes) const;
+  void remove(std::string_view role) const;
+  [[nodiscard]] std::vector<RoleRead> ancestors(std::string_view role) const;
+  [[nodiscard]] std::vector<RoleRead> descendants(std::string_view role) const;
+  RoleRead assign_permissions(std::string_view role,
+                              const std::vector<std::string>& permissions) const;
+  RoleRead remove_permissions(std::string_view role,
+                              const std::vector<std::string>& permissions) const;
+  RoleCreateBulkOperationResult bulk_replace(const std::vector<RoleCreateBulk>& roles) const;
+ private:
+  friend class Client;
+  explicit RolesService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/tenants.h <==
+#ifndef PERMIT_SERVICES_TENANTS_H
+#define PERMIT_SERVICES_TENANTS_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <permit/client_options.h>
+#include <permit/json.h>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct TenantListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> search{};
+  JsonObject attributes{};
+  bool include_total_count = false;
+};
+struct TenantUserListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> search{};
+  std::optional<std::string> role{};
+  bool include_resource_instance_roles = false;
+};
+class TenantsService {
+ public:
+  [[nodiscard]] Page<TenantRead> list(const TenantListOptions& options = {}) const;
+  [[nodiscard]] Paged<TenantRead> all(const TenantListOptions& options = {}) const;
+  [[nodiscard]] TenantRead get(std::string_view tenant) const;
+  TenantRead create(const TenantCreate& tenant) const;
+  TenantRead update(std::string_view tenant, const TenantUpdate& changes) const;
+  void remove(std::string_view tenant) const;
+  [[nodiscard]] Page<UserRead> list_tenant_users(std::string_view tenant,
+                                                 const TenantUserListOptions& options = {}) const;
+  [[nodiscard]] Paged<UserRead> all_tenant_users(std::string_view tenant,
+                                                 const TenantUserListOptions& options = {}) const;
+  UserRead add_user(std::string_view tenant, const UserCreate& user) const;
+  void remove_user(std::string_view tenant, std::string_view user) const;
+  void bulk_create(const std::vector<TenantCreate>& tenants) const;
+  void bulk_delete(const std::vector<std::string>& tenants) const;
+  [[nodiscard]] TenantsService wait_for_sync(const SyncWait& wait) const;
+ private:
+  friend class Client;
+  explicit TenantsService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/user_attributes.h <==
+#ifndef PERMIT_SERVICES_USER_ATTRIBUTES_H
+#define PERMIT_SERVICES_USER_ATTRIBUTES_H
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+class UserAttributesService {
+ public:
+  [[nodiscard]] Page<ResourceAttributeRead> list(const ListOptions& options = {}) const;
+  [[nodiscard]] Paged<ResourceAttributeRead> all(const ListOptions& options = {}) const;
+  [[nodiscard]] ResourceAttributeRead get(std::string_view attribute) const;
+  ResourceAttributeRead create(const ResourceAttributeCreate& attribute) const;
+  ResourceAttributeRead update(std::string_view attribute,
+                               const ResourceAttributeUpdate& changes) const;
+  void remove(std::string_view attribute) const;
+ private:
+  friend class Client;
+  explicit UserAttributesService(std::shared_ptr<const detail::Caller> api)
+      : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/user_invites.h <==
+#ifndef PERMIT_SERVICES_USER_INVITES_H
+#define PERMIT_SERVICES_USER_INVITES_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct UserInviteListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> role{};
+  std::optional<std::string> search{};
+  std::optional<std::string> tenant{};
+};
+class UserInvitesService {
+ public:
+  [[nodiscard]] Page<UserInviteRead> list(const UserInviteListOptions& options = {}) const;
+  [[nodiscard]] Paged<UserInviteRead> all(const UserInviteListOptions& options = {}) const;
+  [[nodiscard]] UserInviteRead get(std::string_view invite) const;
+  UserInviteRead create(const UserInviteCreate& invite) const;
+  UserInviteRead update(std::string_view invite, const UserInviteUpdate& changes) const;
+  void remove(std::string_view invite) const;
+  UserRead approve(std::string_view invite, const UserInviteApprove& approval) const;
+ private:
+  friend class Client;
+  explicit UserInvitesService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/services/users.h <==
+#ifndef PERMIT_SERVICES_USERS_H
+#define PERMIT_SERVICES_USERS_H
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <permit/client_options.h>
+#include <permit/models.h>
+#include <permit/page.h>
+namespace permit {
+class Client;
+namespace detail {
+class Caller;
+}
+struct UserListOptions {
+  int page = 1;
+  std::optional<int> per_page{};
+  std::optional<std::string> search{};
+  std::optional<SearchOperator> search_operator{};
+  std::optional<std::string> role{};
+  bool include_resource_instance_roles = false;
+};
+struct UserSyncResult {
+  UserRead user{};
+  bool created = false;
+};
+class UsersService {
+ public:
+  [[nodiscard]] Page<UserRead> list(const UserListOptions& options = {}) const;
+  [[nodiscard]] Paged<UserRead> all(const UserListOptions& options = {}) const;
+  [[nodiscard]] UserRead get(std::string_view user) const;
+  UserRead create(const UserCreate& user) const;
+  UserRead update(std::string_view user, const UserUpdate& changes) const;
+  UserSyncResult sync(const UserCreate& user) const;
+  void remove(std::string_view user) const;
+  RoleAssignmentRead assign_role(std::string_view user, const UserRoleCreate& role) const;
+  void unassign_role(std::string_view user, const UserRoleRemove& role) const;
+  [[nodiscard]] Paged<RoleAssignmentRead> get_assigned_roles(
+      std::string_view user, std::optional<std::string_view> tenant = std::nullopt) const;
+  void bulk_create(const std::vector<UserCreate>& users) const;
+  void bulk_replace(const std::vector<UserCreate>& users) const;
+  void bulk_delete(const std::vector<std::string>& users) const;
+  [[nodiscard]] UsersService wait_for_sync(const SyncWait& wait) const;
+ private:
+  friend class Client;
+  explicit UsersService(std::shared_ptr<const detail::Caller> api) : api_(std::move(api)) {}
+  std::shared_ptr<const detail::Caller> api_;
+};
+}
+#endif
+
+==> permit/timestamp.h <==
+#ifndef PERMIT_TIMESTAMP_H
+#define PERMIT_TIMESTAMP_H
+#include <chrono>
+namespace permit {
+using Timestamp = std::chrono::time_point<std::chrono::system_clock, std::chrono::microseconds>;
+}
+#endif
+
+==> permit/version.h <==
+#ifndef PERMIT_VERSION_H
+#define PERMIT_VERSION_H
+#include <string_view>
+#define PERMIT_VERSION "1.0.0"
+namespace permit {
+inline constexpr std::string_view version = PERMIT_VERSION;
+}
+#endif

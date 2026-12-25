@@ -1,0 +1,27 @@
+{
+  "name": "permitio-permit-cpp",
+  "version": "1.0.0",
+  "description": "SDK of Permit.io, for permission checks and the management of access policies",
+  "homepage": "https://github.com/permitio/permit-cpp",
+  "documentation": "https://permitio.github.io/permit-cpp/",
+  "license": "Apache-2.0",
+  "supports": "!uwp",
+  "dependencies": [
+    {
+      "name": "curl",
+      "version>=": "7.87.0"
+    },
+    {
+      "name": "nlohmann-json",
+      "version>=": "3.12.0"
+    },
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ]
+}

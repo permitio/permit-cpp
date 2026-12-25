@@ -1,13 +1,15 @@
-Permit.io C++ API client
+Permit.io SDK for C++
 Copyright 2023-2026 Permit.io, Ltd.
 
+The library contains nlohmann/json, from third_party/nlohmann.
 Portions of .github/scripts are adapted from permitio/permit-node.
-The following license applies to those portions.
+The following license applies to both.
 
 MIT License
 
-Copyright (c) 2020 Asaf Cohen
-Copyright (c) 2021-2026 Permit.io
+Copyright (c) 2013-2025 Niels Lohmann (nlohmann/json)
+Copyright (c) 2020 Asaf Cohen (permitio/permit-node)
+Copyright (c) 2021-2026 Permit.io (permitio/permit-node)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -1,10 +1,11 @@
-# CMake and build output
+# CMake, build output and archives
 /build*/
 /cmake-build-*/
-/client/build*/
-/client/cmake-build-*/
+/dist/
+/vcpkg_installed/
 CMakeFiles/
 CMakeCache.txt
+CMakeLists.txt.user*
 CMakeUserPresets.json
 cmake_install.cmake
 install_manifest.txt
@@ -26,12 +27,11 @@ _deps/
 *.profraw
 *.profdata
 
-# Qt and IDEs
-.qmake.stash
-.qmake.cache
-*.pro.user*
-*.pri.user*
-CMakeLists.txt.user*
+# Python
+__pycache__/
+.venv/
+
+# IDEs
 .idea/
 .vscode/
 .vs/

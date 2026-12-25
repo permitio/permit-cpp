@@ -1,5 +1,3 @@
-BasedOnStyle: LLVM
-IndentWidth: 4
+BasedOnStyle: Google
 ColumnLimit: 100
-PointerAlignment: Right
-SortIncludes: CaseSensitive
+IncludeBlocks: Preserve

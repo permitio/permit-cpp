@@ -1,0 +1,30 @@
+target_sources(
+  permit_tests
+  PRIVATE access_requests_test.cpp
+          api_keys_test.cpp
+          audit_logs_test.cpp
+          auth_zen_test.cpp
+          condition_set_rules_test.cpp
+          condition_sets_test.cpp
+          elements_test.cpp
+          elements_configs_test.cpp
+          environments_test.cpp
+          groups_test.cpp
+          pdps_test.cpp
+          policy_guards_test.cpp
+          projects_test.cpp
+          proxy_configs_test.cpp
+          relationship_tuples_test.cpp
+          resource_action_groups_test.cpp
+          resource_actions_test.cpp
+          resource_attributes_test.cpp
+          resource_instances_test.cpp
+          resource_relations_test.cpp
+          resource_roles_test.cpp
+          resources_test.cpp
+          role_assignments_test.cpp
+          roles_test.cpp
+          tenants_test.cpp
+          user_attributes_test.cpp
+          user_invites_test.cpp
+          users_test.cpp)
