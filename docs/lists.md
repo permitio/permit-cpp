@@ -1,7 +1,8 @@
 # Lists
 
-Every list has two methods. `list` reads one page, and `all` reads all pages. In the samples,
-`client` is a `permit::Client`, and the code includes `<permit/permit.h>`.
+A list has two methods. `list` reads one page, and `all` reads all pages. There is
+[one exception](#pages-that-can-be-empty). In the samples, `client` is a `permit::Client`, and the
+code includes `<permit/permit.h>`.
 
 ## One page
 
@@ -22,7 +23,8 @@ std::cout << page.items.size() << " of " << page.total_count.value_or(0) << '\n'
   assignments, the most is 1000.
 - `total_count` and `page_count` are a `std::optional`, because some lists don't have them. For
   role assignments, set `include_total_count` in the options, or use `list_detailed`.
-- A page without items means that there are no more.
+- A page without items means that there are no more, except in
+  [two lists](#pages-that-can-be-empty).
 
 ## All pages
 
@@ -51,6 +53,18 @@ std::cout << keys.size() << " users\n";
 
 **To delete what you list**, first copy the keys like this, and then delete them in a second loop.
 If the loop deletes the items that it reads, later items move to pages that it has read already.
+
+## Pages that can be empty
+
+In two lists, a page can be empty although others follow, because the API leaves some items out of
+their page:
+
+- **`elements().list_operation_approvals`** leaves out what the user can't review. It has no method
+  that reads all pages. Set `per_page`, and read the next page while the number of the page times
+  `per_page` is less than `total_count`.
+- **`role_assignments().list_detailed`** leaves out an assignment whose user or role no longer
+  exists, and `all_detailed` ends at a page that has only such ones. This is most likely with small
+  pages, so don't set `per_page`, or use `all`, which has these assignments too.
 
 ## Filters
 
