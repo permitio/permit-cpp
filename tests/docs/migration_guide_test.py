@@ -156,7 +156,7 @@ def names_in(code: str) -> set[str]:
     """Returns the classes, and the members with their class, that a piece of code names."""
     found = set(re.findall(r"\bpermit::(\w+)", code))
     for owner, member in re.findall(r"\b([A-Z]\w+)::(\w+)", code):
-        if not re.match(r"OAI|OpenAPI|Permit$|Q[A-Z]", owner):
+        if not re.match(r"OAI|OpenAPI|Permit$|Q[A-Z]|Qt6", owner):
             found.add(f"{owner}::{member}")
     found |= {f"Client::{method}" for method in re.findall(r"(?<!/)\bclient\.(\w+)", code)}
     for service, method in re.findall(r"\b(\w+)\(\)(?:\.(\w+))?", code):
@@ -274,7 +274,7 @@ class NewNamesTest(unittest.TestCase):
         for code in cells | prose:
             if re.match(r"[a-z]\w*\.[a-z]", code):
                 names |= set(re.findall(r"\.([a-z_]+)", code))
-        names -= {"find_package", "https_proxy", "all_proxy", "has_value"}
+        names -= {"find_package", "add_subdirectory", "https_proxy", "all_proxy", "has_value"}
 
         self.assertEqual([], sorted(names - set(re.findall(r"\w+", headers()))))
         self.assertGreater(len(names), 30)
@@ -352,6 +352,15 @@ class SkillTest(unittest.TestCase):
 
         self.assertEqual(SILENT, sorted(set(re.findall(r"CPP-1-\d\d", table))))
         self.assertEqual(IDS, sorted(set(re.findall(r"CPP-1-\d\d", self.skill))))
+
+    def test_new_names_exist(self) -> None:
+        names = set().union(*(names_in(code) for code in CODE.findall(self.skill)))
+        settings = re.findall(r"\w+", " ".join(re.findall(r"`options\.([\w.]+)", self.skill)))
+
+        self.assertIn("Error", names)
+        self.assertEqual([], missing(names))
+        self.assertIn("max_retries", settings)
+        self.assertEqual(set(), set(settings) - set(re.findall(r"\w+", headers())))
 
     def test_has_the_name_of_its_folder_and_leads_to_the_guide(self) -> None:
         name = Path(SKILL).parent.name
