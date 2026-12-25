@@ -409,9 +409,10 @@ Red Hat Enterprise Linux 8 is not supported.
   [early access](#examples) parts. The binary interface can change in each version, so build the SDK
   and your application with the same compiler and the same standard library.
 - **Exceptions.** The SDK needs them. `-fno-exceptions` is not supported.
-- **Members by name.** Set the members of settings, filters and requests by name, or with designated
-  initializers in C++20. A new version can add members, so a list of values in braces by position is
-  safe only for a struct with a constructor.
+- **Members by name.** Set the members of settings, filters and requests by name. In C++20,
+  `ClientOptions`, `RetryPolicy` and the options of a list also take designated initializers. A new
+  version can add members, so a list of values in braces by position is safe only for a struct with a
+  constructor.
 - **Global objects.** A client that is a global object throws before `main` if a setting is missing.
   Create it in `main`.
 - **libcurl without `threadsafe`.** The last line of `curl --version` shows this word. Without it,
