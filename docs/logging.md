@@ -69,8 +69,9 @@ get_user GET /v2/facts/{proj_id}/{env_id}/users/{user_id} 200 35 ms attempt 2
 ## Secrets and personal data
 
 No line has the API key, a header, a query or a body. The text of an exception has no secret either.
+It has the answer of the API, which can name a user.
 
-Your own code can still write personal data. `<<` prints an object of the API with `[REDACTED]` in
+Your own code can also write personal data. `<<` prints an object of the API with `[REDACTED]` in
 place of emails, names and attributes, and a client only with its addresses:
 
 ```cpp
