@@ -50,6 +50,12 @@ INSTANTIATE_TEST_SUITE_P(
         BaseUrl{"HTTP://LocalHost:7766", "HTTP://LocalHost:7766", "HTTP://LocalHost:7766"},
         BaseUrl{"http://[::1]:7766/x", "http://[::1]:7766/x", "http://[::1]:7766"},
         BaseUrl{"http://[2001:db8::1]", "http://[2001:db8::1]", "http://[2001:db8::1]"},
+        BaseUrl{"http://[::]", "http://[::]", "http://[::]"},
+        BaseUrl{"http://[1:2:3:4:5:6:7:ABCD]", "http://[1:2:3:4:5:6:7:ABCD]",
+                "http://[1:2:3:4:5:6:7:ABCD]"},
+        BaseUrl{"http://[1:2:3:4:5:6:7::]", "http://[1:2:3:4:5:6:7::]", "http://[1:2:3:4:5:6:7::]"},
+        BaseUrl{"http://[::ffff:192.0.2.1]:1", "http://[::ffff:192.0.2.1]:1",
+                "http://[::ffff:192.0.2.1]:1"},
         BaseUrl{"http://my_pdp:1", "http://my_pdp:1", "http://my_pdp:1"},
         BaseUrl{"http://pdp.:65535/a/b", "http://pdp.:65535/a/b", "http://pdp.:65535"},
         BaseUrl{"http://10.0.0.1/.a/..b", "http://10.0.0.1/.a/..b", "http://10.0.0.1"}));
@@ -87,6 +93,15 @@ INSTANTIATE_TEST_SUITE_P(Host, RefusedEndpointTest,
                                          "http://a%2Fhunter2", "http://a,b", "http://[::1",
                                          "http://[]", "http://[localhost]", "http://[::1]x",
                                          "http://[::1]:0", "http://[::1%25eth0]", "http://::1"));
+
+INSTANTIATE_TEST_SUITE_P(Ipv6, RefusedEndpointTest,
+                         testing::Values("http://[1::2::3]:7766", "http://[:::]", "http://[:]",
+                                         "http://[1:2:3]", "http://[1:2:3:4:5:6:7:8:9]",
+                                         "http://[1:2:3:4:5:6:7:8::]", "http://[12345::]",
+                                         "http://[:1:2:3:4:5:6:7]", "http://[1:2:3:4:5:6:7:]",
+                                         "http://[1::2:]", "http://[::1.2.3]",
+                                         "http://[::256.0.0.1]", "http://[::01.0.0.1]",
+                                         "http://[1.2.3.4::]", "http://[1:2:3:4:5:6:7:1.2.3.4]"));
 
 TEST(EndpointTest, SaysWhatIsWrong) {
   const auto says = [](const char* text) {

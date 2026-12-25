@@ -61,9 +61,46 @@ bool is_host_name(std::string_view host) {
          });
 }
 
+/// Returns whether a host is an address such as `127.0.0.1`. One with a number such as `0127` is
+/// not, because libcurl reads it as octal: that is another host.
+bool is_ipv4_address(std::string_view host) {
+  std::size_t parts = 0;
+  while (true) {
+    const std::string_view part = take_until(host, ".");
+    const std::optional<int> number = to_integer<int>(part);
+    if (!number || !is_digit(part.front()) || *number > 255) return false;
+    if (part.size() > 1 && part.front() == '0') return false;
+    ++parts;
+    if (host.empty()) return parts == 4;
+    host.remove_prefix(1);
+  }
+}
+
+/// Returns how many of the 8 groups of an IPv6 address a part such as `2001:db8` has, or nothing if
+/// it is not valid. The last two groups of an address can be written as `192.0.2.1`.
+std::optional<int> groups_of(std::string_view part, bool is_end) {
+  if (part.empty()) return 0;
+  int groups = 0;
+  while (true) {
+    const std::string_view group = take_until(part, ":");
+    if (is_end && part.empty() && is_ipv4_address(group)) return groups + 2;
+    if (group.empty() || group.size() > 4 ||
+        group.find_first_not_of("0123456789abcdefABCDEF") != std::string_view::npos) {
+      return std::nullopt;
+    }
+    ++groups;
+    if (part.empty()) return groups;
+    part.remove_prefix(1);
+  }
+}
+
 bool is_ipv6_address(std::string_view address) {
-  return address.find(':') != std::string_view::npos &&
-         address.find_first_not_of("0123456789abcdefABCDEF:.") == std::string_view::npos;
+  const std::size_t gap = address.find("::");
+  if (gap == std::string_view::npos) return groups_of(address, true) == 8;
+  // The gap stands for one group of zeros or more.
+  const std::optional<int> before = groups_of(address.substr(0, gap), false);
+  const std::optional<int> after = groups_of(address.substr(gap + 2), true);
+  return before && after && *before + *after < 8;
 }
 
 /// Returns the host of an authority such as `localhost:7766` or `[::1]`, or nothing if it is not
@@ -94,19 +131,9 @@ bool has_special_segment(std::string_view path) {
   return false;
 }
 
-/// Returns whether a host is an address such as `127.0.0.1`. One with a number such as `0127` is
-/// not, because libcurl reads it as octal: that is another host.
-bool is_loopback_address(std::string_view host) {
-  std::size_t parts = 0;
-  while (true) {
-    const std::string_view part = take_until(host, ".");
-    const std::optional<int> number = to_integer<int>(part);
-    if (!number || !is_digit(part.front()) || *number > 255) return false;
-    if (part.size() > 1 && part.front() == '0') return false;
-    if (++parts == 1 && *number != 127) return false;
-    if (host.empty()) return parts == 4;
-    host.remove_prefix(1);
-  }
+bool is_this_machine(std::string_view host) {
+  return host == "localhost" || host == "[::1]" ||
+         (host.substr(0, 4) == "127." && is_ipv4_address(host));
 }
 
 [[noreturn]] void refuse(std::string_view setting, std::string_view problem) {
@@ -149,7 +176,7 @@ Endpoint Endpoint::parse(Kind kind, std::string_view setting, std::string_view u
   endpoint.base_ = url;
   endpoint.address_ = url.substr(0, url.size() - rest.size());
   endpoint.is_https_ = scheme == "https";
-  endpoint.is_loopback_ = name == "localhost" || name == "[::1]" || is_loopback_address(name);
+  endpoint.is_loopback_ = is_this_machine(name);
   endpoint.is_cloud_pdp_ = kind == Kind::pdp && name == cloud_pdp;
   return endpoint;
 }
