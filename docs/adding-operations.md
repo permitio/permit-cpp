@@ -179,7 +179,11 @@ cmake --build build/dev --target permit_tests permit_conformance
 build/dev/tests/permit_tests --gtest_filter='UsersServiceTest.*'
 python3 tests/conformance/run.py build/dev/tests/permit_conformance --gtest_filter='*/users_*:*/users'
 clang-format -i src/services/users.cpp
+python3 scripts/api_snapshot.py
 ```
+
+`api_snapshot.py` writes the public headers to `api/permit-cpp.txt`. Commit this file with the header,
+so that a reviewer sees each change of the public API.
 
 In the filter, `*/users_*` are the wire cases of the service from all files, and `*/users` is the test
 that compares the names. The name of a case is its ID with `_` for `.`, `/` and `-`, so that
