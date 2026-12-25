@@ -14,7 +14,7 @@ using detail::Lifetime;
 using namespace std::chrono_literals;
 
 /// Far more than a wait of these tests takes.
-Deadline::Clock::time_point far() { return Deadline::Clock::now() + 30s; }
+Deadline::Clock::time_point much_later() { return Deadline::Clock::now() + 30s; }
 
 TEST(LifetimeTest, IsOpenUntilItCloses) {
   Lifetime lifetime;
@@ -51,7 +51,7 @@ TEST(LifetimeTest, AWaitLastsUntilItsEnd) {
 
 TEST(LifetimeTest, AWaitEndsWhenItIsReady) {
   const Lifetime lifetime;
-  lifetime.wait_until(far(), [] { return true; });
+  lifetime.wait_until(much_later(), [] { return true; });
 
   std::atomic<bool> ready{false};
   std::thread other([&] {
@@ -60,7 +60,7 @@ TEST(LifetimeTest, AWaitEndsWhenItIsReady) {
     lifetime.notify();
   });
   const auto start = Deadline::Clock::now();
-  lifetime.wait_until(far(), [&] { return ready.load(); });
+  lifetime.wait_until(much_later(), [&] { return ready.load(); });
   EXPECT_LT(Deadline::Clock::now() - start, 5s);
   other.join();
 }
@@ -73,7 +73,7 @@ TEST(LifetimeTest, CloseEndsTheWaitOfAView) {
     first->close();
   });
   const auto start = Deadline::Clock::now();
-  view.wait_until(far());
+  view.wait_until(much_later());
   EXPECT_LT(Deadline::Clock::now() - start, 5s);
   EXPECT_TRUE(view.closed());
   other.join();
@@ -83,7 +83,7 @@ TEST(LifetimeTest, AWaitAfterCloseEndsAtOnce) {
   Lifetime lifetime;
   lifetime.close();
   const auto start = Deadline::Clock::now();
-  lifetime.wait_until(far(), [] { return false; });
+  lifetime.wait_until(much_later(), [] { return false; });
   EXPECT_LT(Deadline::Clock::now() - start, 5s);
 }
 
