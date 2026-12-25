@@ -59,8 +59,8 @@ synthetic users in tests.
   after an intended one, and review the difference. Within a major version, code that uses the SDK
   keeps compiling, and does the same.
 - A new file in the root of the repository stays out of the archive of a release. If applications
-  need it, change `scripts/build_archive.sh` and `scripts/archive-files.txt` together.
-  `bash scripts/rehearse.sh` builds the archive from your last commit and uses it as a customer does.
+  need it, change `scripts/build_archive.sh` and `scripts/archive-files.txt` together. `bash
+  scripts/rehearse.sh` builds the archive from your last commit and uses it as a customer does.
 - `bash scripts/reference.sh` builds the API reference in `build/reference`, with Doxygen 1.18.0. It
   fails for a public name without a text.
 
