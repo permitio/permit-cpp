@@ -34,8 +34,10 @@ std::string what_to_check(const Failures& failures) {
   return check;
 }
 
+/// For a call that went to the PDP.
 std::string_view container_hint(const Route& route) {
-  if (!route.container_only) return {};
+  const bool is_fact = !route.container_path.empty();
+  if (!route.container_only && !is_fact) return {};
   if (route.operation == "check_in_all_tenants") {
     return "Only the PDP container has this operation, not the cloud PDP. There, "
            "get_user_permissions without tenants gives the permissions in every tenant";

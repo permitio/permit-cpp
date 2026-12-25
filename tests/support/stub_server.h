@@ -14,8 +14,10 @@ using HeaderList = std::vector<std::pair<std::string, std::string>>;
 
 /// A request as it arrived.
 struct Received {
-  /// Such as `GET /v2/users?page=1 HTTP/1.1`.
+  /// Such as `GET /v2/users?page=1`.
   std::string line{};
+  /// Such as `HTTP/1.1`.
+  std::string version{};
   HeaderList headers{};
   std::string body{};
   /// The number of its connection, from 1.

@@ -171,7 +171,10 @@ std::optional<Received> take_request(std::string& input) {
   if (end == std::string::npos) return std::nullopt;
   std::string head = input.substr(0, end);
   Received request;
-  request.line = take_until(head, "\r\n");
+  request.version = take_until(head, "\r\n");
+  const std::size_t end_of_line = request.version.rfind(' ');
+  request.line = request.version.substr(0, end_of_line);
+  request.version.erase(0, end_of_line + 1);
   while (!head.empty()) {
     std::string line = take_until(head, "\r\n");
     const std::string name = take_until(line, ":");

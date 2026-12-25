@@ -27,7 +27,7 @@ TEST(StubServerTest, ARequestWithoutAStepFailsTheTest) {
         CurlTransport transport({});
         EXPECT_EQ(transport.send({"GET", server.url() + "/x", {}}, Deadline(10s), {}).status, 500);
       },
-      "the stub server has no step for GET /x HTTP/1.1");
+      "the stub server has no step for GET /x");
 }
 
 TEST(StubServerTest, ClosesItsConnections) {

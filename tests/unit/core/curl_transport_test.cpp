@@ -118,7 +118,8 @@ TEST_F(CurlTransportTest, SendsTheRequestAsItIs) {
   EXPECT_EQ(outcome.status(), 201);
   EXPECT_EQ(outcome.body(), "made");
   const Received request = server.only_request();
-  EXPECT_EQ(request.line, "POST /a/%2E%2E/b?q=%20 HTTP/1.1");
+  EXPECT_EQ(request.line, "POST /a/%2E%2E/b?q=%20");
+  EXPECT_EQ(request.version, "HTTP/1.1");
   EXPECT_EQ(request.body, std::string("a\0b", 3));
   EXPECT_EQ(request.header("Authorization"), "Bearer k");
   EXPECT_EQ(request.header("Host"), server.address());
@@ -139,7 +140,7 @@ TEST_F(CurlTransportTest, NamesTheBodyOnlyIfThereIsOne) {
     server.then(200);
     EXPECT_EQ(attempt(transport, {method, server.url() + "/", {}}).status(), 200);
     const Received request = last_request();
-    EXPECT_THAT(request.line, StartsWith(method + " / "));
+    EXPECT_THAT(request.line, StartsWith(method + " /"));
     EXPECT_EQ(request.header("Content-Length"), "0") << method;
     EXPECT_THAT(header_names(request), Not(Contains("Content-Type"))) << method;
   }
@@ -433,7 +434,7 @@ TEST_F(ProxyTest, TheProxyOfTheCodeWinsOverTheEnvironment) {
   proxy.then(200, "through the proxy");
   CurlTransport transport(from_code());
   EXPECT_EQ(attempt(transport, with_key(server.url() + "/x")).body(), "through the proxy");
-  EXPECT_EQ(proxy.only_request().line, "GET " + server.url() + "/x HTTP/1.1");
+  EXPECT_EQ(proxy.only_request().line, "GET " + server.url() + "/x");
   EXPECT_THAT(server.requests(), IsEmpty());
 }
 
@@ -466,7 +467,7 @@ TEST_F(TunnelTest, AProxyNeverGetsTheKey) {
   CurlTransport transport(from_code("user:p%40ss@"));
   EXPECT_EQ(attempt(transport, with_key("https://api.test")).cause, Cause::proxy_password);
   const Received request = proxy.only_request();
-  EXPECT_EQ(request.line, "CONNECT api.test:443 HTTP/1.1");
+  EXPECT_EQ(request.line, "CONNECT api.test:443");
   EXPECT_EQ(request.header("Proxy-Authorization"), "Basic dXNlcjpwQHNz");
   EXPECT_EQ(request.header("Authorization"), "");
 }
@@ -485,7 +486,7 @@ TEST_F(TunnelTest, TakesTheProxyOfTheEnvironment) {
   proxy.then(403);
   CurlTransport transport({ProxyFrom::environment});
   EXPECT_EQ(attempt(transport, with_key("https://api.test")).cause, Cause::not_sent);
-  EXPECT_EQ(proxy.only_request().line, "CONNECT api.test:443 HTTP/1.1");
+  EXPECT_EQ(proxy.only_request().line, "CONNECT api.test:443");
 }
 
 TEST_F(TunnelTest, TheEnvironmentCanExceptAHost) {

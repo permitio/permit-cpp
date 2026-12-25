@@ -230,6 +230,12 @@ TEST(FailuresTest, SaysThatOnlyTheContainerHasTheOperation) {
     EXPECT_THAT(message({status, " "}, cloud_pdp()), Not(HasSubstr(hint))) << status;
   }
   EXPECT_THAT(message({404, "{}"}, pdp(), container_route), Not(HasSubstr(hint)));
+  // Every fact that goes through the PDP needs the container.
+  Route fact = get_user;
+  EXPECT_THAT(message({404}, cloud_pdp(), fact), Not(HasSubstr(hint)));
+  fact.container_path = "/facts/users/{user_id}";
+  EXPECT_THAT(message({404}, cloud_pdp(), fact), HasSubstr(hint));
+  EXPECT_THAT(message({404}, api(), fact), Not(HasSubstr(hint)));
   EXPECT_THAT(message({500}, pdp(), container_route), Not(HasSubstr(hint)));
   EXPECT_THAT(message({404}, cloud_pdp(), all_tenants),
               AllOf(HasSubstr(hint), HasSubstr("get_user_permissions without tenants")));
