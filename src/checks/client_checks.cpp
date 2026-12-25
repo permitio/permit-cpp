@@ -65,7 +65,7 @@ std::vector<Decision> Client::bulk_check(const std::vector<CheckRequest>& checks
   JsonArray bodies;
   bodies.reserve(checks.size());
   for (const CheckRequest& check : checks) {
-    bodies.push_back(questions.check(check.user, check.action, check.resource, check.context));
+    bodies.emplace_back(questions.check(check.user, check.action, check.resource, check.context));
   }
   return check_all(*caller, std::move(bodies));
 }
@@ -80,7 +80,7 @@ std::vector<Decision> Client::check_each(const User& user, std::string_view acti
   JsonArray bodies;
   bodies.reserve(resources.size());
   for (const Resource& resource : resources) {
-    bodies.push_back(questions.check(user, action, resource, context));
+    bodies.emplace_back(questions.check(user, action, resource, context));
   }
   return check_all(*caller, std::move(bodies));
 }

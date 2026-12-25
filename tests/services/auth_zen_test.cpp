@@ -20,7 +20,6 @@
 namespace permit::test {
 namespace {
 
-using testing::AllOf;
 using testing::ElementsAre;
 using testing::Field;
 using testing::HasSubstr;
@@ -359,26 +358,25 @@ TEST_F(AuthZenServiceTest, AClosedClientSendsNothing) {
 
 TEST_F(AuthZenServiceTest, ABlankValueIsRefused) {
   const AuthZenService service = client.auth_zen();
-  const auto ask = [&service](const AuthZenEvaluation& question) {
-    return [&service, question] { static_cast<void>(service.evaluation(question)); };
+  const auto refuse = [&](const AuthZenEvaluation& question, const std::string& problem) {
+    expect_invalid([&] { static_cast<void>(service.evaluation(question)); },
+                   "authzen_evaluation: " + problem);
   };
   AuthZenResource in_no_tenant("document");
   in_no_tenant.tenant = " ";
-  expect_invalid(ask({{"", "john"}, "read", document()}),
-                 "authzen_evaluation: subject.type is blank");
-  expect_invalid(ask({{"user", " "}, "read", document()}),
-                 "authzen_evaluation: subject.id is blank");
-  expect_invalid(ask({john(), "\t", document()}), "authzen_evaluation: action is blank");
-  expect_invalid(ask({john(), "read", AuthZenResource("")}),
-                 "authzen_evaluation: resource.type is blank");
-  expect_invalid(ask({john(), "read", {"document", ""}}),
-                 "authzen_evaluation: resource.id is blank");
-  expect_invalid(ask({john(), "read", in_no_tenant}),
-                 "authzen_evaluation: resource.tenant is blank");
+  refuse({{"", "john"}, "read", document()}, "subject.type is blank");
+  refuse({{"user", " "}, "read", document()}, "subject.id is blank");
+  refuse({john(), "\t", document()}, "action is blank");
+  refuse({john(), "read", AuthZenResource("")}, "resource.type is blank");
+  refuse({john(), "read", {"document", ""}}, "resource.id is blank");
+  refuse({john(), "read", in_no_tenant}, "resource.tenant is blank");
+}
+
+TEST_F(AuthZenServiceTest, OneBlankValueRefusesAllQuestions) {
   expect_invalid(
       [&] {
-        static_cast<void>(
-            service.evaluations({{john(), "read", document()}, {john(), " ", document()}}));
+        static_cast<void>(client.auth_zen().evaluations(
+            {{john(), "read", document()}, {john(), " ", document()}}));
       },
       "authzen_evaluations: action is blank");
 }

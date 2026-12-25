@@ -216,7 +216,7 @@ std::vector<AuthZenDecision> AuthZenService::evaluations(
   JsonArray questions;
   questions.reserve(evaluations.size());
   for (const AuthZenEvaluation& evaluation : evaluations) {
-    questions.push_back(write(call.route.operation, evaluation, context_));
+    questions.emplace_back(write(call.route.operation, evaluation, context_));
   }
   call.body = JsonObject{{"evaluations", std::move(questions)}};
   const detail::Reply reply = api_->send(call, api_->deadline(call));
