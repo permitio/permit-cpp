@@ -118,7 +118,8 @@ std::cout << (allowed ? "Allowed" : "Denied") << '\n';
 ```
 
 If the time is over, the call throws a `permit::TimeoutError`. A write that ran out of time can
-still have changed something.
+still have changed something. A loop over [all pages of a list](lists.md#all-pages) makes one call
+for each page, and each of them has the whole limit.
 
 ### Cancel a call
 

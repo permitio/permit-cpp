@@ -38,6 +38,9 @@ for (const permit::UserRead& user : client.users().all()) {
 ```
 
 - **Each step can throw**, because it can send a request. Put the `try` around the whole loop.
+- **Each page is a call of its own**, with the whole [time limit](errors.md#time-limits). So a loop
+  over many pages can take much longer than one limit. If the whole loop has a limit, look at the
+  clock in it and end it yourself.
 - **A loop that ends early** reads no more pages than it needs.
 - **The largest pages** are read if you don't set `per_page`. The options of `list` work here too,
   and `page` is the page to start from.

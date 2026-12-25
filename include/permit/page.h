@@ -36,7 +36,8 @@ struct Page {
 ///
 ///     for (const permit::UserRead& user : client.users().all()) {
 ///
-/// Each begin() reads the list from the start.
+/// Each page is a call of its own, with the whole time limit of the client. Each begin() reads the
+/// list from the start.
 template <class T>
 class Paged {
  public:
