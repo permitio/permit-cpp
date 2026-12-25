@@ -11,6 +11,8 @@ install(
   INCLUDES
   DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
 install(DIRECTORY include/permit DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+# NOTICE has the licence of nlohmann/json, whose code is in the library.
+install(FILES LICENSE NOTICE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/permit")
 install(
   EXPORT PermitTargets
   NAMESPACE Permit::

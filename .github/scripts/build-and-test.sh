@@ -22,6 +22,9 @@ build_and_test() {
 build_and_test . build/ci -DPERMIT_WERROR=ON
 
 cmake --install build/ci --config Release --prefix build/installed
+for file in LICENSE NOTICE; do
+  cmake -E compare_files "$file" "build/installed/share/licenses/permit/$file"
+done
 build_and_test tests/consumer build/consumer/package -DPERMIT_FROM=package \
   -DPermit_ROOT="$here/build/installed"
 
