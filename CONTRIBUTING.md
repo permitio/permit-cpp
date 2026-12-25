@@ -10,7 +10,7 @@ You need:
 
 - CMake 3.22 or later, and a compiler for C++17: GCC 11, Clang 14, Xcode 16.4, Visual Studio 2022 or
   later
-- libcurl 7.87.0 or later with its headers, and the command `openssl` of OpenSSL for the TLS tests
+- libcurl 7.87.0 or later with its headers, and the command `openssl` for the TLS tests
 - The locale `de_DE.UTF-8`, which one test uses
 - Python 3.11 or later for the [spec kit](api-specs/README.md) and the tests that use it
 - Git and Bash

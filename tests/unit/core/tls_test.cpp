@@ -1,19 +1,18 @@
 #include <curl/curl.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
-#include <array>
 #include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <fstream>
-#include <optional>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <thread>
 
 #include "core/curl_transport.h"
+#include "support/folder.h"
 #include "support/stub_server.h"
 
 namespace permit::test {
@@ -49,58 +48,42 @@ using detail::TransportSettings;
 using testing::HasSubstr;
 using testing::StartsWith;
 
-/// A folder that is gone after the test.
-class Folder {
- public:
-  Folder() {
-    std::string name = (std::filesystem::temp_directory_path() / "permit-tls-XXXXXX").string();
-    if (mkdtemp(name.data()) == nullptr) throw std::runtime_error("no folder for the test");
-    path_ = name;
-  }
-  Folder(const Folder&) = delete;
-  Folder& operator=(const Folder&) = delete;
-  // NOLINTNEXTLINE(bugprone-exception-escape): only a lack of memory throws.
-  ~Folder() {
-    std::error_code ignored;
-    std::filesystem::remove_all(path_, ignored);
-  }
-  [[nodiscard]] std::string path() const { return path_; }
+/// Starts a command of the shell. Its input stays open until end_command().
+FILE* start_command(const std::string& command) {
+#ifdef _WIN32
+  // cmd.exe takes the first and the last quote away.
+  return _popen(('"' + command + '"').c_str(), "w");
+#else
+  // NOLINTNEXTLINE(bugprone-command-processor,cert-env33-c): only the test writes the command.
+  return popen(command.c_str(), "w");
+#endif
+}
 
- private:
-  std::string path_;
-};
+/// Closes the input of the command, and waits for its end.
+void end_command(FILE* input) {
+#ifdef _WIN32
+  _pclose(input);
+#else
+  pclose(input);
+#endif
+}
 
-/// `openssl s_server` with an own certificate for one name. It closes the connection after each
-/// reply, although the reply does not say so.
+/// tls_server.py with an own certificate for one name. It closes the connection after each reply,
+/// although the reply does not say so.
 class TlsServer {
  public:
   /// `name` is such as `IP:127.0.0.1`. libcurl finds a certificate to trust by its `subject`.
-  explicit TlsServer(const std::string& name, const std::string& subject = "test") {
-    std::ofstream(folder_.path() + "/reply", std::ios::binary)
-        << "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
-    const std::string openssl = PERMIT_OPENSSL;
-    // The shell would tell that the server was killed.
-    const std::string command =
-        "exec 2>/dev/null; cd '" + folder_.path() + "' && '" + openssl +
-        "' req -x509 -newkey rsa:2048 -nodes -keyout key -out certificate -days 2 -subj /CN=" +
-        subject + " -addext subjectAltName=" + name + " && { '" + openssl +
-        "' s_server -accept 127.0.0.1:0 -cert certificate -key key -HTTP &"
-        " echo PID $!; wait; }";
-    // NOLINTNEXTLINE(bugprone-command-processor,cert-env33-c): only the test writes the command.
-    output_ = popen(command.c_str(), "r");
-    if (output_ == nullptr) throw std::runtime_error("no shell for openssl");
-    process_ = std::stoi(value_of("PID "));
-    port_ = std::stoi(value_of("ACCEPT 127.0.0.1:"));
-  }
-  TlsServer(const TlsServer&) = delete;
-  TlsServer& operator=(const TlsServer&) = delete;
-  ~TlsServer() {
-    if (process_ != 0) kill(process_, SIGKILL);
-    pclose(output_);
-  }
+  explicit TlsServer(const std::string& name, const std::string& subject = "test")
+      : input_(start_command(quoted(PERMIT_PYTHON) + ' ' + quoted(PERMIT_TLS_SERVER) + ' ' +
+                             quoted(PERMIT_OPENSSL) + ' ' + quoted(folder_.path().string()) + ' ' +
+                             quoted(name) + ' ' + quoted(subject)),
+               end_command),
+        port_(wait_for_port()) {}
 
   [[nodiscard]] int port() const { return port_; }
-  [[nodiscard]] std::string certificate() const { return folder_.path() + "/certificate"; }
+  [[nodiscard]] std::string certificate() const { return folder_.file("certificate"); }
+  /// Returns a folder that has only the certificate, under the name that libcurl looks for.
+  [[nodiscard]] std::string trusted() const { return folder_.file("trusted"); }
   [[nodiscard]] HttpReply get(CurlTransport& transport, const std::string& host) const {
     const std::string url = "https://" + host + ":" + std::to_string(port_) + "/reply";
     return transport.send({"GET", url, {{"Authorization", "Bearer secret-key"}}}, Deadline(10s),
@@ -108,40 +91,19 @@ class TlsServer {
   }
 
  private:
-  /// Reads lines until one has this start, and returns the rest of it.
-  std::string value_of(const std::string& start) {
-    std::array<char, 256> line{};
-    while (fgets(line.data(), static_cast<int>(line.size()), output_) != nullptr) {
-      const std::string text = line.data();
-      if (text.compare(0, start.size(), start) == 0) return text.substr(start.size());
+  static std::string quoted(const std::string& text) { return '"' + text + '"'; }
+
+  [[nodiscard]] int wait_for_port() const {
+    for (const Deadline start(30s); !start.passed(); std::this_thread::sleep_for(10ms)) {
+      int port = 0;
+      if (std::ifstream(folder_.file("port")) >> port) return port;
     }
-    throw std::runtime_error("openssl s_server does not start");
+    throw std::runtime_error("tls_server.py does not start");
   }
 
   Folder folder_{};
-  FILE* output_ = nullptr;
-  pid_t process_ = 0;
-  int port_ = 0;
-};
-
-/// As long as it lives, libcurl trusts the certificate of one server by default, as that of many
-/// systems trusts those in a folder.
-class DefaultFolder {
- public:
-  explicit DefaultFolder(const TlsServer& trusted) {
-    std::filesystem::copy_file(trusted.certificate(), folder_.path() + "/trusted.pem");
-    const std::string command =
-        std::string("'") + PERMIT_OPENSSL + "' rehash '" + folder_.path() + "'";
-    // NOLINTNEXTLINE(bugprone-command-processor,cert-env33-c,concurrency-mt-unsafe): as above.
-    if (std::system(command.c_str()) != 0) throw std::runtime_error("openssl rehash failed");
-    default_folder() = folder_.path();
-  }
-  DefaultFolder(const DefaultFolder&) = delete;
-  DefaultFolder& operator=(const DefaultFolder&) = delete;
-  ~DefaultFolder() { default_folder().clear(); }
-
- private:
-  Folder folder_{};
+  std::unique_ptr<FILE, void (*)(FILE*)> input_;
+  int port_;
 };
 
 std::string reason_of_no_reply(const TlsServer& server, const TransportSettings& settings,
@@ -168,20 +130,6 @@ TEST(TlsTest, TrustsOnlyTheCertificatesOfTheFile) {
               HasSubstr(hint));
 }
 
-TEST(TlsTest, TheFileReplacesTheDefaultFolder) {
-  const TlsServer server("IP:127.0.0.1");
-  const DefaultFolder folder(server);
-  EXPECT_EQ(reason_of_no_reply(server, {}), "there was a reply");
-
-  const TlsServer other("IP:127.0.0.1", "other");
-  EXPECT_THAT(reason_of_no_reply(server, {ProxyFrom::nowhere, "", other.certificate()}),
-              HasSubstr("ca_file"));
-  if (!detail::curl_features().has_https_proxy) return;
-  const std::string proxy = "https://127.0.0.1:" + std::to_string(server.port());
-  EXPECT_THAT(reason_of_no_reply(other, {ProxyFrom::code, proxy, other.certificate()}),
-              HasSubstr("ca_file"));
-}
-
 TEST(TlsTest, RefusesTheCertificateOfAnotherName) {
   const TlsServer server("DNS:other.test");
   EXPECT_THAT(reason_of_no_reply(server, {ProxyFrom::nowhere, "", server.certificate()}),
@@ -191,7 +139,7 @@ TEST(TlsTest, RefusesTheCertificateOfAnotherName) {
 TEST(TlsTest, AFileWithoutACertificateIsNamed) {
   const TlsServer server("IP:127.0.0.1");
   const Folder folder;
-  const std::string file = folder.path() + "/empty";
+  const std::string file = folder.file("empty");
   std::ofstream(file) << "no certificate";
   EXPECT_THAT(reason_of_no_reply(server, {ProxyFrom::nowhere, "", file}), HasSubstr("ca_file"));
 }
@@ -211,8 +159,34 @@ TEST(TlsTest, AProxySeesNeitherTheKeyNorGivesItsOwnHeaders) {
   EXPECT_EQ(request.header("Authorization"), "");
 }
 
-/// Returns the exit code of a process that keeps the default action of SIGPIPE. The server ends
-/// only the TLS session, and libcurl 8.24 finds that out when it sends the next request.
+// The TLS library of Windows reads no folder with certificates, and Windows has no SIGPIPE.
+#ifndef _WIN32
+/// As long as it lives, libcurl trusts the certificate of one server by default, as that of many
+/// systems trusts those in a folder.
+class DefaultFolder {
+ public:
+  explicit DefaultFolder(const TlsServer& server) { default_folder() = server.trusted(); }
+  DefaultFolder(const DefaultFolder&) = delete;
+  DefaultFolder& operator=(const DefaultFolder&) = delete;
+  ~DefaultFolder() { default_folder().clear(); }
+};
+
+TEST(TlsTest, TheFileReplacesTheDefaultFolder) {
+  const TlsServer server("IP:127.0.0.1");
+  const DefaultFolder folder(server);
+  EXPECT_EQ(reason_of_no_reply(server, {}), "there was a reply");
+
+  const TlsServer other("IP:127.0.0.1", "other");
+  EXPECT_THAT(reason_of_no_reply(server, {ProxyFrom::nowhere, "", other.certificate()}),
+              HasSubstr("ca_file"));
+  if (!detail::curl_features().has_https_proxy) return;
+  const std::string proxy = "https://127.0.0.1:" + std::to_string(server.port());
+  EXPECT_THAT(reason_of_no_reply(other, {ProxyFrom::code, proxy, other.certificate()}),
+              HasSubstr("ca_file"));
+}
+
+/// Returns the exit code of a process that keeps the default action of SIGPIPE. libcurl can find
+/// out only when it sends the next request that the server closed the connection.
 int call_after_the_server_closed() {
   static_cast<void>(signal(SIGPIPE, SIG_DFL));
   const TlsServer server("IP:127.0.0.1");
@@ -233,6 +207,7 @@ TEST(TlsDeathTest, AConnectionThatTheServerClosedRaisesNoSignal) {
   // NOLINTNEXTLINE(concurrency-mt-unsafe): the process has no other thread now.
   EXPECT_EXIT(std::exit(call_after_the_server_closed()), testing::ExitedWithCode(0), "");
 }
+#endif
 
 }  // namespace
 }  // namespace permit::test

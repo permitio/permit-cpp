@@ -12,6 +12,7 @@ target_sources(
           redactor_test.cpp
           retries_test.cpp
           support_test.cpp
+          tls_test.cpp
           url_test.cpp)
 
 # Measures many callers at once. It is no test: docs/http-client.md says how to run it.
@@ -19,25 +20,22 @@ add_executable(permit_load load.cpp)
 permit_internal_program(permit_load)
 target_link_libraries(permit_load PRIVATE permit_stub_server)
 
-# The TLS tests start `openssl s_server`. The one of LibreSSL cannot take a free port.
-find_program(PERMIT_OPENSSL openssl)
-if(PERMIT_OPENSSL AND NOT WIN32)
-  execute_process(COMMAND "${PERMIT_OPENSSL}" version OUTPUT_VARIABLE openssl_version)
-endif()
-if(openssl_version MATCHES "^OpenSSL ")
+# The server of the TLS tests makes its certificate with the command openssl.
+find_program(PERMIT_OPENSSL openssl REQUIRED)
+set(tls_definitions
+    "PERMIT_OPENSSL=\"${PERMIT_OPENSSL}\"" "PERMIT_PYTHON=\"${Python3_EXECUTABLE}\""
+    "PERMIT_TLS_SERVER=\"${PROJECT_SOURCE_DIR}/tests/support/tls_server.py\"")
+set_source_files_properties(
+  tls_test.cpp TARGET_DIRECTORY permit_tests PROPERTIES COMPILE_DEFINITIONS "${tls_definitions}")
+target_link_libraries(permit_tests PRIVATE CURL::libcurl)
+if(NOT WIN32)
   # tls_test.cpp has the function reset_with_folder, so that a test can choose the folder with
   # certificates that libcurl has as its default. That needs an own copy of the transport.
   set(transport "${PROJECT_SOURCE_DIR}/src/core/curl_transport.cpp")
-  target_sources(permit_tests PRIVATE tls_test.cpp "${transport}")
-  target_link_libraries(permit_tests PRIVATE CURL::libcurl)
-  set_source_files_properties(
-    tls_test.cpp TARGET_DIRECTORY permit_tests
-    PROPERTIES COMPILE_DEFINITIONS "PERMIT_OPENSSL=\"${PERMIT_OPENSSL}\"")
+  target_sources(permit_tests PRIVATE "${transport}")
   set_source_files_properties(
     "${transport}" TARGET_DIRECTORY permit_tests
     PROPERTIES COMPILE_DEFINITIONS "curl_easy_reset=reset_with_folder")
-else()
-  message(STATUS "The TLS tests are not built: they need the openssl command of OpenSSL")
 endif()
 
 if(TARGET permit_slow_dns)

@@ -50,7 +50,6 @@ target_compile_definitions(permit_conformance
                            PRIVATE PERMIT_API_SPECS="${PROJECT_SOURCE_DIR}/api-specs")
 target_link_libraries(permit_conformance PRIVATE permit_dispatcher CURL::libcurl GTest::gmock)
 
-find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 add_test(NAME permit_conformance COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/run.py"
                                          $<TARGET_FILE:permit_conformance>)
 add_test(NAME permit_conformance_runner

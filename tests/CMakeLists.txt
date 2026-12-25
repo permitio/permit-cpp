@@ -7,6 +7,9 @@ set(INSTALL_GTEST OFF)
 set(gtest_force_shared_crt ON)
 FetchContent_MakeAvailable(googletest)
 
+# Some tests start a server that is written in Python.
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+
 # All programs go here, also those of the folders below.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
