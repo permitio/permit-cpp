@@ -21,14 +21,30 @@ namespace permit::detail {
 /// The reply to get_api_key_scope.
 template <>
 struct Codec<Scope> {
+  static constexpr std::string_view model = "APIKeyScopeRead";
+
   static Scope read(const Json& json, const Where& /*where*/) {
-    const ObjectReader in(json, "APIKeyScopeRead");
+    const ObjectReader in(json, model);
     std::string organization;
     in.required("organization_id", organization);
     Scope scope;
     in.optional("project_id", scope.project);
     in.optional("environment_id", scope.environment);
+    if (scope.environment && !scope.project) refuse(Where{model, "project_id"}, "is missing");
+    require_part("project_id", scope.project);
+    require_part("environment_id", scope.environment);
     return scope;
+  }
+
+ private:
+  /// A key that no path can have is a mistake of the reply, and not of the caller.
+  static void require_part(std::string_view field, const std::optional<std::string>& key) {
+    if (!key) return;
+    try {
+      require_key(std::string(model).append(".").append(field), *key, KeyRule::strict);
+    } catch (const std::invalid_argument& error) {
+      throw InvalidReply(error.what());
+    }
   }
 };
 

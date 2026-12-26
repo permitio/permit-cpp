@@ -399,6 +399,29 @@ TEST_F(HttpCallerTest, ALookupNeedsTheOrganization) {
   EXPECT_FALSE(client().scope().project);
 }
 
+TEST_F(HttpCallerTest, AScopeThatNoCallCanUseIsNotKept) {
+  caller();
+  const std::vector<std::pair<std::string, std::string>> replies = {
+      {R"({"organization_id": "o", "environment_id": "e"})", "project_id is missing"},
+      {R"({"organization_id": "o", "project_id": null, "environment_id": "e"})",
+       "project_id is missing"},
+      {R"({"organization_id": "o", "project_id": "", "environment_id": "e"})",
+       "project_id is blank"},
+      {R"({"organization_id": "o", "project_id": "p", "environment_id": " "})",
+       "environment_id is blank"},
+      {R"({"organization_id": "o", "project_id": "a/b"})", "project_id has a slash"},
+  };
+  for (const auto& [reply, problem] : replies) {
+    SCOPED_TRACE(reply);
+    api->then({200, reply});
+    EXPECT_THAT(
+        [&] { static_cast<void>(client().scope()); },
+        ThrowsMessage<UnexpectedResponseError>(AllOf(HasSubstr(problem), Not(HasSubstr("a/b")))));
+  }
+  api->then({200, scope_of_the_key});
+  EXPECT_THAT(client().scope().project, Optional(std::string("p")));
+}
+
 TEST_F(HttpCallerTest, AKeyWithoutAnEnvironmentNeedsAScope) {
   caller();
   api->then({200, R"({"organization_id": "o", "project_id": "p"})"});
