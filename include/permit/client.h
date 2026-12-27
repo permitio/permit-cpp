@@ -98,8 +98,9 @@ class Client {
   /// False always means that the PDP denied it. Every failure throws, and is never false. The cloud
   /// PDP does not evaluate attribute-based rules, and does not say so.
   ///
-  /// `context` is what the policy can read about the request, such as an IP address. It is
-  /// merged with ClientOptions::context, and wins for the same name.
+  /// `context` is what your own policy code can read about the request, such as an IP address. The
+  /// conditions of user sets and resource sets do not read it. It is merged with
+  /// ClientOptions::context, and wins for the same name.
   ///
   /// Throws std::invalid_argument for a blank action, for a resource without a tenant if the client
   /// has no default tenant, and for a value that JSON cannot hold.
@@ -175,16 +176,16 @@ class Client {
   /// `__tenant` there too, to keep what the roles in tenants allow. The cloud PDP never includes
   /// what attribute-based rules allow.
   ///
-  /// Your own policy code cannot read the context here. If it makes an attribute from the context,
-  /// a rule on that attribute can decide otherwise than in check().
+  /// Attribute-based rules are decided without the context here. If your own policy code makes an
+  /// attribute from the context, a rule on that attribute can decide otherwise than in check().
   [[nodiscard]] std::map<std::string, ObjectPermissions> get_user_permissions(
       const UserPermissionsQuery& query) const;
 
   /// Returns the users who may do the action on the resource, and what allows each of them.
   ///
   /// The PDP container includes a user whom only an attribute-based rule allows if the context has
-  /// `enable_abac_authorized_users` set to true. The cloud PDP never includes such a user. Your own
-  /// policy code cannot read the context here, as in get_user_permissions.
+  /// `enable_abac_authorized_users` set to true. The cloud PDP never includes such a user.
+  /// Attribute-based rules are decided without the context, as in get_user_permissions.
   ///
   /// Throws std::invalid_argument as check().
   [[nodiscard]] AuthorizedUsers get_authorized_users(std::string_view action,

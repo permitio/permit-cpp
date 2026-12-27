@@ -53,8 +53,9 @@ class AuthZenService {
   /// type, such as `document:read`. An evaluation takes only the part after the colon. The PDP
   /// leaves out what a role in the tenant allows.
   ///
-  /// `context` is what the policy can read. It is merged with ClientOptions::context, and wins for
-  /// the same name.
+  /// `context` is merged with ClientOptions::context, and wins for the same name. Attribute-based
+  /// rules are decided without it here. If your own policy code makes an attribute from the
+  /// context, a rule on that attribute can decide otherwise than in evaluation().
   ///
   /// For a whole type, the result has each action that the subject may do on at least one object of
   /// the type. Ask evaluation() about an object before you allow anything on it.
@@ -67,7 +68,7 @@ class AuthZenService {
 
   /// Returns the objects of a type on which a subject has a role.
   ///
-  /// `context` is merged with ClientOptions::context, as in search_actions().
+  /// `context` is as in search_actions(): attribute-based rules are decided without it.
   ///
   /// This is not a decision. The PDP does not look at the action: it finds each object on which the
   /// subject has a role, whatever the role allows, and none that only a role in the tenant allows.
@@ -89,7 +90,8 @@ class AuthZenService {
   ///
   /// The PDP finds users, whatever the type is, and nobody for a resource without a tenant. The PDP
   /// container finds a user whom only an attribute-based rule allows if the context has
-  /// `enable_abac_authorized_users` set to true. The cloud PDP never does.
+  /// `enable_abac_authorized_users` set to true. The cloud PDP never does. Otherwise `context` is
+  /// as in search_actions(): attribute-based rules are decided without it.
   [[nodiscard]] std::vector<AuthZenSubject> search_subjects(std::string_view subject_type,
                                                             std::string_view action,
                                                             const AuthZenResource& resource,

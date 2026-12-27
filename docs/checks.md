@@ -58,8 +58,10 @@ A text can stand for the user and for the resource, as in `client.check("alice",
 - **Attributes** of the user and the resource are for attribute-based rules. They count for this
   check only, and don't change what Permit has stored. Take them from data that you trust. How to
   write the values is in [Attributes](users-and-roles.md#attributes).
-- **Context** is what your policy can read about the request, such as an IP address. The setting
-  `context` of the client adds the same values to every check.
+- **Context** is what your own policy code can read about the request, such as an IP address. The
+  conditions of user sets and resource sets don't read it. The setting `context` of the client adds
+  the same values to every check. `get_user_permissions`, `get_authorized_users` and the searches
+  of AuthZEN decide attribute-based rules without the context.
 
 ## A list of objects
 

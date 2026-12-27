@@ -393,6 +393,11 @@ CASES: dict[tuple[str, str, int], Case] = {
         answers={f"GET {FACTS}/users/alice": {"email": None}},
         requests=[f"GET {FACTS}/users/alice"],
     ),
+    ("docs/null-and-not-set.md", "In a reply", 2): Case(
+        output="0 permissions\n",
+        answers={f"GET {SCHEMA}/roles/editor": {"permissions": None}},
+        requests=[f"GET {SCHEMA}/roles/editor"],
+    ),
     ("docs/null-and-not-set.md", "In attributes", 1): Case(
         requests=[
             (
