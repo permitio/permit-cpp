@@ -762,8 +762,8 @@ std::ostream& operator<<(std::ostream& out, const RelationBlockRead& value);
 /// Sent by ResourceRolesService::update_role_derivation_conditions. Returned by
 /// ResourceRolesService::update_role_derivation_conditions.
 struct RoleDerivationSettings {
-  /// If true, the derived role or the specific rule will not apply if the resource has any direct
-  /// role. Sent as `false` if it is not set.
+  /// If true, a user who has any direct role on the object does not get the derived role there.
+  /// Direct roles of other users do not count. Sent as `false` if it is not set.
   Field<bool> no_direct_roles_on_object{};
 };
 bool operator==(const RoleDerivationSettings& left, const RoleDerivationSettings& right);
@@ -1974,8 +1974,8 @@ struct PolicyGuardRuleCreate {
   std::string resource_key;
   /// The key of the action.
   std::string action_key;
-  /// If True, the permission will be allowed for the role in the policy guard across all
-  /// projectswithin the policy scope, and the permission will be locked from further editing.
+  /// If True, the permission will be allowed for the role in the policy guard across all projects
+  /// within the policy scope, and the permission will be locked from further editing.
   bool is_allowed;
   /// The resource set that the permission will be applied to.
   Field<PolicyGuardConditionSet> resource_set{};
@@ -2020,8 +2020,8 @@ struct PolicyGuardRuleRead {
   std::string action_key{};
   /// Unique id of the policy guard rule.
   std::string id{};
-  /// If True, the permission will be allowed for the role in the policy guard across all
-  /// projectswithin the policy scope, and the permission will be locked from further editing.
+  /// If True, the permission will be allowed for the role in the policy guard across all projects
+  /// within the policy scope, and the permission will be locked from further editing.
   bool is_allowed{};
   /// Unique id of the organization that the policy guard rule belongs to.
   std::string organization_id{};
@@ -3419,8 +3419,8 @@ struct TenantRead {
   /// A unique id by which Permit will identify the tenant. The tenant key must be url-friendly
   /// (slugified).
   std::string key{};
-  /// Date and time when the tenant was last active (ISO_8601 format). In other words, this is the
-  /// last time a permission check was done on a resource belonging to this tenant.
+  /// The time at which the tenant was created. It does not change afterwards, so do not use it as
+  /// the last activity.
   Timestamp last_action_at{};
   /// A descriptive name for the tenant.
   std::string name{};
@@ -3480,8 +3480,7 @@ struct UserCreate {
   /// Arbitrary user attributes that will be used to enforce attribute-based access control
   /// policies. Printed as `[REDACTED]`.
   Field<JsonObject> attributes{};
-  /// The email of the user. If synced, will be unique inside the environment. Printed as
-  /// `[REDACTED]`.
+  /// The email of the user. Permit does not check that it is unique. Printed as `[REDACTED]`.
   Field<std::string> email{};
   /// First name of the user. Printed as `[REDACTED]`.
   Field<std::string> first_name{};
@@ -3680,8 +3679,7 @@ struct UserRead {
   JsonObject attributes{};
   /// Date and time when the user was created (ISO_8601 format).
   Timestamp created_at{};
-  /// The email of the user. If synced, will be unique inside the environment. Printed as
-  /// `[REDACTED]`.
+  /// The email of the user. Permit does not check that it is unique. Printed as `[REDACTED]`.
   std::optional<std::string> email{};
   /// Unique id of the environment that the user belongs to.
   std::string environment_id{};
@@ -3733,8 +3731,8 @@ struct UserUpdate {
   /// Arbitrary user attributes that will be used to enforce attribute-based access control
   /// policies. `nullptr` clears it. Printed as `[REDACTED]`.
   ClearableField<JsonObject> attributes{};
-  /// The email of the user. If synced, will be unique inside the environment. `nullptr` clears it.
-  /// Printed as `[REDACTED]`.
+  /// The email of the user. Permit does not check that it is unique. `nullptr` clears it. Printed
+  /// as `[REDACTED]`.
   ClearableField<std::string> email{};
   /// First name of the user. `nullptr` clears it. Printed as `[REDACTED]`.
   ClearableField<std::string> first_name{};

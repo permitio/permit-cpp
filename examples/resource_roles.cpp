@@ -25,7 +25,7 @@ int main() {
         "document", "editor", permit::DerivedRoleRuleCreate("owner", "folder", "parent"));
     std::cout << "The " << rule.role << " of a " << rule.on_resource << " gets it on documents\n";
 
-    // With this, the derivation does not apply to a document that has any direct role.
+    // With this, a user who has any direct role on a document does not get the derived role there.
     permit::RoleDerivationSettings conditions;
     conditions.no_direct_roles_on_object = true;
     roles.update_role_derivation_conditions("document", "editor", conditions);
