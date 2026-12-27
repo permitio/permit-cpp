@@ -42,21 +42,6 @@ _SAYS = {
 _EARLY_ACCESS = "Early access: it can change in any version."
 _NOT_BLANK = "A blank one throws std::invalid_argument."
 
-# Fields without a text in the spec, whose name alone says too little.
-_WITHOUT_A_TEXT = {
-    "assignments_created": "The number of role assignments that were created.",
-    "assignments_removed": "The number of role assignments that were removed.",
-    "created": "What was created.",
-    "created_at": "When it was created.",
-    "has_decision_logs": "Whether there are decision logs.",
-    "is_active": "Whether it is active.",
-    "last_used_at": "When it was last used.",
-    "mau": "The number of monthly active users.",
-    "num_shards": "The number of shards.",
-    "updated": "What was changed.",
-    "updated_at": "When it was last changed.",
-}
-
 
 @dataclass(frozen=True)
 class Enum:
@@ -66,6 +51,8 @@ class Enum:
     doc: tuple[str, ...]
     constants: dict[str, str]
     """The values, by the name of the constant."""
+    texts: dict[str, str]
+    """What each value means, by the name of the constant. Empty if the kit does not say it."""
     sent: bool
     """An argument of a call can have it."""
     returned: bool
@@ -204,6 +191,10 @@ class _Planner:
             name=name,
             doc=self._doc(model),
             constants=constants,
+            texts={
+                constant: self._texts.paragraph(model["value_docs"][value])
+                for constant, value in constants.items()
+            },
             sent=_is_sent(model),
             returned=_is_returned(model),
             written=any(map(_is_sent, holders)),
@@ -278,7 +269,7 @@ class _Planner:
             kind=kind,
             declared=declared,
             start=start,
-            doc=self._text_of(field, says),
+            doc=self._text_of(model, field, says),
             read=read,
             write=(*checks, write),
             argument=argument,
@@ -303,7 +294,7 @@ class _Planner:
             kind=kind,
             declared=declared,
             start=start,
-            doc=self._text_of(field, ""),
+            doc=self._text_of(model, field, ""),
             read=f'in.{method}("{field["name"]}", value.{name});',
             write=(),
             hidden=field["secret"] or field["redacted"],
@@ -361,10 +352,14 @@ class _Planner:
 
     # Texts
 
-    def _text_of(self, field: Json, says: str) -> str:
+    def _text_of(self, model: Json, field: Json, says: str) -> str:
+        if not re.search("[A-Za-z]", field["doc"]):
+            raise ValueError(
+                f"{model['name']}.{field['name']} has no text. Add one to `notes` in"
+                " api-specs/specs/models.json."
+            )
         shown = "Printed as `[REDACTED]`." if field["secret"] or field["redacted"] else ""
-        text = field["doc"] if re.search("[A-Za-z]", field["doc"]) else _without_a_text(field)
-        return self._texts.paragraph(text, says, shown)
+        return self._texts.paragraph(field["doc"], says, shown)
 
     def _default_of(self, model: Json, field: Json) -> str:
         """Returns a sentence about what the API does without the field."""
@@ -421,17 +416,6 @@ def _methods_that_send(ir: Json) -> dict[str, set[str]]:
         if operation["body"]:
             visit(_named_in(operation["body"]["type"]), operation["http_method"])
     return found
-
-
-def _without_a_text(field: Json) -> str:
-    name = field["sdk_name"]
-    if name in _WITHOUT_A_TEXT:
-        return _WITHOUT_A_TEXT[name]
-    words = " ".join(
-        {"id": "ID", "jwks": "JWKS", "pdp": "PDP", "url": "URL"}.get(w, w) for w in name.split("_")
-    )
-    counts = field["type"]["kind"] == "integer" and name.endswith("s")
-    return f"The number of {words}." if counts else f"The {words}."
 
 
 def _literal(value: Any) -> str:

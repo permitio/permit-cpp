@@ -73,6 +73,19 @@ class RealApiTest(unittest.TestCase):
             if member.fullmatch(line):
                 self.assertTrue(before.startswith("  /// "), line)
 
+    def test_every_value_has_a_text(self) -> None:
+        lines = self.written["include/permit/models/enums.h"].splitlines()
+        constants = [
+            (before, line.strip(" ,"))
+            for before, line in pairwise(lines)
+            if re.fullmatch(r"    \w+,?", line)
+        ]
+        without = [name for before, name in constants if not before.startswith("    /// ")]
+
+        # No source says when the API sends these two.
+        self.assertEqual(["empty_decision_logs", "missing_request_attribute"], without)
+        self.assertGreater(len(constants), 90)
+
 
 if __name__ == "__main__":
     unittest.main()

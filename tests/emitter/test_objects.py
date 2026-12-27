@@ -436,20 +436,15 @@ class FileTest(unittest.TestCase):
             text,
         )
 
-    def test_a_field_without_a_text_gets_one(self) -> None:
-        integer = {"kind": "integer"}
-        struct = _struct(
-            model(
-                "Pet",
-                "reply",
-                field("created_at", {"kind": "date-time"}, doc=""),
-                field("owner_id", doc=""),
-                field("toys", integer, doc="..."),
-            )
-        )
-        self.assertIn("  /// When it was created.\n  std::optional<Timestamp> created_at", struct)
-        self.assertIn("  /// The owner ID.\n  std::optional<std::string> owner_id", struct)
-        self.assertIn("  /// The number of toys.\n  std::optional<std::int64_t> toys", struct)
+    def test_a_field_without_a_text_stops_the_emitter(self) -> None:
+        for text in ("", "..."):
+            for direction in ("reply", "request"):
+                pet = model("Pet", direction, field("owner", doc=text))
+                with (
+                    self.subTest(text=text, direction=direction),
+                    self.assertRaisesRegex(ValueError, "Pet.owner has no text. Add one to `notes`"),
+                ):
+                    files(pet)
 
 
 class TestCodeTest(unittest.TestCase):

@@ -27,7 +27,8 @@ class Caller;
 /// one with a slash.
 class ProjectsService {
  public:
-  /// Returns one page of the projects that the API key may read, without a total count.
+  /// Returns one page of the projects that the API key may read, without a total count. `options`
+  /// says which page to read, and how many items it has.
   [[nodiscard]] Page<ProjectRead> list(const ListOptions& options = {}) const;
   /// Returns all projects that the API key may read, from the page of the options on. Only a loop
   /// over them sends requests.

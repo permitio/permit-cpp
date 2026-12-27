@@ -13,9 +13,22 @@
 namespace permit {
 
 /// A call that failed. what() names the operation and says what to do. It never holds a secret.
+///
+/// Catch the classes that your application can act on, and this one for all other failures:
+///
+///     try {
+///       std::cout << client.users().get("alice").key;
+///     } catch (const permit::NotFoundError&) {
+///       std::cout << "There is no such user";
+///     } catch (const permit::ApiError& error) {
+///       std::cout << "Status " << error.status() << ": " << error.what();
+///     } catch (const permit::Error& error) {
+///       std::cout << "No answer: " << error.what();
+///     }
 class Error : public std::runtime_error {
  public:
-  /// For the SDK, and for the tests of an application.
+  /// For the SDK, and for the tests of an application. operation() returns `operation`, and what()
+  /// returns `message`.
   Error(const std::string& operation, const std::string& message)
       : std::runtime_error(message), operation_(std::make_shared<const std::string>(operation)) {}
 
@@ -58,7 +71,8 @@ struct ApiErrorDetails {
 /// The API or the PDP answered with an error status.
 class ApiError : public Error {
  public:
-  /// For the SDK, and for the tests of an application.
+  /// For the SDK, and for the tests of an application. operation() returns `operation`, what()
+  /// returns `message`, and details() returns `details`.
   ApiError(const std::string& operation, const std::string& message, ApiErrorDetails details)
       : Error(operation, message),
         details_(std::make_shared<const ApiErrorDetails>(std::move(details))) {}
@@ -129,7 +143,8 @@ class TimeoutError final : public ConnectionError {
 /// which the client does not follow.
 class UnexpectedResponseError final : public Error {
  public:
-  /// For the SDK, and for the tests of an application.
+  /// For the SDK, and for the tests of an application. what() returns `message`, and the other
+  /// arguments are what the methods with their names return.
   UnexpectedResponseError(const std::string& operation, const std::string& message, int status,
                           std::optional<std::string> request_id)
       : Error(operation, message),

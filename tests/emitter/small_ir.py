@@ -46,7 +46,9 @@ def model(name: str, direction: str, *fields: Json, **changes: Any) -> Json:
 
 def enum(name: str, direction: str, *values: str, **changes: Any) -> Json:
     """Returns an enum of the control plane."""
-    described = model(name, direction, kind="enum", values=list(values), **changes)
+    texts = {value: f"What {value} means." for value in values}
+    changes = {"kind": "enum", "values": list(values), "value_docs": texts, **changes}
+    described = model(name, direction, **changes)
     del described["fields"], described["required_arguments"]
     return described
 

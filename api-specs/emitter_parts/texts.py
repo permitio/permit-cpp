@@ -13,8 +13,9 @@ WIDTH = 100
 FIXED_SPACE = "\N{NO-BREAK SPACE}"
 """Stands for a space where a line may not end."""
 _CODE = r"`[^`]*`"
-# Doxygen would read these as a command, a tag or a link.
-_MARKUP = re.compile(rf"{_CODE}|[\\@<>#%]")
+# Doxygen would read these as a command, a tag or a link. It links the key of a resource instance
+# such as file:my_file too, unless the key is in quotes.
+_MARKUP = re.compile(rf'{_CODE}|(?P<key>(?<!")\bfile:\w+)|[\\@<>#%]')
 # At the start of a line, Markdown reads these as a list, a quote or a heading.
 _NOT_FIRST = re.compile(r" (?=(?:[-+*=>]+|\d+[.)]) )")
 
@@ -65,6 +66,8 @@ def _sentence(text: str) -> str:
 
 
 def _escaped(match: re.Match[str]) -> str:
+    if match["key"]:
+        return f'"{match["key"]}"'
     return match[0] if len(match[0]) > 1 else f"\\{match[0]}"
 
 

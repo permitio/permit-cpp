@@ -58,9 +58,13 @@ struct SyncWait {
   std::optional<SyncPolicy> policy{};
 };
 
-/// The level of a line for the logger: `debug` for a request, and `warning` for a setting that
-/// looks wrong.
-enum class LogLevel { debug, warning };
+/// The level of a line for the logger.
+enum class LogLevel {
+  /// One attempt of a request, with its status and its time.
+  debug,
+  /// A setting that looks wrong.
+  warning
+};
 
 /// Gets one line for each attempt of a call, and warnings about the settings.
 using Logger = std::function<void(LogLevel level, std::string_view line)>;

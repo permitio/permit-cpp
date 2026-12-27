@@ -71,7 +71,8 @@ struct TenantUserListOptions {
 /// one with a slash.
 class TenantsService {
  public:
-  /// Returns one page of the tenants.
+  /// Returns one page of the tenants. `options` has the page and the filters, such as
+  /// TenantListOptions::search.
   [[nodiscard]] Page<TenantRead> list(const TenantListOptions& options = {}) const;
   /// Returns all tenants that match, from the page of the options on. Only a loop over them sends
   /// requests.
@@ -98,6 +99,7 @@ class TenantsService {
   void remove(std::string_view tenant) const;
 
   /// Returns one page of the users of a tenant. It has no users if there is no such tenant.
+  /// `options` has the page and the filters, such as TenantUserListOptions::role.
   [[nodiscard]] Page<UserRead> list_tenant_users(std::string_view tenant,
                                                  const TenantUserListOptions& options = {}) const;
   /// Returns all users of a tenant that match, from the page of the options on, or none if there is
@@ -130,6 +132,9 @@ class TenantsService {
   /// Creates tenants, at least one. If the call fails with an error of the API, for example because
   /// one tenant exists already, it creates none of them.
   ///
+  /// The API limits how many tenants one call takes, see
+  /// https://docs.permit.io/how-to/bulk-operations#bulk-limits.
+  ///
   /// Throws ConflictError if there is already a tenant with one of the keys. Throws ForbiddenError
   /// if there are more tenants than the API allows in one call, or if the API key may not create
   /// tenants.
@@ -138,6 +143,9 @@ class TenantsService {
   /// Deletes tenants with all data that belongs to them. It takes their keys or IDs, at least one,
   /// and each tenant once. If one of them does not exist, the call fails and deletes none, unlike
   /// UsersService::bulk_delete.
+  ///
+  /// The API limits how many tenants one call takes, see
+  /// https://docs.permit.io/how-to/bulk-operations#bulk-limits.
   ///
   /// The client sends the request again after a server error or a lost reply. The call can then
   /// throw NotFoundError although an earlier request deleted the tenants.

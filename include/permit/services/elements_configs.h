@@ -23,7 +23,8 @@ class Caller;
 /// Early access: it can change in any version.
 class ElementsConfigsService {
  public:
-  /// Returns one page of the configurations.
+  /// Returns one page of the configurations. `options` says which page to read, and how many items
+  /// it has.
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] Page<ElementsConfigRead> list(const ListOptions& options = {}) const;
@@ -32,13 +33,17 @@ class ElementsConfigsService {
   /// Early access: it can change in any version.
   [[nodiscard]] Paged<ElementsConfigRead> all(const ListOptions& options = {}) const;
 
-  /// Returns a configuration. Throws NotFoundError if there is no such configuration.
+  /// Returns a configuration. Throws NotFoundError if there is no such configuration. `config` is
+  /// its key or ID.
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] ElementsConfigRead get(std::string_view config) const;
 
   /// Creates a configuration, and returns it. The `roles_to_levels` that it returns leaves out the
   /// roles of the new configuration. get() returns them.
+  ///
+  /// `config` has the key, the name and the type of the new configuration, its settings, and the
+  /// level of each role.
   ///
   /// Throws ConflictError if the key is taken.
   ///
@@ -49,6 +54,8 @@ class ElementsConfigsService {
   /// are. A webhook in the update replaces both the URL and the bearer token of the old one, so a
   /// webhook without a token removes the token.
   ///
+  /// `config` is the key or the ID of the configuration, and `changes` has the fields to change.
+  ///
   /// A role that `roles_to_levels` leaves out keeps its level. To take the level of a role away,
   /// list the role under `HIDDEN`. The `roles_to_levels` that it returns leaves out the roles that
   /// had no level before. get() returns them.
@@ -58,7 +65,7 @@ class ElementsConfigsService {
   /// Early access: it can change in any version.
   ElementsConfigRead update(std::string_view config, const ElementsConfigUpdate& changes) const;
 
-  /// Deletes a configuration.
+  /// Deletes a configuration. `config` is its key or ID.
   ///
   /// Throws NotFoundError if there is no such configuration, unless an earlier attempt of this call
   /// may have deleted it.

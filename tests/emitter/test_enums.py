@@ -1,5 +1,6 @@
 """Tests what an enum becomes."""
 
+import re
 import unittest
 
 from small_ir import enum, field, files, model, part
@@ -11,11 +12,20 @@ class EnumTest(unittest.TestCase):
     def test_a_constant_has_the_value_in_snake_case(self) -> None:
         status = enum("PetStatus", "reply", "IN_CARE", "Basic", "bool", "no-id")
         text = files(status)
-        self.assertIn("  enum Known { in_care, basic, bool_, no_id };", text["enums.h"])
+        constants = re.findall(r"^    (\w+),?$", part(text["enums.h"], "class PetStatus"), re.M)
+        self.assertEqual(constants, ["in_care", "basic", "bool_", "no_id"])
         self.assertIn(
             "constexpr std::array<std::string_view, 4> "
             'values_of_pet_status{"IN_CARE", "Basic", "bool", "no-id"};',
             text["src/generated/enums.cpp"],
+        )
+
+    def test_a_constant_has_the_text_of_its_value(self) -> None:
+        texts = {"NEW": "Seen by [[Pet.owner]] only.", "old": ""}
+        status = enum("PetStatus", "reply", "NEW", "old", value_docs=texts)
+        self.assertIn(
+            "  enum Known {\n    /// Seen by Pet::owner only.\n    new_,\n    old\n  };",
+            files(status, model("Pet", "reply", field("owner")))["enums.h"],
         )
 
     def test_the_class_takes_a_constant_and_any_text(self) -> None:
@@ -52,8 +62,8 @@ class EnumTest(unittest.TestCase):
         for name in ("enums.h", "src/generated/enums.cpp"):
             self.assertLessEqual(max(map(len, text[name].splitlines())), 100)
         self.assertIn(
-            "a_value_with_a_long_name_c,\n               a_value_with_a_long_name_d,",
-            text["enums.h"],
+            '"A_VALUE_WITH_A_LONG_NAME_c",\n    "A_VALUE_WITH_A_LONG_NAME_d",',
+            text["src/generated/enums.cpp"],
         )
 
 

@@ -23,7 +23,8 @@ class Caller;
 /// one with a slash.
 class UserAttributesService {
  public:
-  /// Returns one page of the user attributes, without a total count.
+  /// Returns one page of the user attributes, without a total count. `options` says which page to
+  /// read, and how many items it has.
   [[nodiscard]] Page<ResourceAttributeRead> list(const ListOptions& options = {}) const;
   /// Returns all of them, from the page of the options on. Only a loop over them sends requests.
   [[nodiscard]] Paged<ResourceAttributeRead> all(const ListOptions& options = {}) const;

@@ -1,21 +1,30 @@
-# The API reference of the public headers. scripts/reference.sh builds it from the root of the
-# repository. It sets the version, the folders, and that a warning is an error.
+# The site with the guides and the API reference. scripts/reference.sh builds it from the root of
+# the repository. It sets the version, the folders, and that a warning is an error.
 
 PROJECT_NAME           = "Permit.io C++ SDK"
 PROJECT_BRIEF          = "Permission checks, and the management of users, roles and policies"
 
-INPUT                  = include/permit docs/reference.dox
-FILE_PATTERNS          = *.h *.dox
+INPUT                  = README.md docs MIGRATION.md CHANGELOG.md SECURITY.md include/permit
+FILE_PATTERNS          = *.h *.dox *.md
+# Only for those who change the SDK.
+EXCLUDE                = docs/adding-operations.md
+USE_MDFILE_AS_MAINPAGE = README.md
+# A link to a heading then works on GitHub and on the site.
+MARKDOWN_ID_STYLE      = GITHUB
 RECURSIVE              = YES
-STRIP_FROM_PATH        = include
+STRIP_FROM_PATH        = include .
 STRIP_FROM_INC_PATH    = include
 # The names in this namespace are not for applications.
 EXCLUDE_SYMBOLS        = permit::detail permit::detail::*
 # The operators of the models have no text in the headers.
 INPUT_FILTER           = "awk -f docs/doxygen.awk"
+# Files that are not on the site, such as the examples, are on GitHub.
+FILTER_PATTERNS        = "*.md=awk -f docs/links.awk"
+# Doxygen would break the address in the link of the security policy.
+OBFUSCATE_EMAILS       = NO
 
-# The first sentence of a text is the summary. A public name without a text is a warning. The
-# constants of an enum say what they are with their names.
+# The first sentence of a text is the summary. A public name without a text is a warning, but not a
+# constant of an enum: two have no text, and tests/emitter/test_emitter.py names them.
 JAVADOC_AUTOBRIEF      = YES
 EXTRACT_ALL            = NO
 WARN_IF_UNDOCUMENTED   = YES

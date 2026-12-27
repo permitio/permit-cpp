@@ -38,6 +38,7 @@ inline std::string text_of(const char* text) {
 
 /// A JSON value, for attributes, contexts and settings.
 ///
+///     permit::User user = "john@example.com";
 ///     user.attributes = {{"level", 3}, {"tags", permit::JsonArray{"a", "b"}},
 ///                        {"address", permit::JsonObject{{"city", "Oslo"}}}};
 ///
@@ -56,7 +57,20 @@ class Json {
 
  public:
   /// What a value is, in the words of JSON.
-  enum class Type { null, boolean, number, string, array, object };
+  enum class Type {
+    /// No value. is_null() is true.
+    null,
+    /// True or false, for as_bool().
+    boolean,
+    /// An integer or a decimal, for as_int64(), as_uint64(), as_double() and number_text().
+    number,
+    /// A text, for as_string().
+    string,
+    /// A list of values, for as_array().
+    array,
+    /// Values by their names, for as_object().
+    object
+  };
 
   /// Creates null.
   explicit Json() noexcept = default;

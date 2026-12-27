@@ -59,6 +59,10 @@ class AccessRequestsService {
  public:
   /// Returns one page of the access requests that a user can see.
   ///
+  /// `config` is the key or the ID of the Elements configuration, `tenant` that of the tenant, and
+  /// `user` that of the user as whom the call acts, which is no filter for who made the requests.
+  /// `options` has the page and the filters, such as AccessRequestListOptions::status.
+  ///
   /// A user with level 1 or 2 in the configuration sees the requests of other users too. A user
   /// with level 3 sees only their own.
   ///
@@ -69,6 +73,8 @@ class AccessRequestsService {
   /// Returns all access requests that a user can see and that match, from the page of the options
   /// on. Only a loop over them sends requests.
   ///
+  /// `config`, `user` and `tenant` are those of list().
+  ///
   /// Early access: it can change in any version.
   [[nodiscard]] Paged<AccessRequestListItem> all(
       std::string_view config, std::string_view user, std::string_view tenant,
@@ -77,11 +83,18 @@ class AccessRequestsService {
   /// Returns an access request. The API refuses this for a user who may not review it, also for the
   /// one who made it. list() returns the requests of that user.
   ///
+  /// `config` is the key or the ID of the Elements configuration, `tenant` that of the tenant, and
+  /// `user` that of the reviewer. `request` is the ID of the request.
+  ///
   /// Early access: it can change in any version.
   [[nodiscard]] AccessRequestRead get(std::string_view config, std::string_view user,
                                       std::string_view tenant, std::string_view request) const;
 
   /// Creates an access request for a user, and returns the request as the API stored it.
+  ///
+  /// `config` is the key or the ID of the Elements configuration, `tenant` that of the tenant, and
+  /// `user` that of the user who asks. `request` names the role, and where the user wants to have
+  /// it.
   ///
   /// Early access: it can change in any version.
   AccessRequestRead create(std::string_view config, std::string_view user, std::string_view tenant,
@@ -89,6 +102,10 @@ class AccessRequestsService {
 
   /// Approves an access request, which gives the user who made it the role that they asked for, in
   /// the tenant or on the resource instance of the request. Returns the request after the change.
+  ///
+  /// `config` is the key or the ID of the Elements configuration, `tenant` that of the tenant, and
+  /// `user` that of the reviewer. `request` is the ID of the request, and `review` can have a
+  /// comment.
   ///
   /// A reviewer is a user with level 1 in the configuration, or with level 2 if the role of the
   /// request is not itself at level 1. The API refuses reviewers of their own request, and a
@@ -108,6 +125,10 @@ class AccessRequestsService {
   /// Denies an access request, and returns the request after the change. The users who can approve
   /// it can also deny it.
   ///
+  /// `config` is the key or the ID of the Elements configuration, `tenant` that of the tenant, and
+  /// `user` that of the reviewer. `request` is the ID of the request, and `review` can have a
+  /// comment.
+  ///
   /// After a ConnectionError or a ServerError the server may have done it. The client does not send
   /// the request again, so read the status first.
   ///
@@ -121,6 +142,9 @@ class AccessRequestsService {
   /// can do this, while it is pending, and the API refuses a user who may not manage users in the
   /// Elements configuration. For such a user, use ElementsService::cancel_access_request.
   ///
+  /// `config` is the key or the ID of the Elements configuration, `tenant` that of the tenant, and
+  /// `user` that of the user who made the request. `request` is the ID of the request.
+  ///
   /// After a ConnectionError or a ServerError the server may have done it. The client does not send
   /// the request again, so read the status first.
   ///
@@ -131,6 +155,10 @@ class AccessRequestsService {
                            std::string_view request) const;
 
   /// Changes the review of an access request, and returns the request after the change.
+  ///
+  /// `config` is the key or the ID of the Elements configuration, `tenant` that of the tenant, and
+  /// `user` that of the reviewer. `request` is the ID of the request, and `review` has the new
+  /// comment and the new role.
   ///
   /// The API has refused this call for every caller so far, so expect a ForbiddenError.
   ///

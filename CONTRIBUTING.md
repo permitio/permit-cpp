@@ -49,7 +49,7 @@ synthetic users in tests.
 | `tests/consumer` | The project of a customer, which builds with the installed SDK |
 | `fuzz` | Fuzz targets with their inputs. They need the Clang of LLVM. |
 | `examples` | One small program for each service |
-| `docs` | Guides, and the settings of the API reference |
+| `docs` | Guides, and the settings of the documentation site |
 | `third_party` | Copies of other projects with their checksums |
 | `ports`, `versions` | The vcpkg registry. Only `scripts/update_port.sh` changes them, after a release. |
 
@@ -61,8 +61,12 @@ synthetic users in tests.
 - A new file in the root of the repository stays out of the archive of a release. If applications
   need it, change `scripts/build_archive.sh` and `scripts/archive-files.txt` together. `bash
   scripts/rehearse.sh` builds the archive from your last commit and uses it as a customer does.
-- `bash scripts/reference.sh` builds the API reference in `build/reference`, with Doxygen 1.18.0. It
-  fails for a public name without a text.
+- `bash scripts/reference.sh` builds the documentation site in `build/reference`, with Doxygen
+  1.18.0: the README, the guides, the migration guide, the changelog and the API reference. It fails
+  for a public name without a text and for a link that leads nowhere. Add a new guide to
+  `docs/reference.dox` and to the README.
+- `tests/docs/samples_test.py` compiles and runs each C++ sample of the README, the guides and the
+  comments of the headers. A new sample needs a case in `sample_cases.py` beside it.
 
 A pull request builds the SDK once on each system. `main` builds every row of
 [build-rows.json](.github/build-rows.json): each supported system and compiler, the oldest and the

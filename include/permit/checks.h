@@ -96,7 +96,8 @@ struct CheckRequest {
   std::string action;
   /// The object or the resource type.
   Resource resource;
-  /// What the policy can read. It is merged with the context of the client.
+  /// What your own policy code can read. The conditions of user sets and resource sets do not read
+  /// it. It is merged with the context of the client, and wins for the same name.
   JsonObject context{};
 };
 
@@ -159,7 +160,9 @@ struct UserPermissionsQuery {
   /// tenant, whose type is `__tenant`. Without this type, the result leaves it out, also for
   /// objects of the other types.
   std::optional<std::vector<std::string>> resource_types{};
-  /// What the policy can read. It is merged with the context of the client.
+  /// Can have `enable_abac_user_permissions`, as Client::get_user_permissions says.
+  /// Attribute-based rules are decided without this context. It is merged with the context of the
+  /// client, and wins for the same name.
   JsonObject context{};
 };
 

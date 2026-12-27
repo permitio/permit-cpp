@@ -42,6 +42,12 @@ class ParagraphTest(unittest.TestCase):
             "Use \\<id\\> or a\\\\b, 5 \\% of \\@all, and `a <b> \\ c`.",
         )
 
+    def test_a_key_that_looks_like_a_url_is_in_quotes(self) -> None:
+        self.assertEqual(
+            _TEXTS.paragraph('The key (i.e: file:my_file), or "file:my_file".'),
+            'The key (i.e: "file:my_file"), or "file:my_file".',
+        )
+
 
 class CommentTest(unittest.TestCase):
     """The lines of a comment."""

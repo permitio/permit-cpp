@@ -19,8 +19,8 @@ class ProxyConfigSecret {
  public:
   /// Makes the credential of a bearer token.
   [[nodiscard]] static ProxyConfigSecret bearer(std::string token);
-  /// Makes the credential of a user name and a password. Throws std::invalid_argument if the user
-  /// name holds a colon.
+  /// Makes the credential of a user name and a password. Throws std::invalid_argument if
+  /// `username` holds a colon.
   [[nodiscard]] static ProxyConfigSecret basic(const std::string& username,
                                                const std::string& password);
   /// Makes a credential of headers, by their names.

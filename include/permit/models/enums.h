@@ -13,14 +13,62 @@ namespace permit {
 class ApiErrorCode {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { invalid_input, invalid_jwks_configuration, unexpected_error, not_found,
-               duplicate_entity, empty_decision_logs, missing_request_attribute, forbidden_access,
-               invalid_permission_format, missing_permissions, unsupported_attribute_type,
-               missing_resource_attribute, mismatch_attributes_types, invalid_policy_repo_status,
-               invalid_smtp_configuration, mismatch_resource_instances_tenants,
-               pagination_size_overreached, mismatch_relation_type, concurrent_operation_disallowed,
-               unauthorized, condition_set_over_depth, policy_guard_protected, key_scope,
-               not_provisioned, policy_build_not_recorded };
+  enum Known {
+    /// The request is not valid. The message says why.
+    invalid_input,
+    /// The API could not read a valid key set for the JWKS config of the environment.
+    invalid_jwks_configuration,
+    /// The API could not finish the request for a reason that has no code of its own.
+    unexpected_error,
+    /// There is no such object, or the API key cannot see it.
+    not_found,
+    /// There is already an object with this key, or with another value that has to be unique.
+    duplicate_entity,
+    empty_decision_logs,
+    missing_request_attribute,
+    /// The API key may not do this, or nobody may, for example because the object is built in.
+    forbidden_access,
+    /// A permission is neither an ID nor written as `document:read`.
+    invalid_permission_format,
+    /// A permission in the request does not exist. Create the resource and its action first.
+    missing_permissions,
+    /// A condition uses an attribute whose type this kind of condition set does not support.
+    unsupported_attribute_type,
+    /// A condition uses an attribute that the resource does not have.
+    missing_resource_attribute,
+    /// Two attributes that a condition compares do not have the same type, or a relationship tuple
+    /// connects objects of different tenants.
+    mismatch_attributes_types,
+    /// The policy repository cannot be activated in the status that it has.
+    invalid_policy_repo_status,
+    /// Permit could not send an email with the settings of your email provider.
+    invalid_smtp_configuration,
+    /// The request names another tenant than that of the resource instance, or names none where a
+    /// new resource instance needs one.
+    mismatch_resource_instances_tenants,
+    /// There are more results than the API returns for one query. Use filters, or a shorter time.
+    pagination_size_overreached,
+    /// The subject or the object of a relationship tuple does not have the resource type that the
+    /// relation connects.
+    mismatch_relation_type,
+    /// The same operation is still running. Wait until it has ended, and try again.
+    concurrent_operation_disallowed,
+    /// The request has no valid API key.
+    unauthorized,
+    /// With this change, the conditions of a set would be nested too deeply for the PDP. Nothing
+    /// was changed.
+    condition_set_over_depth,
+    /// A policy guard protects the environment from this change. An admin of the organization can
+    /// take the project out of the scope of the guard.
+    policy_guard_protected,
+    /// The API key has no access to the environment: it is for another project or organization, or
+    /// its access level is too low.
+    key_scope,
+    /// Nexus PDP is not active for the environment. The support of Permit can activate it.
+    not_provisioned,
+    /// The environment exists, but no build of its policy is recorded yet.
+    policy_build_not_recorded
+  };
 
   /// Takes a known value.
   ApiErrorCode(Known value);
@@ -49,7 +97,14 @@ std::ostream& operator<<(std::ostream& out, ApiErrorCode::Known value);
 class ApiKeyObjectType {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { org, project, env };
+  enum Known {
+    /// The whole organization, with all its projects and environments.
+    org,
+    /// One project, with all its environments.
+    project,
+    /// One environment, and none of the others in its project.
+    env
+  };
 
   /// Takes a known value.
   ApiKeyObjectType(Known value);
@@ -78,7 +133,17 @@ std::ostream& operator<<(std::ostream& out, ApiKeyObjectType::Known value);
 class ApiKeyOwnerType {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { pdp_config, member, elements, nats_pdp_config };
+  enum Known {
+    /// A PDP uses the key, which belongs to its configuration.
+    pdp_config,
+    /// A member of the organization uses the key, or your own code. Only this type can be created
+    /// with ApiKeysService::create.
+    member,
+    /// Permit Elements uses the key.
+    elements,
+    /// The Nexus PDP of the environment uses the key.
+    nats_pdp_config
+  };
 
   /// Takes a known value.
   ApiKeyOwnerType(Known value);
@@ -107,7 +172,24 @@ std::ostream& operator<<(std::ostream& out, ApiKeyOwnerType::Known value);
 class AttributeType {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { bool_, number, string, time, array, json, object, object_array };
+  enum Known {
+    /// `true` or `false`.
+    bool_,
+    /// A number, with or without a fraction.
+    number,
+    /// A text.
+    string,
+    /// A point in time.
+    time,
+    /// A list of values.
+    array,
+    /// Any JSON value.
+    json,
+    /// A JSON object.
+    object,
+    /// A list of JSON objects.
+    object_array
+  };
 
   /// Takes a known value.
   AttributeType(Known value);
@@ -136,7 +218,16 @@ std::ostream& operator<<(std::ostream& out, AttributeType::Known value);
 class AuditLogQueryType {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { check, get_user_permissions, get_authorized_users, none };
+  enum Known {
+    /// Permission checks, one at a time or in bulk. The API lists these if the filter is left out.
+    check,
+    /// Queries for the permissions of a user, as Client::get_user_permissions sends them.
+    get_user_permissions,
+    /// Queries for the users who may do an action, as Client::get_authorized_users sends them.
+    get_authorized_users,
+    /// Queries of every type.
+    none
+  };
 
   /// Takes a known value.
   AuditLogQueryType(Known value);
@@ -165,7 +256,14 @@ std::ostream& operator<<(std::ostream& out, AuditLogQueryType::Known value);
 class AuthMechanism {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { bearer, basic, headers };
+  enum Known {
+    /// The secret is a token, sent as a bearer token in the `Authorization` header.
+    bearer,
+    /// The secret is a user name and a password, sent with HTTP basic authentication.
+    basic,
+    /// The secret is an object of header names and values, which are added to the request.
+    headers
+  };
 
   /// Takes a known value.
   AuthMechanism(Known value);
@@ -194,7 +292,12 @@ std::ostream& operator<<(std::ostream& out, AuthMechanism::Known value);
 class ConditionSetType {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { userset, resourceset };
+  enum Known {
+    /// The users whose attributes match the conditions.
+    userset,
+    /// The objects of one resource type whose attributes match the conditions.
+    resourceset
+  };
 
   /// Takes a known value.
   ConditionSetType(Known value);
@@ -225,7 +328,18 @@ std::ostream& operator<<(std::ostream& out, ConditionSetType::Known value);
 class ElementsType {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { user_management, audit_log, approval_flow, operation_approval, approval_management };
+  enum Known {
+    /// Shows the users of a tenant, and changes their roles.
+    user_management,
+    /// Shows the audit log of a tenant.
+    audit_log,
+    /// Users ask for a role with it, which makes an access request.
+    approval_flow,
+    /// Users ask with it for the approval of one operation.
+    operation_approval,
+    /// Reviewers approve or deny the operation approvals of users with it.
+    approval_management
+  };
 
   /// Takes a known value.
   ElementsType(Known value);
@@ -254,7 +368,14 @@ std::ostream& operator<<(std::ostream& out, ElementsType::Known value);
 class EnvironmentCopyConflictStrategy {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { fail, overwrite };
+  enum Known {
+    /// The copy changes nothing and fails if it finds a conflict. A role that both environments
+    /// have is not a conflict by itself: it can get more permissions, see
+    /// EnvironmentsService::copy.
+    fail,
+    /// An object of the source environment replaces the one that the target environment has.
+    overwrite
+  };
 
   /// Takes a known value.
   EnvironmentCopyConflictStrategy(Known value);
@@ -285,7 +406,22 @@ std::ostream& operator<<(std::ostream& out, EnvironmentCopyConflictStrategy::Kno
 class MappingRuleHttpMethod {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { get, post, put, patch, delete_, head, options };
+  enum Known {
+    /// `GET` requests.
+    get,
+    /// `POST` requests.
+    post,
+    /// `PUT` requests.
+    put,
+    /// `PATCH` requests.
+    patch,
+    /// `DELETE` requests.
+    delete_,
+    /// `HEAD` requests.
+    head,
+    /// `OPTIONS` requests.
+    options
+  };
 
   /// Takes a known value.
   MappingRuleHttpMethod(Known value);
@@ -314,7 +450,11 @@ std::ostream& operator<<(std::ostream& out, MappingRuleHttpMethod::Known value);
 class MappingRuleUrlType {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { regex };
+  enum Known {
+    /// The URL of the rule is a regular expression, which has to match from the start of the URL.
+    /// End it with `$` to match the whole URL.
+    regex
+  };
 
   /// Takes a known value.
   MappingRuleUrlType(Known value);
@@ -343,7 +483,16 @@ std::ostream& operator<<(std::ostream& out, MappingRuleUrlType::Known value);
 class MemberAccessLevel {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { admin, write, read, no_access };
+  enum Known {
+    /// Also gives access to others and takes it away, such as with members and API keys.
+    admin,
+    /// Reads, creates, changes and deletes, but does not give access to others.
+    write,
+    /// Only reads.
+    read,
+    /// No access at all.
+    no_access
+  };
 
   /// Takes a known value.
   MemberAccessLevel(Known value);
@@ -372,7 +521,14 @@ std::ostream& operator<<(std::ostream& out, MemberAccessLevel::Known value);
 class MissingUserPolicy {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { fail, ignore, create };
+  enum Known {
+    /// The call fails if a user does not exist, and assigns nothing.
+    fail,
+    /// Skips the assignments whose user does not exist.
+    ignore,
+    /// Creates the users that do not exist, and assigns the roles to them.
+    create
+  };
 
   /// Takes a known value.
   MissingUserPolicy(Known value);
@@ -401,7 +557,16 @@ std::ostream& operator<<(std::ostream& out, MissingUserPolicy::Known value);
 class RenderIssueCode {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { opa_check, unreadable, portability, too_large };
+  enum Known {
+    /// OPA, the policy engine, refuses the policy that the conditions give.
+    opa_check,
+    /// Permit cannot read the stored conditions of the set or of one of its parents.
+    unreadable,
+    /// The conditions give a policy that not every PDP can load.
+    portability,
+    /// The conditions of the set and of its parents are too large together.
+    too_large
+  };
 
   /// Takes a known value.
   RenderIssueCode(Known value);
@@ -433,7 +598,16 @@ std::ostream& operator<<(std::ostream& out, RenderIssueCode::Known value);
 class RequestStatus {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { pending, approved, denied, canceled };
+  enum Known {
+    /// Nobody has approved, denied or canceled the request yet.
+    pending,
+    /// A reviewer approved the request. The user of an access request then has the role.
+    approved,
+    /// A reviewer denied the request.
+    denied,
+    /// The user who made the request took it back.
+    canceled
+  };
 
   /// Takes a known value.
   RequestStatus(Known value);
@@ -464,7 +638,12 @@ std::ostream& operator<<(std::ostream& out, RequestStatus::Known value);
 class RequestType {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { access_request, operation_approval };
+  enum Known {
+    /// A user asks for a role.
+    access_request,
+    /// A user asks for the approval of one operation.
+    operation_approval
+  };
 
   /// Takes a known value.
   RequestType(Known value);
@@ -493,7 +672,14 @@ std::ostream& operator<<(std::ostream& out, RequestType::Known value);
 class SearchOperator {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { startswith, endswith, contains };
+  enum Known {
+    /// The value starts with the searched text.
+    startswith,
+    /// The value ends with the searched text.
+    endswith,
+    /// The searched text is anywhere in the value. The API uses this if the operator is left out.
+    contains
+  };
 
   /// Takes a known value.
   SearchOperator(Known value);
@@ -522,7 +708,16 @@ std::ostream& operator<<(std::ostream& out, SearchOperator::Known value);
 class TaskStatus {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { processing, success, failure, cancelled };
+  enum Known {
+    /// The task waits or runs. Ask again later.
+    processing,
+    /// The task is done, and `result` has what it made.
+    success,
+    /// The task failed. `error` says why.
+    failure,
+    /// The task was stopped before its end.
+    cancelled
+  };
 
   /// Takes a known value.
   TaskStatus(Known value);
@@ -551,7 +746,13 @@ std::ostream& operator<<(std::ostream& out, TaskStatus::Known value);
 class UserInviteStatus {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { pending, approved };
+  enum Known {
+    /// The invite was not approved yet.
+    pending,
+    /// The invite was approved. Creating an invite with this status does not create the user: use
+    /// UserInvitesService::approve.
+    approved
+  };
 
   /// Takes a known value.
   UserInviteStatus(Known value);
@@ -580,7 +781,13 @@ std::ostream& operator<<(std::ostream& out, UserInviteStatus::Known value);
 class UserStatus {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { active, pending };
+  enum Known {
+    /// A reply can have this status for a user who has not signed in, so do not use it to find that
+    /// out.
+    active,
+    /// The status of a user who is added to a tenant. It stays after the user signs in.
+    pending
+  };
 
   /// Takes a known value.
   UserStatus(Known value);
@@ -611,7 +818,12 @@ std::ostream& operator<<(std::ostream& out, UserStatus::Known value);
 class WebhookType {
  public:
   /// The values that this version of the SDK knows.
-  enum Known { elements, pdp_sync_error };
+  enum Known {
+    /// Permit calls it with the events of a component of Permit Elements.
+    elements,
+    /// An older type, for errors in the sync of a PDP. A new webhook cannot have it.
+    pdp_sync_error
+  };
 
   /// Takes a known value.
   WebhookType(Known value);

@@ -52,7 +52,7 @@ struct AccessRequestDetails {
   /// Resource id or key that the user is requesting access to.
   std::string resource{};
   /// Either the unique id of the resource instance that the user is requesting access to, or the
-  /// URL-friendly key of the \<resource_key:resource_instance_key\> (i.e: file:my_file).
+  /// URL-friendly key of the \<resource_key:resource_instance_key\> (i.e: "file:my_file").
   std::optional<std::string> resource_instance{};
   /// Role id or key that the user is requesting access to.
   std::string role{};
@@ -97,7 +97,7 @@ struct AccessRequestListItem {
   std::optional<std::string> reviewer_user_id{};
   /// Current status of the access request.
   RequestStatus status{""};
-  /// The type.
+  /// Always `access_request`: a user asks for a role.
   RequestType type = RequestType::access_request;
   /// Date and time when the access request was last updated/modified (ISO_8601 format).
   Timestamp updated_at{};
@@ -135,7 +135,7 @@ struct AccessRequestRead {
   std::optional<std::string> reviewer_user_id{};
   /// Current status of the access request.
   RequestStatus status{""};
-  /// The type.
+  /// Always `access_request`: a user asks for a role.
   RequestType type = RequestType::access_request;
   /// Date and time when the access request was last updated/modified (ISO_8601 format).
   Timestamp updated_at{};
@@ -192,7 +192,8 @@ std::ostream& operator<<(std::ostream& out, const AccessRequestUserCreate& value
 
 /// A part of ResourceCreate, ResourceReplace or ResourceUpdate.
 struct ActionBlockEditable {
-  /// The attributes. `nullptr` clears it. Printed as `[REDACTED]`.
+  /// Metadata of your own about the action, by name. If you leave it out, an action that the
+  /// resource already has keeps its metadata. `nullptr` clears it. Printed as `[REDACTED]`.
   ClearableField<JsonObject> attributes{};
   /// Optional description string explaining what this action represents in your system. `nullptr`
   /// clears it.
@@ -206,7 +207,7 @@ std::ostream& operator<<(std::ostream& out, const ActionBlockEditable& value);
 
 /// A part of ResourceRead.
 struct ActionBlockRead {
-  /// The attributes. Printed as `[REDACTED]`.
+  /// Metadata of your own about the action, by name. Null if it has none. Printed as `[REDACTED]`.
   std::optional<JsonObject> attributes{};
   /// Optional description string explaining what this action represents in your system.
   std::optional<std::string> description{};
@@ -227,20 +228,23 @@ struct ApiKeyCreate {
   explicit ApiKeyCreate(std::string organization_id_value)
       : organization_id(std::move(organization_id_value)) {}
 
-  /// The organization ID.
+  /// The ID of the organization that the key belongs to. A key for a project or an environment
+  /// needs it too.
   std::string organization_id;
   /// If you leave it out, the key gets `admin` access.
   Field<MemberAccessLevel> access_level{};
-  /// The environment ID.
+  /// The ID of the environment. A key for one environment needs it. Leave it out for a key for a
+  /// project or an organization.
   Field<std::string> environment_id{};
-  /// The name.
+  /// A text by which you recognize the key. If you leave it out, the API makes one.
   Field<std::string> name{};
   /// If you leave it out, the key is for one environment, and needs the ID of the project and of
   /// the environment.
   Field<ApiKeyObjectType> object_type{};
   /// If you leave it out, it is `member`.
   Field<ApiKeyOwnerType> owner_type{};
-  /// The project ID.
+  /// The ID of the project. A key for a project or an environment needs it. Leave it out for a key
+  /// for the whole organization.
   Field<std::string> project_id{};
 };
 bool operator==(const ApiKeyCreate& left, const ApiKeyCreate& right);
@@ -293,12 +297,14 @@ struct JwksConfig {
   /// left unset is taken from the token itself, so it checks nothing. An update whose `jwks` omits
   /// it keeps the stored value; send null to clear it.
   ClearableField<std::vector<std::string>> issuer{};
-  /// The JWKS.
+  /// The public keys of your identity provider. They are used only without a JwksConfig::url, and
+  /// stay the same when your provider changes its keys. A config needs one of the two.
   Field<Jwks> jwks{};
   /// If you leave it out, it is 600, also in an update. JWKS cache TTL (in seconds). `nullptr`
   /// clears it.
   ClearableField<std::int64_t> ttl{};
-  /// The URL.
+  /// An `https` URL that returns the public keys of your identity provider, as an object with
+  /// `keys`. With a URL, the keys in JwksConfig::jwks are not used. A config needs one of the two.
   Field<std::string> url{};
   /// The claim of an Elements user JWT whose value is the Permit user key; unset means 'sub'.
   /// Elements login and invite approval read the user key from this claim only: a request's own
@@ -392,31 +398,37 @@ std::ostream& operator<<(std::ostream& out, const ProjectRead& value);
 /// Returned by ApiKeysService::create, ApiKeysService::get, ApiKeysService::get_environment_key and
 /// 2 more.
 struct ApiKeyRead {
-  /// The access level.
+  /// What the key may do in the organization, the project or the environment that it is for.
   MemberAccessLevel access_level = MemberAccessLevel::admin;
-  /// When it was created.
+  /// Date and time when the key was created.
   Timestamp created_at{};
-  /// The environment.
+  /// The environment that the key is for, as an object. Null if the key is not for one environment,
+  /// or if the reply does not have the object.
   std::optional<EnvironmentRead> environment{};
-  /// The environment ID.
+  /// The ID of the environment that the key is for. Null for a key for a project or an
+  /// organization.
   std::optional<std::string> environment_id{};
-  /// The ID.
+  /// The ID of the key, which ApiKeysService::get and ApiKeysService::remove take. It is not the
+  /// secret.
   std::string id{};
-  /// When it was last used.
+  /// Date and time when the key was last used. Null if no use is recorded.
   std::optional<Timestamp> last_used_at{};
-  /// The name.
+  /// The text by which you recognize the key. It can be null.
   std::optional<std::string> name{};
-  /// The object type.
+  /// Whether the key is for an organization, a project or an environment.
   ApiKeyObjectType object_type = ApiKeyObjectType::env;
-  /// The organization ID.
+  /// The ID of the organization that the key belongs to.
   std::string organization_id{};
-  /// The owner type.
+  /// What uses the key, such as a member or a PDP.
   ApiKeyOwnerType owner_type{""};
-  /// The project.
+  /// The project of the key, as an object. Null for a key for the whole organization, or if the
+  /// reply does not have the object.
   std::optional<ProjectRead> project{};
-  /// The project ID.
+  /// The ID of the project that the key is for, or of the project of its environment. Null for a
+  /// key for the whole organization.
   std::optional<std::string> project_id{};
-  /// The secret. Printed as `[REDACTED]`.
+  /// The API key itself, which a client or a PDP sends to log in. Null in the results of
+  /// ApiKeysService::list. Printed as `[REDACTED]`.
   std::optional<Secret> secret{};
 };
 bool operator==(const ApiKeyRead& left, const ApiKeyRead& right);
@@ -429,7 +441,7 @@ struct AttributeBlockEditable {
   explicit AttributeBlockEditable(AttributeType type_value) : type(std::move(type_value)) {}
 
   /// The type of the attribute, we currently support: `bool`, `number` (ints, floats), `time` (a
-  /// timestamp), `string`, and `json`.
+  /// timestamp), `string`, `array`, `json`, `object`, and `object_array` (a list of objects).
   AttributeType type;
   /// Optional description string explaining what data this attribute will store. `nullptr` clears
   /// it.
@@ -445,10 +457,10 @@ struct AttributeBlockRead {
   std::optional<std::string> description{};
   /// Unique id of the attribute.
   std::string id{};
-  /// Action key.
+  /// The key of the attribute.
   std::optional<std::string> key{};
   /// The type of the attribute, we currently support: `bool`, `number` (ints, floats), `time` (a
-  /// timestamp), `string`, and `json`.
+  /// timestamp), `string`, `array`, `json`, `object`, and `object_array` (a list of objects).
   AttributeType type{""};
 };
 bool operator==(const AttributeBlockRead& left, const AttributeBlockRead& right);
@@ -457,15 +469,15 @@ std::ostream& operator<<(std::ostream& out, const AttributeBlockRead& value);
 
 /// A part of AuditLogObjects.
 struct AuditLogAction {
-  /// When it was created.
+  /// Date and time when the action was created.
   Timestamp created_at{};
-  /// The ID.
+  /// The ID of the action.
   std::string id{};
-  /// The key.
+  /// The key of the action, such as `read`.
   std::string key{};
-  /// The name.
+  /// The name of the action, for people to read. It can be null.
   std::optional<std::string> name{};
-  /// When it was last changed.
+  /// Date and time when the action was last changed.
   Timestamp updated_at{};
 };
 bool operator==(const AuditLogAction& left, const AuditLogAction& right);
@@ -474,9 +486,9 @@ std::ostream& operator<<(std::ostream& out, const AuditLogAction& value);
 
 /// A part of AuditLogResource.
 struct AuditLogResourceAttribute {
-  /// The key.
+  /// The key of the attribute, such as `department`.
   std::string key{};
-  /// The type.
+  /// Which kind of value the attribute holds.
   AttributeType type{""};
 };
 bool operator==(const AuditLogResourceAttribute& left, const AuditLogResourceAttribute& right);
@@ -485,17 +497,17 @@ std::ostream& operator<<(std::ostream& out, const AuditLogResourceAttribute& val
 
 /// A part of AuditLogObjects.
 struct AuditLogResource {
-  /// The attributes.
+  /// The attributes that the resource type defines, each with its type. It can be null.
   std::optional<std::vector<AuditLogResourceAttribute>> attributes{};
-  /// When it was created.
+  /// Date and time when the resource type was created.
   Timestamp created_at{};
-  /// The ID.
+  /// The ID of the resource type.
   std::string id{};
-  /// The key.
+  /// The key of the resource type, such as `document`.
   std::string key{};
-  /// The name.
+  /// The name of the resource type, for people to read. It can be null.
   std::optional<std::string> name{};
-  /// When it was last changed.
+  /// Date and time when the resource type was last changed.
   Timestamp updated_at{};
 };
 bool operator==(const AuditLogResource& left, const AuditLogResource& right);
@@ -504,17 +516,17 @@ std::ostream& operator<<(std::ostream& out, const AuditLogResource& value);
 
 /// A part of AuditLogObjects.
 struct AuditLogTenant {
-  /// The attributes. Printed as `[REDACTED]`.
+  /// The attributes of the tenant, by name. It can be null. Printed as `[REDACTED]`.
   std::optional<JsonObject> attributes{};
-  /// When it was created.
+  /// Date and time when the tenant was created.
   Timestamp created_at{};
-  /// The ID.
+  /// The ID of the tenant.
   std::string id{};
-  /// The key.
+  /// The key of the tenant.
   std::string key{};
-  /// The name.
+  /// The name of the tenant, for people to read. It can be null.
   std::optional<std::string> name{};
-  /// When it was last changed.
+  /// Date and time when the tenant was last changed.
   Timestamp updated_at{};
 };
 bool operator==(const AuditLogTenant& left, const AuditLogTenant& right);
@@ -523,23 +535,23 @@ std::ostream& operator<<(std::ostream& out, const AuditLogTenant& value);
 
 /// A part of AuditLogObjects.
 struct AuditLogUser {
-  /// The assigned roles.
+  /// The keys of the roles that the user has. It can be null.
   std::optional<std::vector<std::string>> assigned_roles{};
-  /// The attributes. Printed as `[REDACTED]`.
+  /// The attributes of the user, by name. It can be null. Printed as `[REDACTED]`.
   std::optional<JsonObject> attributes{};
-  /// When it was created.
+  /// Date and time when the user was created.
   Timestamp created_at{};
-  /// The email. Printed as `[REDACTED]`.
+  /// The email of the user. Null if Permit does not have one. Printed as `[REDACTED]`.
   std::optional<std::string> email{};
-  /// The first name. Printed as `[REDACTED]`.
+  /// The first name of the user. Null if Permit does not have one. Printed as `[REDACTED]`.
   std::optional<std::string> first_name{};
-  /// The ID.
+  /// The ID of the user.
   std::string id{};
-  /// The key.
+  /// The key of the user.
   std::string key{};
-  /// The last name. Printed as `[REDACTED]`.
+  /// The last name of the user. Null if Permit does not have one. Printed as `[REDACTED]`.
   std::optional<std::string> last_name{};
-  /// When it was last changed.
+  /// Date and time when the user was last changed.
   Timestamp updated_at{};
 };
 bool operator==(const AuditLogUser& left, const AuditLogUser& right);
@@ -548,21 +560,22 @@ std::ostream& operator<<(std::ostream& out, const AuditLogUser& value);
 
 /// A part of AuditLogDetailedRead.
 struct AuditLogObjects {
-  /// The action object.
+  /// The action that the PDP decided about. Null in a new audit log.
   std::optional<AuditLogAction> action_object{};
-  /// The environment object. Printed as `[REDACTED]`.
+  /// The environment that the PDP decided for. Null in a new audit log. Printed as `[REDACTED]`.
   std::optional<JsonObject> environment_object{};
-  /// The organization object. Printed as `[REDACTED]`.
+  /// The organization that the environment belongs to. Null in a new audit log. Printed as
+  /// `[REDACTED]`.
   std::optional<JsonObject> organization_object{};
-  /// The PDP config object. Printed as `[REDACTED]`.
+  /// The configuration of the PDP that decided. Null in a new audit log. Printed as `[REDACTED]`.
   std::optional<JsonObject> pdp_config_object{};
-  /// The project object. Printed as `[REDACTED]`.
+  /// The project that the environment belongs to. Null in a new audit log. Printed as `[REDACTED]`.
   std::optional<JsonObject> project_object{};
-  /// The resource type object.
+  /// The resource type that the PDP decided about. Null in a new audit log.
   std::optional<AuditLogResource> resource_type_object{};
-  /// The tenant object.
+  /// The tenant that the PDP decided in. Null in a new audit log.
   std::optional<AuditLogTenant> tenant_object{};
-  /// The user object.
+  /// The user that the PDP decided about. Null in a new audit log.
   std::optional<AuditLogUser> user_object{};
 };
 bool operator==(const AuditLogObjects& left, const AuditLogObjects& right);
@@ -571,43 +584,49 @@ std::ostream& operator<<(std::ostream& out, const AuditLogObjects& value);
 
 /// Returned by AuditLogsService::get.
 struct AuditLogDetailedRead {
-  /// The action.
+  /// The key of the action, such as `read`. Null if the query does not name one.
   std::optional<std::string> action{};
-  /// The context. Printed as `[REDACTED]`.
+  /// The context that the query was sent with. Printed as `[REDACTED]`.
   std::optional<Json> context{};
-  /// The decision.
+  /// `true` if the PDP allowed the action, `false` if it denied it. Null if the query has no such
+  /// answer, such as one for a list of permissions.
   std::optional<bool> decision{};
-  /// The environment ID.
+  /// The ID of the environment that the PDP decided for.
   std::string environment_id{};
-  /// The ID.
+  /// The ID of the audit log, which AuditLogsService::get takes.
   std::string id{};
-  /// The input. Printed as `[REDACTED]`.
+  /// The query as the PDP got it, such as the user, the action and the resource of a check. Printed
+  /// as `[REDACTED]`.
   std::optional<Json> input{};
   /// The API no longer fills them, so in a new audit log each of them is null.
   std::optional<AuditLogObjects> objects{};
-  /// The organization ID.
+  /// The ID of the organization that the environment belongs to.
   std::string organization_id{};
-  /// The PDP config ID.
+  /// The ID of the configuration of the PDP that decided, as in PdpConfigRead::id. Null if it is
+  /// not known.
   std::optional<std::string> pdp_config_id{};
-  /// The project ID.
+  /// The ID of the project that the environment belongs to.
   std::string project_id{};
-  /// The query.
+  /// What the PDP asked its policy, such as `permit/root` for a check.
   std::optional<std::string> query{};
-  /// The raw data. Printed as `[REDACTED]`.
+  /// The decision log as the engine of the PDP wrote it. Its `engine` names the engine, such as
+  /// `OPA`. Printed as `[REDACTED]`.
   JsonObject raw_data{};
-  /// The resource type.
+  /// The key of the resource type, such as `document`. Null if the query does not name one.
   std::optional<std::string> resource_type{};
-  /// The result. Printed as `[REDACTED]`.
+  /// The whole answer of the PDP. Its form depends on the query. Printed as `[REDACTED]`.
   std::optional<Json> result{};
-  /// The tenant.
+  /// The key of the tenant that the PDP decided in. Null if the query does not name one.
   std::optional<std::string> tenant{};
-  /// The timestamp.
+  /// Date and time when the PDP decided.
   Timestamp timestamp{};
-  /// The user email. Printed as `[REDACTED]`.
+  /// The email of the user, from the query or from what the PDP knows. Null if neither has one.
+  /// Printed as `[REDACTED]`.
   std::optional<std::string> user_email{};
-  /// The user key.
+  /// The key of the user that the query is about. Null if it does not name one.
   std::optional<std::string> user_key{};
-  /// The user name. Printed as `[REDACTED]`.
+  /// The first and last name of the user in one text, from the query or from what the PDP knows.
+  /// Null if neither has one. Printed as `[REDACTED]`.
   std::optional<std::string> user_name{};
 };
 bool operator==(const AuditLogDetailedRead& left, const AuditLogDetailedRead& right);
@@ -616,39 +635,44 @@ std::ostream& operator<<(std::ostream& out, const AuditLogDetailedRead& value);
 
 /// Returned by AuditLogsService::list.
 struct AuditLogRead {
-  /// The action.
+  /// The key of the action, such as `read`. Null if the query does not name one.
   std::optional<std::string> action{};
-  /// The context. Printed as `[REDACTED]`.
+  /// The context that the query was sent with. Printed as `[REDACTED]`.
   std::optional<Json> context{};
-  /// The decision.
+  /// `true` if the PDP allowed the action, `false` if it denied it. Null if the query has no such
+  /// answer, such as one for a list of permissions.
   std::optional<bool> decision{};
-  /// The environment ID.
+  /// The ID of the environment that the PDP decided for.
   std::string environment_id{};
-  /// The ID.
+  /// The ID of the audit log, which AuditLogsService::get takes.
   std::string id{};
-  /// The input. Printed as `[REDACTED]`.
+  /// The query as the PDP got it, such as the user, the action and the resource of a check. Printed
+  /// as `[REDACTED]`.
   std::optional<Json> input{};
-  /// The organization ID.
+  /// The ID of the organization that the environment belongs to.
   std::string organization_id{};
-  /// The PDP config ID.
+  /// The ID of the configuration of the PDP that decided, as in PdpConfigRead::id. Null if it is
+  /// not known.
   std::optional<std::string> pdp_config_id{};
-  /// The project ID.
+  /// The ID of the project that the environment belongs to.
   std::string project_id{};
-  /// The query.
+  /// What the PDP asked its policy, such as `permit/root` for a check.
   std::optional<std::string> query{};
-  /// The resource type.
+  /// The key of the resource type, such as `document`. Null if the query does not name one.
   std::optional<std::string> resource_type{};
-  /// The result. Printed as `[REDACTED]`.
+  /// The whole answer of the PDP. Its form depends on the query. Printed as `[REDACTED]`.
   std::optional<Json> result{};
-  /// The tenant.
+  /// The key of the tenant that the PDP decided in. Null if the query does not name one.
   std::optional<std::string> tenant{};
-  /// The timestamp.
+  /// Date and time when the PDP decided.
   Timestamp timestamp{};
-  /// The user email. Printed as `[REDACTED]`.
+  /// The email of the user, from the query or from what the PDP knows. Null if neither has one.
+  /// Printed as `[REDACTED]`.
   std::optional<std::string> user_email{};
-  /// The user key.
+  /// The key of the user that the query is about. Null if it does not name one.
   std::optional<std::string> user_key{};
-  /// The user name. Printed as `[REDACTED]`.
+  /// The first and last name of the user in one text, from the query or from what the PDP knows.
+  /// Null if neither has one. Printed as `[REDACTED]`.
   std::optional<std::string> user_name{};
 };
 bool operator==(const AuditLogRead& left, const AuditLogRead& right);
@@ -657,7 +681,8 @@ std::ostream& operator<<(std::ostream& out, const AuditLogRead& value);
 
 /// Returned by RoleAssignmentsService::bulk_assign.
 struct BulkRoleAssignmentReport {
-  /// The number of role assignments that were created.
+  /// How many role assignments are new. One that existed already does not count, nor does one that
+  /// an earlier attempt of the same call created.
   std::int64_t assignments_created = 0;
 };
 bool operator==(const BulkRoleAssignmentReport& left, const BulkRoleAssignmentReport& right);
@@ -666,7 +691,8 @@ std::ostream& operator<<(std::ostream& out, const BulkRoleAssignmentReport& valu
 
 /// Returned by RoleAssignmentsService::bulk_unassign.
 struct BulkRoleUnassignmentReport {
-  /// The number of role assignments that were removed.
+  /// How many role assignments were removed. One that did not exist does not count, nor does one
+  /// that an earlier attempt of the same call removed.
   std::int64_t assignments_removed = 0;
 };
 bool operator==(const BulkRoleUnassignmentReport& left, const BulkRoleUnassignmentReport& right);
@@ -736,8 +762,8 @@ std::ostream& operator<<(std::ostream& out, const RelationBlockRead& value);
 /// Sent by ResourceRolesService::update_role_derivation_conditions. Returned by
 /// ResourceRolesService::update_role_derivation_conditions.
 struct RoleDerivationSettings {
-  /// If true, the derived role or the specific rule will not apply if the resource has any direct
-  /// role. Sent as `false` if it is not set.
+  /// If true, a user who has any direct role on the object does not get the derived role there.
+  /// Direct roles of other users do not count. Sent as `false` if it is not set.
   Field<bool> no_direct_roles_on_object{};
 };
 bool operator==(const RoleDerivationSettings& left, const RoleDerivationSettings& right);
@@ -794,7 +820,7 @@ struct ResourceRoleRead {
   /// List of role keys that define what roles this role extends. In other words: this role will
   /// automatically inherit all the permissions of the given roles in this list.
   std::vector<std::string> extended_roles{};
-  /// Derived role that inherit will be applied on this role.
+  /// The rules that give this role to users who have another role on a related resource instance.
   std::optional<DerivedRoleBlockRead> granted_to{};
   /// Unique id of the role.
   std::string id{};
@@ -823,10 +849,11 @@ std::ostream& operator<<(std::ostream& out, const ResourceRoleRead& value);
 
 /// Returned by ResourcesService::create, ResourcesService::get, ResourcesService::list and 2 more.
 struct ResourceRead {
-  /// The action groups.
+  /// The key of each action group of the resource, with the keys of its actions. Empty if there is
+  /// no group.
   std::map<std::string, std::vector<std::string>> action_groups{};
-  /// A actions definition block, typically contained within a resource type definition block. The
-  /// actions represents the ways you can interact with a protected resource.
+  /// An actions definition block, typically contained within a resource type definition block. The
+  /// actions represent the ways you can interact with a protected resource.
   std::map<std::string, ActionBlockRead> actions{};
   /// Attributes that each resource of this type defines, and can be used in your ABAC policies.
   std::optional<std::map<std::string, AttributeBlockRead>> attributes{};
@@ -894,7 +921,8 @@ struct ConditionSetRead {
   /// fixed, PDPs keep the policy they last received for the set, if any; a set that was never
   /// applied has none. Null when there is no known issue.
   std::optional<ConditionSetRenderIssueRead> render_issue{};
-  /// The resource.
+  /// The resource of a resource set, as an object. Null for a user set, or if the reply does not
+  /// have the object.
   std::optional<ResourceRead> resource{};
   /// For ResourceSets, the id of the base resource.
   std::optional<std::string> resource_id{};
@@ -1031,8 +1059,8 @@ struct DerivedRoleRuleCreate {
   /// The relation key that needs to exist between the resource and the related resource.
   std::string linked_by_relation;
   /// ResourceRolesService::create_role_derivation does not keep these settings. Give them with the
-  /// rule in the `granted_to` of a role, as DerivedRoleBlockEdit says. The settings of the derived
-  /// role rule.
+  /// rule in ResourceRoleCreate::granted_to or ResourceRoleUpdate::granted_to, as
+  /// DerivedRoleBlockEdit says. The settings of the derived role rule.
   Field<RoleDerivationSettings> settings{};
 };
 bool operator==(const DerivedRoleRuleCreate& left, const DerivedRoleRuleCreate& right);
@@ -1040,10 +1068,10 @@ bool operator!=(const DerivedRoleRuleCreate& left, const DerivedRoleRuleCreate& 
 std::ostream& operator<<(std::ostream& out, const DerivedRoleRuleCreate& value);
 
 /// A part of ResourceRoleCreate, ResourceRoleUpdate, RoleBlockEditable and 3 more. For a role that
-/// exists, the API keeps the part that this leaves out. `users_with_role` replaces the list of
-/// rules. To change the settings of a rule that the role already has, remove the rule with one
-/// call, and add it with the new settings in the next. The DerivedRoleBlockEdit::settings of this
-/// block counts for all rules of the role.
+/// exists, the API keeps the part that this leaves out. DerivedRoleBlockEdit::users_with_role
+/// replaces the list of rules. To change the settings of a rule that the role already has, remove
+/// the rule with one call, and add it with the new settings in the next. The
+/// DerivedRoleBlockEdit::settings of this block counts for all rules of the role.
 struct DerivedRoleBlockEdit {
   /// The rules of the derived role.
   Field<std::vector<DerivedRoleRuleCreate>> users_with_role{};
@@ -1122,7 +1150,7 @@ struct ElementsConfigCreate {
   /// Whether to send email notifications to users using your Email Provider you set. If it is not
   /// set, the API takes `false`.
   Field<bool> email_notifications{};
-  /// The webhook.
+  /// What Permit calls with the events of the component. If you leave it out, Permit calls nothing.
   Field<WebhookCreateWithElements> webhook{};
 };
 bool operator==(const ElementsConfigCreate& left, const ElementsConfigCreate& right);
@@ -1133,12 +1161,12 @@ std::ostream& operator<<(std::ostream& out, const ElementsConfigCreate& value);
 ///
 /// Early access: it can change in any version.
 struct PermissionLevelRoleRead {
-  /// Unique id of the elements_config.
+  /// Unique id of the role.
   std::string id{};
-  /// A URL-friendly name of the elements_config (i.e: slug). You will be able to query later using
-  /// this key instead of the id (UUID) of the elements_config.
+  /// A URL-friendly name of the role (i.e: slug). You will be able to query later using this key
+  /// instead of the id (UUID) of the role.
   std::string key{};
-  /// The name.
+  /// The name of the role that has the level.
   std::string name{};
   /// Unique id of the resource.
   std::string resource_id{};
@@ -1161,7 +1189,7 @@ struct WebhookRead {
   std::string organization_id{};
   /// Unique id of the project that the webhook belongs to.
   std::string project_id{};
-  /// The type.
+  /// What the webhook is for. It is `elements` for the webhook of an Elements configuration.
   WebhookType type{""};
   /// Date and time when the webhook was last updated/modified (ISO_8601 format).
   Timestamp updated_at{};
@@ -1187,7 +1215,7 @@ struct ElementsConfigRead {
   std::string environment_id{};
   /// Unique id of the elements_config.
   std::string id{};
-  /// Whether it is active.
+  /// `false` until a user loads the component for the first time.
   bool is_active{};
   /// A URL-friendly name of the elements_config (i.e: slug). You will be able to query later using
   /// this key instead of the id (UUID) of the elements_config.
@@ -1204,7 +1232,8 @@ struct ElementsConfigRead {
   JsonObject settings{};
   /// Date and time when the elements_config was last updated/modified (ISO_8601 format).
   Timestamp updated_at{};
-  /// The webhook.
+  /// What Permit calls with the events of the component. Null if there is no webhook. It never has
+  /// the bearer token.
   std::optional<WebhookRead> webhook{};
 };
 bool operator==(const ElementsConfigRead& left, const ElementsConfigRead& right);
@@ -1250,7 +1279,8 @@ struct ElementsConfigUpdate {
   Field<std::string> name{};
   /// Obj with the options of the elements interface, e.g: primary color. Printed as `[REDACTED]`.
   Field<JsonObject> settings{};
-  /// The webhook.
+  /// Replaces the URL and the bearer token of the webhook together. If you leave it out, the
+  /// webhook stays as it is.
   Field<WebhookUpdate> webhook{};
 };
 bool operator==(const ElementsConfigUpdate& left, const ElementsConfigUpdate& right);
@@ -1262,16 +1292,19 @@ struct ElementsLogin {
   /// Pass it as `elements_token` to the other methods of `elements`, which then act as this user.
   /// Printed as `[REDACTED]`.
   std::optional<Secret> elements_token{};
-  /// The error.
+  /// Why the API refused the login, in words. Null if the login worked.
   std::optional<std::string> error{};
-  /// The error code.
+  /// Why the API refused the login, as an HTTP status: 404 if there is no such user or tenant, or
+  /// the user is not in the tenant, and 403 if the API key may not log users in. Null if the login
+  /// worked.
   std::optional<std::int64_t> error_code{};
-  /// The extra.
+  /// More about the error, such as which user or tenant was not found. Null if the login worked.
   std::optional<std::string> extra{};
-  /// The redirect URL. Printed as `[REDACTED]`.
+  /// The URL that completes the login when the browser of the user opens it. If the API refused the
+  /// login, it leads to a page that shows the error. Printed as `[REDACTED]`.
   Secret redirect_url{""};
-  /// The token in `redirect_url`. It works once and for a short time: the browser that opens the
-  /// URL gets a session cookie for it. The methods of `elements` do not take it, see
+  /// The token in ElementsLogin::redirect_url. It works once and for a short time: the browser that
+  /// opens the URL gets a session cookie for it. The methods of `elements` do not take it, see
   /// ElementsLogin::elements_token. Printed as `[REDACTED]`.
   std::optional<Secret> token{};
 };
@@ -1380,19 +1413,20 @@ std::ostream& operator<<(std::ostream& out, const EnvironmentCopy& value);
 
 /// A part of EnvironmentWithStatistics.
 struct EnvironmentStatistics {
-  /// Whether there are decision logs.
+  /// Whether the environment has decision logs. It is also `false` if the API key may not read
+  /// them.
   bool has_decision_logs{};
-  /// The number of monthly active users.
+  /// How many users were active in the current calendar month.
   std::int64_t mau{};
-  /// The number of policies.
+  /// How many actions the resources have, all counted together.
   std::int64_t policies{};
-  /// The number of resources.
+  /// How many resources there are, without the built-in ones.
   std::int64_t resources{};
-  /// The number of roles.
+  /// How many roles there are, without the built-in one.
   std::int64_t roles{};
-  /// The number of tenants.
+  /// How many tenants there are.
   std::int64_t tenants{};
-  /// The number of users.
+  /// How many users there are, active or not.
   std::int64_t users{};
 };
 bool operator==(const EnvironmentStatistics& left, const EnvironmentStatistics& right);
@@ -1423,13 +1457,13 @@ struct PdpConfigRead {
   bool debug_audit_logs = true;
   /// Unique id of the environment that the pdp_config belongs to.
   std::string environment_id{};
-  /// The ID.
+  /// The ID of the configuration, which PdpsService::refresh_pdp takes.
   std::string id{};
   /// The minimum image version of PDP that can connect to this config.
   std::optional<std::string> min_pdp_version{};
-  /// The name.
+  /// The name of the configuration, for people to read. It can be null.
   std::optional<std::string> name{};
-  /// The number of shards.
+  /// Into how many shards the data of the PDP is split, at least 2. Null if it is not split.
   std::optional<std::int64_t> num_shards{};
   /// Unique id of the organization that the pdp_config belongs to.
   std::string organization_id{};
@@ -1466,13 +1500,13 @@ struct EnvironmentWithStatistics {
   std::string name{};
   /// Unique id of the organization that the environment belongs to.
   std::string organization_id{};
-  /// The PDP configs.
+  /// The configurations of the PDPs of the environment, without their API keys.
   std::vector<PdpConfigRead> pdp_configs{};
   /// Unique id of the project that the environment belongs to.
   std::string project_id{};
   /// The settings for this environment. Printed as `[REDACTED]`.
   std::optional<JsonObject> settings{};
-  /// The stats.
+  /// The numbers of the environment, such as those of its users and roles.
   EnvironmentStatistics stats{};
   /// Date and time when the environment was last updated/modified (ISO_8601 format).
   Timestamp updated_at{};
@@ -1483,17 +1517,18 @@ std::ostream& operator<<(std::ostream& out, const EnvironmentWithStatistics& val
 
 /// A part of TaskResultEnvironmentRead or TaskResultPolicyGuardScopeRead.
 struct ErrorDetails {
-  /// The additional info. Printed as `[REDACTED]`.
+  /// More about the error, such as the fields that exist already. Its form depends on the error,
+  /// and it can be null. Printed as `[REDACTED]`.
   std::optional<Json> additional_info{};
-  /// The error code.
+  /// The kind of the error. Use it in your code, and not the text of `message`.
   ApiErrorCode error_code{""};
-  /// The ID.
+  /// The ID of this one error. Give it to the support of Permit when you ask about it.
   std::string id{};
-  /// The message.
+  /// What went wrong, for people to read. It can be empty.
   std::string message{};
-  /// The support link.
+  /// The URL of a page where you get help. It can be null.
   std::optional<std::string> support_link{};
-  /// The title.
+  /// The error in a few words.
   std::string title{};
 };
 bool operator==(const ErrorDetails& left, const ErrorDetails& right);
@@ -1595,9 +1630,9 @@ std::ostream& operator<<(std::ostream& out, const GroupRead& value);
 ///
 /// Early access: it can change in any version.
 struct GroupRoleResource {
-  /// The ID.
+  /// The ID of the resource type or of the object.
   std::string id{};
-  /// The key.
+  /// The key alone: `document` for a resource type, or `budget` for an object.
   std::string key{};
 };
 bool operator==(const GroupRoleResource& left, const GroupRoleResource& right);
@@ -1608,11 +1643,11 @@ std::ostream& operator<<(std::ostream& out, const GroupRoleResource& value);
 ///
 /// Early access: it can change in any version.
 struct GroupRoleRead {
-  /// The key.
+  /// The key of the role, such as `editor`.
   std::string key{};
-  /// The resource.
+  /// The resource type of the object that the role is on.
   GroupRoleResource resource{};
-  /// The resource instance.
+  /// The object that the role is on.
   GroupRoleResource resource_instance{};
 };
 bool operator==(const GroupRoleRead& left, const GroupRoleRead& right);
@@ -1623,9 +1658,9 @@ std::ostream& operator<<(std::ostream& out, const GroupRoleRead& value);
 ///
 /// Early access: it can change in any version.
 struct GroupUserRead {
-  /// The ID.
+  /// The ID of the user.
   std::string id{};
-  /// The key.
+  /// The key of the user, which UsersService::get takes.
   std::string key{};
 };
 bool operator==(const GroupUserRead& left, const GroupUserRead& right);
@@ -1790,7 +1825,7 @@ struct OperationApprovalListItem {
   std::optional<std::string> reviewer_user_id{};
   /// Current status of the operation approval.
   RequestStatus status{""};
-  /// The type.
+  /// Always `operation_approval`: a user asks for the approval of one operation.
   RequestType type = RequestType::operation_approval;
   /// Date and time when the operation approval was last updated/modified (ISO_8601 format).
   Timestamp updated_at{};
@@ -1829,7 +1864,7 @@ struct OperationApprovalRead {
   std::optional<std::string> reviewer_user_id{};
   /// Current status of the operation approval.
   RequestStatus status{""};
-  /// The type.
+  /// Always `operation_approval`: a user asks for the approval of one operation.
   RequestType type = RequestType::operation_approval;
   /// Date and time when the operation approval was last updated/modified (ISO_8601 format).
   Timestamp updated_at{};
@@ -1870,11 +1905,10 @@ std::ostream& operator<<(std::ostream& out, const OperationApprovalUserCreate& v
 
 /// Sent by PdpsService::refresh or PdpsService::refresh_pdp.
 struct PdpDataRefreshRequest {
-  /// Optional human-readable reason for the refresh, propagated to the OPAL DataUpdate and visible
-  /// in PDP/OPAL logs.
+  /// An optional reason for the refresh, for people to read. The logs of the PDP show it.
   Field<std::string> reason{};
-  /// For sharded PDPs, target only this shard. When omitted, the refresh targets the PDP's main
-  /// topic (all shards).
+  /// The shard to refresh, for a PDP whose data is split into shards. Without it, all shards are
+  /// refreshed.
   Field<std::int64_t> shard_id{};
 };
 bool operator==(const PdpDataRefreshRequest& left, const PdpDataRefreshRequest& right);
@@ -1885,14 +1919,8 @@ std::ostream& operator<<(std::ostream& out, const PdpDataRefreshRequest& value);
 struct PdpDataRefreshResponse {
   /// The ids of the PDP configurations that were targeted by this refresh.
   std::vector<std::string> pdp_ids{};
-  /// The id of this refresh. It is injected as the X-Permit-Update-Id header on every entry for
-  /// correlation, and is the OPAL DataUpdate id of a refresh of one PDP. A refresh of several PDPs
-  /// is published as one DataUpdate per PDP, each with only that PDP's entry and an id of its own
-  /// (in OPAL logs and the relay's tracked messages), derived from this id and the PDP's topic; the
-  /// backend's 'Manual data refresh ... goes out as one update per PDP' log lines list each PDP's
-  /// update id. Because the refresh is a full-data reload (dst_path=""), the PDP confirms it by
-  /// advancing PDPInstance.current_data_date once the new bundle is fetched and saved
-  /// (most_recent_data_fetch_id is only set for scoped/delta updates).
+  /// The ID of this refresh. A refresh of several PDPs sends an update with an ID of its own to
+  /// each one.
   std::string update_id{};
 };
 bool operator==(const PdpDataRefreshResponse& left, const PdpDataRefreshResponse& right);
@@ -1946,8 +1974,8 @@ struct PolicyGuardRuleCreate {
   std::string resource_key;
   /// The key of the action.
   std::string action_key;
-  /// If True, the permission will be allowed for the role in the policy guard across all
-  /// projectswithin the policy scope, and the permission will be locked from further editing.
+  /// If True, the permission will be allowed for the role in the policy guard across all projects
+  /// within the policy scope, and the permission will be locked from further editing.
   bool is_allowed;
   /// The resource set that the permission will be applied to.
   Field<PolicyGuardConditionSet> resource_set{};
@@ -1990,12 +2018,12 @@ std::ostream& operator<<(std::ostream& out, const PolicyGuardRuleItem& value);
 struct PolicyGuardRuleRead {
   /// The key of the action.
   std::string action_key{};
-  /// Unique id of the ScopeConfig.
+  /// Unique id of the policy guard rule.
   std::string id{};
-  /// If True, the permission will be allowed for the role in the policy guard across all
-  /// projectswithin the policy scope, and the permission will be locked from further editing.
+  /// If True, the permission will be allowed for the role in the policy guard across all projects
+  /// within the policy scope, and the permission will be locked from further editing.
   bool is_allowed{};
-  /// Unique id of the organization that the ScopeConfig belongs to.
+  /// Unique id of the organization that the policy guard rule belongs to.
   std::string organization_id{};
   /// The key of the resource.
   std::string resource_key{};
@@ -2064,7 +2092,7 @@ std::ostream& operator<<(std::ostream& out, const PolicyGuardScopeCreate& value)
 ///
 /// Early access: it can change in any version.
 struct PolicyGuardScopeDetail {
-  /// Unique id of the project that the ScopeConfig belongs to.
+  /// Unique id of the project that the policy guard scope is assigned to.
   std::string project_id{};
 };
 bool operator==(const PolicyGuardScopeDetail& left, const PolicyGuardScopeDetail& right);
@@ -2076,11 +2104,11 @@ std::ostream& operator<<(std::ostream& out, const PolicyGuardScopeDetail& value)
 ///
 /// Early access: it can change in any version.
 struct PolicyGuardScopeRead {
-  /// Unique id of the ScopeConfig.
+  /// Unique id of the policy guard scope.
   std::string id{};
   /// The unique key of the policy guard scope.
   std::string key{};
-  /// Unique id of the organization that the ScopeConfig belongs to.
+  /// Unique id of the organization that the policy guard scope belongs to.
   std::string organization_id{};
   /// List of projects that this policy guard is assigned to.
   std::vector<PolicyGuardScopeDetail> policy_guard_scope_details{};
@@ -2512,7 +2540,7 @@ struct ResourceActionGroupCreate {
   std::string key;
   /// The name of the action group.
   std::string name;
-  /// The actions.
+  /// The keys of the actions in the group, such as `read`. If you leave it out, the group has none.
   Field<std::vector<std::string>> actions{};
   /// Optional dictionary of key-value pairs that can be used to store arbitrary metadata about this
   /// action group. To filter a list by them, see ResourceActionGroupsService::list. Printed as
@@ -2528,7 +2556,7 @@ std::ostream& operator<<(std::ostream& out, const ResourceActionGroupCreate& val
 /// Returned by ResourceActionGroupsService::create, ResourceActionGroupsService::get,
 /// ResourceActionGroupsService::list and 1 more.
 struct ResourceActionGroupRead {
-  /// The actions.
+  /// The keys of the actions in the group, such as `read`.
   std::vector<std::string> actions{};
   /// Optional dictionary of key-value pairs that can be used to store arbitrary metadata about this
   /// action group. To filter a list by them, see ResourceActionGroupsService::list. Printed as
@@ -2562,7 +2590,8 @@ std::ostream& operator<<(std::ostream& out, const ResourceActionGroupRead& value
 
 /// Sent by ResourceActionGroupsService::update.
 struct ResourceActionGroupUpdate {
-  /// The actions.
+  /// The keys of all actions that the group is to have, such as `read`. If you leave it out, the
+  /// actions stay as they are. An empty list removes all of them.
   Field<std::vector<std::string>> actions{};
   /// Optional dictionary of key-value pairs that can be used to store arbitrary metadata about this
   /// action group. To filter a list by them, see ResourceActionGroupsService::list. `nullptr`
@@ -2639,7 +2668,7 @@ struct ResourceAttributeCreate {
   /// key instead of the id (UUID) of the attribute.
   std::string key;
   /// The type of the attribute, we currently support: `bool`, `number` (ints, floats), `time` (a
-  /// timestamp), `string`, and `json`.
+  /// timestamp), `string`, `array`, `json`, `object`, and `object_array` (a list of objects).
   AttributeType type;
   /// An optional longer description of what this attribute represents in your system.
   Field<std::string> description{};
@@ -2674,7 +2703,7 @@ struct ResourceAttributeRead {
   /// key instead of the id (UUID) of the resource.
   std::string resource_key{};
   /// The type of the attribute, we currently support: `bool`, `number` (ints, floats), `time` (a
-  /// timestamp), `string`, and `json`.
+  /// timestamp), `string`, `array`, `json`, `object`, and `object_array` (a list of objects).
   AttributeType type{""};
   /// Date and time when the attribute was last updated/modified (ISO_8601 format).
   Timestamp updated_at{};
@@ -2689,7 +2718,7 @@ struct ResourceAttributeUpdate {
   /// clears it.
   ClearableField<std::string> description{};
   /// The type of the attribute, we currently support: `bool`, `number` (ints, floats), `time` (a
-  /// timestamp), `string`, and `json`.
+  /// timestamp), `string`, `array`, `json`, `object`, and `object_array` (a list of objects).
   Field<AttributeType> type{};
 };
 bool operator==(const ResourceAttributeUpdate& left, const ResourceAttributeUpdate& right);
@@ -2712,7 +2741,8 @@ struct RoleBlockEditable {
   /// List of role keys that define what roles this role extends. In other words: this role will
   /// automatically inherit all the permissions of the given roles in this list.
   Field<std::vector<std::string>> extended_roles{};
-  /// Derived role that inherit will be applied on this role. `nullptr` clears it.
+  /// The rules that give this role to users who have another role on a related resource instance.
+  /// `nullptr` clears it.
   ClearableField<DerivedRoleBlockEdit> granted_to{};
   /// List of action keys and action group keys that define what actions this role is permitted to
   /// do.
@@ -2736,8 +2766,8 @@ struct ResourceCreate {
   std::string key;
   /// The name of the resource.
   std::string name;
-  /// Each entry has the key of an action, such as `read`, and its definition. A actions definition
-  /// block, typically contained within a resource type definition block. The actions represents the
+  /// Each entry has the key of an action, such as `read`, and its definition. An actions definition
+  /// block, typically contained within a resource type definition block. The actions represent the
   /// ways you can interact with a protected resource.
   std::map<std::string, ActionBlockEditable> actions;
   /// Attributes that each resource of this type defines, and can be used in your ABAC policies.
@@ -2887,8 +2917,8 @@ struct ResourceReplace {
 
   /// The name of the resource.
   std::string name;
-  /// Each entry has the key of an action, such as `read`, and its definition. A actions definition
-  /// block, typically contained within a resource type definition block. The actions represents the
+  /// Each entry has the key of an action, such as `read`, and its definition. An actions definition
+  /// block, typically contained within a resource type definition block. The actions represent the
   /// ways you can interact with a protected resource.
   std::map<std::string, ActionBlockEditable> actions;
   /// Attributes that each resource of this type defines, and can be used in your ABAC policies.
@@ -2934,7 +2964,7 @@ struct ResourceRoleCreate {
   /// List of role keys that define what roles this role extends. In other words: this role will
   /// automatically inherit all the permissions of the given roles in this list.
   Field<std::vector<std::string>> extended_roles{};
-  /// Derived role that inherit will be applied on this role.
+  /// The rules that give this role to users who have another role on a related resource instance.
   Field<DerivedRoleBlockEdit> granted_to{};
   /// List of action keys and action group keys that define what actions this role is permitted to
   /// do.
@@ -2955,7 +2985,8 @@ struct ResourceRoleUpdate {
   /// List of role keys that define what roles this role extends. In other words: this role will
   /// automatically inherit all the permissions of the given roles in this list.
   Field<std::vector<std::string>> extended_roles{};
-  /// Derived role that inherit will be applied on this role. `nullptr` clears it.
+  /// The rules that give this role to users who have another role on a related resource instance.
+  /// `nullptr` clears it.
   ClearableField<DerivedRoleBlockEdit> granted_to{};
   /// The name of the role.
   Field<std::string> name{};
@@ -2969,8 +3000,8 @@ std::ostream& operator<<(std::ostream& out, const ResourceRoleUpdate& value);
 
 /// Sent by ResourcesService::update.
 struct ResourceUpdate {
-  /// Each entry has the key of an action, such as `read`, and its definition. A actions definition
-  /// block, typically contained within a resource type definition block. The actions represents the
+  /// Each entry has the key of an action, such as `read`, and its definition. An actions definition
+  /// block, typically contained within a resource type definition block. The actions represent the
   /// ways you can interact with a protected resource.
   Field<std::map<std::string, ActionBlockEditable>> actions{};
   /// Attributes that each resource of this type defines, and can be used in your ABAC policies.
@@ -3009,9 +3040,9 @@ struct RoleAssignmentCreate {
   /// The user the role will be assigned to (accepts either the user id or the user key).
   std::string user;
   /// The resource instance the role is associated with (accepts either the resource instance id or
-  /// key using this format resource_type:resource_instance)The resource instance will be implicitly
-  /// created if the tenant parameter is specified and the resource instance does not exist. A blank
-  /// one throws std::invalid_argument.
+  /// key using this format resource_type:resource_instance). The resource instance will be
+  /// implicitly created if the tenant parameter is specified and the resource instance does not
+  /// exist. A blank one throws std::invalid_argument.
   Field<std::string> resource_instance{};
   /// The tenant the role is associated with (accepts either the tenant id or the tenant key). A
   /// blank one throws std::invalid_argument.
@@ -3023,13 +3054,13 @@ std::ostream& operator<<(std::ostream& out, const RoleAssignmentCreate& value);
 
 /// A part of RoleAssignmentDetailedRead.
 struct RoleAssignmentResourceInstance {
-  /// The attributes. Printed as `[REDACTED]`.
+  /// The attributes of the object, by name. Printed as `[REDACTED]`.
   JsonObject attributes{};
-  /// The ID.
+  /// The ID of the resource instance.
   std::string id{};
-  /// The key.
+  /// The key of the object without its type, such as `budget`.
   std::string key{};
-  /// The resource.
+  /// The key of the resource type of the object, such as `document`.
   std::string resource{};
 };
 bool operator==(const RoleAssignmentResourceInstance& left,
@@ -3040,13 +3071,13 @@ std::ostream& operator<<(std::ostream& out, const RoleAssignmentResourceInstance
 
 /// A part of RoleAssignmentDetailedRead.
 struct RoleAssignmentRole {
-  /// The ID.
+  /// The ID of the role.
   std::string id{};
-  /// The key.
+  /// The key of the role, such as `editor`.
   std::string key{};
-  /// The name.
+  /// The name of the role, for people to read.
   std::string name{};
-  /// The permissions.
+  /// What the role allows, each with its resource, such as `document:read`. It can be null.
   std::optional<std::vector<std::string>> permissions{};
 };
 bool operator==(const RoleAssignmentRole& left, const RoleAssignmentRole& right);
@@ -3055,13 +3086,13 @@ std::ostream& operator<<(std::ostream& out, const RoleAssignmentRole& value);
 
 /// A part of RoleAssignmentDetailedRead.
 struct RoleAssignmentTenant {
-  /// The attributes. Printed as `[REDACTED]`.
+  /// The attributes of the tenant, by name. Printed as `[REDACTED]`.
   JsonObject attributes{};
-  /// The ID.
+  /// The ID of the tenant.
   std::string id{};
-  /// The key.
+  /// The key of the tenant, which TenantsService::get takes.
   std::string key{};
-  /// The name.
+  /// The name of the tenant, for people to read.
   std::string name{};
 };
 bool operator==(const RoleAssignmentTenant& left, const RoleAssignmentTenant& right);
@@ -3070,17 +3101,17 @@ std::ostream& operator<<(std::ostream& out, const RoleAssignmentTenant& value);
 
 /// A part of RoleAssignmentDetailedRead.
 struct RoleAssignmentUser {
-  /// The attributes. Printed as `[REDACTED]`.
+  /// The attributes of the user, by name. Printed as `[REDACTED]`.
   JsonObject attributes{};
-  /// The email. Printed as `[REDACTED]`.
+  /// The email of the user. Null if Permit does not have one. Printed as `[REDACTED]`.
   std::optional<std::string> email{};
-  /// The first name. Printed as `[REDACTED]`.
+  /// The first name of the user. Null if Permit does not have one. Printed as `[REDACTED]`.
   std::optional<std::string> first_name{};
-  /// The ID.
+  /// The ID of the user.
   std::string id{};
-  /// The key.
+  /// The key of the user, which UsersService::get takes.
   std::string key{};
-  /// The last name. Printed as `[REDACTED]`.
+  /// The last name of the user. Null if Permit does not have one. Printed as `[REDACTED]`.
   std::optional<std::string> last_name{};
 };
 bool operator==(const RoleAssignmentUser& left, const RoleAssignmentUser& right);
@@ -3099,7 +3130,7 @@ struct RoleAssignmentDetailedRead {
   std::string organization_id{};
   /// Unique id of the project that the role assignment belongs to.
   std::string project_id{};
-  /// The resource instance.
+  /// The object that the role is on. Null for a role in the tenant.
   std::optional<RoleAssignmentResourceInstance> resource_instance{};
   /// The role that is assigned.
   RoleAssignmentRole role{};
@@ -3191,7 +3222,7 @@ struct RoleCreate {
   /// List of role keys that define what roles this role extends. In other words: this role will
   /// automatically inherit all the permissions of the given roles in this list.
   Field<std::vector<std::string>> extended_roles{};
-  /// Derived role that inherit will be applied on this role.
+  /// The rules that give this role to users who have another role on a related resource instance.
   Field<DerivedRoleBlockEdit> granted_to{};
   /// Write each permission with its resource, such as `document:read`. The API refuses a key
   /// without one, such as `read`. List of action keys and action group keys that define what
@@ -3223,7 +3254,7 @@ struct RoleCreateBulk {
   /// List of role keys that define what roles this role extends. In other words: this role will
   /// automatically inherit all the permissions of the given roles in this list.
   Field<std::vector<std::string>> extended_roles{};
-  /// Derived role that inherit will be applied on this role.
+  /// The rules that give this role to users who have another role on a related resource instance.
   Field<DerivedRoleBlockEdit> granted_to{};
   /// List of action keys that define what actions this role is permitted to do (`resource:action`
   /// for a tenant role, the bare action key for a resource role). Action group keys are not
@@ -3238,9 +3269,11 @@ std::ostream& operator<<(std::ostream& out, const RoleCreateBulk& value);
 
 /// Returned by RolesService::bulk_replace.
 struct RoleCreateBulkOperationResult {
-  /// What was created.
+  /// The keys of the roles that are new: `editor` for a role in the tenants, and `document#editor`
+  /// for a role of a resource.
   std::vector<std::string> created{};
-  /// What was changed.
+  /// The keys of the roles that existed already and were replaced, in the same form as in
+  /// RoleCreateBulkOperationResult::created.
   std::vector<std::string> updated{};
 };
 bool operator==(const RoleCreateBulkOperationResult& left,
@@ -3265,8 +3298,7 @@ struct RoleRead {
   /// List of role keys that define what roles this role extends. In other words: this role will
   /// automatically inherit all the permissions of the given roles in this list.
   std::optional<std::vector<std::string>> extended_roles{};
-  /// A derived role definition block, typically contained within a role definition. The derived
-  /// role is a role that is derived from the role definition.
+  /// The rules that give this role to users who have another role on a related resource instance.
   std::optional<DerivedRoleBlockRead> granted_to{};
   /// Unique id of the role.
   std::string id{};
@@ -3301,7 +3333,8 @@ struct RoleUpdate {
   /// List of role keys that define what roles this role extends. In other words: this role will
   /// automatically inherit all the permissions of the given roles in this list.
   Field<std::vector<std::string>> extended_roles{};
-  /// Derived role that inherit will be applied on this role. `nullptr` clears it.
+  /// The rules that give this role to users who have another role on a related resource instance.
+  /// `nullptr` clears it.
   ClearableField<DerivedRoleBlockEdit> granted_to{};
   /// The name of the role.
   Field<std::string> name{};
@@ -3386,8 +3419,8 @@ struct TenantRead {
   /// A unique id by which Permit will identify the tenant. The tenant key must be url-friendly
   /// (slugified).
   std::string key{};
-  /// Date and time when the tenant was last active (ISO_8601 format). In other words, this is the
-  /// last time a permission check was done on a resource belonging to this tenant.
+  /// The time at which the tenant was created. It does not change afterwards, so do not use it as
+  /// the last activity.
   Timestamp last_action_at{};
   /// A descriptive name for the tenant.
   std::string name{};
@@ -3424,9 +3457,9 @@ struct UserRoleCreate {
   /// The role that will be assigned (accepts either the role id or the role key).
   std::string role;
   /// The resource instance the role is associated with (accepts either the resource instance id or
-  /// key using this format resource_type:resource_instance)The resource instance will be implicitly
-  /// created if the tenant parameter is specified and the resource instance does not exist. A blank
-  /// one throws std::invalid_argument.
+  /// key using this format resource_type:resource_instance). The resource instance will be
+  /// implicitly created if the tenant parameter is specified and the resource instance does not
+  /// exist. A blank one throws std::invalid_argument.
   Field<std::string> resource_instance{};
   /// The tenant the role is associated with (accepts either the tenant id or the tenant key). A
   /// blank one throws std::invalid_argument.
@@ -3447,8 +3480,7 @@ struct UserCreate {
   /// Arbitrary user attributes that will be used to enforce attribute-based access control
   /// policies. Printed as `[REDACTED]`.
   Field<JsonObject> attributes{};
-  /// The email of the user. If synced, will be unique inside the environment. Printed as
-  /// `[REDACTED]`.
+  /// The email of the user. Permit does not check that it is unique. Printed as `[REDACTED]`.
   Field<std::string> email{};
   /// First name of the user. Printed as `[REDACTED]`.
   Field<std::string> first_name{};
@@ -3478,13 +3510,13 @@ std::ostream& operator<<(std::ostream& out, const UserResourceInstanceRole& valu
 
 /// A part of UserRead.
 struct UserInTenant {
-  /// Empty, also for a user who has such roles, unless a list of users asks for them with
-  /// `include_resource_instance_roles`. RoleAssignmentsService::list with the user as the filter
-  /// returns all roles of a user.
+  /// Empty, also for a user who has such roles, unless you ask UsersService::list or
+  /// TenantsService::list_tenant_users for them. RoleAssignmentsService::list with the user as the
+  /// filter returns all roles of a user.
   std::vector<UserResourceInstanceRole> resource_instance_roles{};
   /// List of roles assigned to the user in that tenant.
   std::vector<std::string> roles{};
-  /// Whether the user has signed in or not.
+  /// The status of the user in the tenant. It does not change when the user signs in.
   UserStatus status{""};
   /// The tenant key which the user is associated with.
   std::string tenant{};
@@ -3639,15 +3671,15 @@ std::ostream& operator<<(std::ostream& out, const UserRole& value);
 /// Returned by TenantsService::add_user, TenantsService::list_tenant_users,
 /// UserInvitesService::approve and 5 more.
 struct UserRead {
-  /// The associated tenants.
+  /// The tenants of the user, also those where the user has no role, each with the roles in it. In
+  /// the results of TenantsService::list_tenant_users, it is that tenant alone.
   std::vector<UserInTenant> associated_tenants{};
   /// Arbitrary user attributes that will be used to enforce attribute-based access control
   /// policies. Printed as `[REDACTED]`.
   JsonObject attributes{};
   /// Date and time when the user was created (ISO_8601 format).
   Timestamp created_at{};
-  /// The email of the user. If synced, will be unique inside the environment. Printed as
-  /// `[REDACTED]`.
+  /// The email of the user. Permit does not check that it is unique. Printed as `[REDACTED]`.
   std::optional<std::string> email{};
   /// Unique id of the environment that the user belongs to.
   std::string environment_id{};
@@ -3699,8 +3731,8 @@ struct UserUpdate {
   /// Arbitrary user attributes that will be used to enforce attribute-based access control
   /// policies. `nullptr` clears it. Printed as `[REDACTED]`.
   ClearableField<JsonObject> attributes{};
-  /// The email of the user. If synced, will be unique inside the environment. `nullptr` clears it.
-  /// Printed as `[REDACTED]`.
+  /// The email of the user. Permit does not check that it is unique. `nullptr` clears it. Printed
+  /// as `[REDACTED]`.
   ClearableField<std::string> email{};
   /// First name of the user. `nullptr` clears it. Printed as `[REDACTED]`.
   ClearableField<std::string> first_name{};

@@ -54,6 +54,8 @@ class ResourceInstancesService {
  public:
   /// Returns one page of the resource instances, without their relationships. The page has no total
   /// count. To count the instances, use list_detailed() with one item on the page.
+  ///
+  /// `options` has the page and the filters, such as ResourceInstanceListOptions::tenant.
   [[nodiscard]] Page<ResourceInstanceRead> list(
       const ResourceInstanceListOptions& options = {}) const;
   /// Returns all resource instances that match, without their relationships, from the page of the
@@ -61,7 +63,8 @@ class ResourceInstancesService {
   [[nodiscard]] Paged<ResourceInstanceRead> all(
       const ResourceInstanceListOptions& options = {}) const;
 
-  /// Returns one page of the resource instances, with their relationships.
+  /// Returns one page of the resource instances, with their relationships. `options` has the page
+  /// and the filters, as in list().
   [[nodiscard]] Page<ResourceInstanceDetailedRead> list_detailed(
       const ResourceInstanceListOptions& options = {}) const;
   /// Returns all resource instances that match, with their relationships, from the page of the
@@ -96,8 +99,11 @@ class ResourceInstancesService {
   void remove(std::string_view instance) const;
 
   /// Creates each resource instance that does not exist, and replaces the attributes of each one
-  /// that does. It takes at least one and at most 1000 instances, and each instance once. Each has
-  /// the keys of its resource and its tenant, because the API does not take IDs here.
+  /// that does. It takes at least one instance, and each instance once. Each has the keys of its
+  /// resource and its tenant, because the API does not take IDs here.
+  ///
+  /// The API limits how many instances one call takes, see
+  /// https://docs.permit.io/how-to/bulk-operations#bulk-limits.
   ///
   /// An instance that exists loses its attributes if the new definition leaves them out, and stays
   /// in its tenant even if the new definition names another. If the call fails with an error of the
@@ -106,9 +112,12 @@ class ResourceInstancesService {
   /// Throws NotFoundError if an instance names a resource or a tenant that does not exist.
   void bulk_replace(const std::vector<ResourceInstanceCreate>& instances) const;
 
-  /// Deletes resource instances, as remove() does. It takes at least one and at most 1000, each
-  /// with its resource, such as `document:doc-1`. The API does not take IDs here. Instances that do
-  /// not exist are skipped.
+  /// Deletes resource instances, as remove() does. It takes at least one, each with its resource,
+  /// such as `document:doc-1`. The API does not take IDs here. Instances that do not exist are
+  /// skipped.
+  ///
+  /// The API limits how many instances one call takes, see
+  /// https://docs.permit.io/how-to/bulk-operations#bulk-limits.
   ///
   /// Throws NotFoundError if an instance names a resource that does not exist. The call then
   /// deletes nothing.

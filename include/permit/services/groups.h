@@ -59,7 +59,8 @@ struct GroupListOptions {
 /// one, such as a blank text or one with a slash.
 class GroupsService {
  public:
-  /// Returns one page of the groups.
+  /// Returns one page of the groups. `options` has the page and the filters, such as
+  /// GroupListOptions::tenant.
   [[nodiscard]] Page<GroupRead> list(const GroupListOptions& options = {}) const;
   /// Returns all groups that match, from the page of the options on. Only a loop over them sends
   /// requests.
@@ -88,28 +89,29 @@ class GroupsService {
   /// Makes a user a member of a group, and returns the group. It takes the user first, by key or
   /// ID.
   ///
-  /// GroupAssignUser::tenant is the tenant of the group, not one of the user. The API requires it
-  /// but does not use it: the user is always assigned in the tenant of the group.
+  /// `assignment` has only a tenant, which is that of the group and not one of the user. The API
+  /// requires it but does not use it: the user is always assigned in the tenant of the group.
   ///
   /// Throws NotFoundError if there is no such group or user.
   GroupWithMembers assign_user_to_group(std::string_view user, std::string_view group,
                                         const GroupAssignUser& assignment) const;
 
   /// Removes a user from a group. It takes the user first, by key or ID. Removing one who is not a
-  /// member also succeeds. GroupAssignUser::tenant is the tenant of the group, as in
-  /// assign_user_to_group().
+  /// member also succeeds. `assignment` has the tenant of the group, as in assign_user_to_group().
   ///
   /// Throws NotFoundError if there is no such group or user.
   void remove_user_from_group(std::string_view user, std::string_view group,
                               const GroupAssignUser& assignment) const;
 
   /// Returns one page of the users who are members of a group. It takes the key of the group and
-  /// not its ID. The page is empty if there is no such group.
+  /// not its ID. The page is empty if there is no such group. `options` says which page to read,
+  /// and how many items it has.
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] Page<GroupUserRead> list_users(std::string_view group,
                                                const ListOptions& options = {}) const;
   /// Returns all of them, from the page of the options on. Only a loop over them sends requests.
+  /// `group` is the key of the group, as in list_users().
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] Paged<GroupUserRead> all_users(std::string_view group,
@@ -137,7 +139,7 @@ class GroupsService {
   void remove_role_from_group(std::string_view group, const GroupAddRole& role) const;
 
   /// Returns one page of the roles that a group has on objects. It takes the key of the group and
-  /// not its ID.
+  /// not its ID. `options` says which page to read, and how many items it has.
   ///
   /// The groups that this group joined are not in this list, and their roles also count for its
   /// members. To review or remove the access of a group, read RelationshipTuplesService::all with
@@ -150,6 +152,7 @@ class GroupsService {
   [[nodiscard]] Page<GroupRoleRead> list_roles(std::string_view group,
                                                const ListOptions& options = {}) const;
   /// Returns all of them, from the page of the options on. Only a loop over them sends requests.
+  /// `group` is the key of the group, as in list_roles().
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] Paged<GroupRoleRead> all_roles(std::string_view group,
@@ -183,7 +186,8 @@ class GroupsService {
   void leave_group(std::string_view member, const GroupAssignment& group) const;
 
   /// Returns one page of the children of a group: the groups that it has joined. The members of the
-  /// group get the roles of its children. It takes the key of the group and not its ID.
+  /// group get the roles of its children. It takes the key of the group and not its ID. `options`
+  /// says which page to read, and how many items it has.
   ///
   /// Name a group from this list by its type and its key, such as `team:support`. GroupRead::id is
   /// here the ID of the relationship between the two groups, not of the group.
@@ -194,13 +198,15 @@ class GroupsService {
   [[nodiscard]] Page<GroupRead> list_children(std::string_view group,
                                               const ListOptions& options = {}) const;
   /// Returns all of them, from the page of the options on. Only a loop over them sends requests.
+  /// `group` is the key of the group, as in list_children().
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] Paged<GroupRead> all_children(std::string_view group,
                                               const ListOptions& options = {}) const;
 
   /// Returns one page of the parents of a group: the groups that have joined it. The members of the
-  /// parents get the roles of the group. It takes the key of the group and not its ID.
+  /// parents get the roles of the group. It takes the key of the group and not its ID. `options`
+  /// says which page to read, and how many items it has.
   ///
   /// Name a group from this list by its type and its key, such as `team:support`. GroupRead::id is
   /// here the ID of the relationship between the two groups, not of the group.
@@ -211,6 +217,7 @@ class GroupsService {
   [[nodiscard]] Page<GroupRead> list_parents(std::string_view group,
                                              const ListOptions& options = {}) const;
   /// Returns all of them, from the page of the options on. Only a loop over them sends requests.
+  /// `group` is the key of the group, as in list_parents().
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] Paged<GroupRead> all_parents(std::string_view group,

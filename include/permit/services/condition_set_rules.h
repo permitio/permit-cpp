@@ -40,7 +40,8 @@ struct ConditionSetRuleListOptions {
 /// the resources of a resource set, see ConditionSetsService::create.
 class ConditionSetRulesService {
  public:
-  /// Returns one page of the rules.
+  /// Returns one page of the rules. `options` has the page and the filters, such as
+  /// ConditionSetRuleListOptions::user_set.
   [[nodiscard]] Page<ConditionSetRuleRead> list(
       const ConditionSetRuleListOptions& options = {}) const;
   /// Returns all rules that match, from the page of the options on. Only a loop over them sends

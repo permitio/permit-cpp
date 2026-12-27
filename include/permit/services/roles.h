@@ -51,7 +51,8 @@ struct RoleListOptions {
 /// one with a slash.
 class RolesService {
  public:
-  /// Returns one page of the roles.
+  /// Returns one page of the roles. `options` has the page and the filters, such as
+  /// RoleListOptions::search.
   [[nodiscard]] Page<RoleRead> list(const RoleListOptions& options = {}) const;
   /// Returns all roles that match, from the page of the options on. Only a loop over them sends
   /// requests.
@@ -112,8 +113,11 @@ class RolesService {
                               const std::vector<std::string>& permissions) const;
 
   /// Creates each role that does not exist, and replaces each one that does. It takes at least one
-  /// role and at most 1000, and each role once. They can be tenant roles and roles of resources.
-  /// Other roles stay as they are. If the call fails with an error of the API, it changes nothing.
+  /// role, and each role once. They can be tenant roles and roles of resources. Other roles stay as
+  /// they are. If the call fails with an error of the API, it changes nothing.
+  ///
+  /// The API limits how many roles one call takes, see
+  /// https://docs.permit.io/how-to/bulk-operations#bulk-limits.
   ///
   /// This is not an update(). A role that exists loses its description, its attributes and its
   /// permissions for single actions if the new definition leaves them out. It keeps the roles that

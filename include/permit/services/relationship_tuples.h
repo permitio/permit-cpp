@@ -51,6 +51,8 @@ class RelationshipTuplesService {
  public:
   /// Returns one page of the relationship tuples. The page has no total count. To count the tuples,
   /// use list_detailed() with one item on the page.
+  ///
+  /// `options` has the page and the filters, such as RelationshipTupleListOptions::subject.
   [[nodiscard]] Page<RelationshipTupleRead> list(
       const RelationshipTupleListOptions& options = {}) const;
   /// Returns all relationship tuples that match, from the page of the options on. Only a loop over
@@ -59,7 +61,7 @@ class RelationshipTuplesService {
       const RelationshipTupleListOptions& options = {}) const;
 
   /// Returns one page of the relationship tuples, with the details of the subject, the relation,
-  /// the object and the tenant of each.
+  /// the object and the tenant of each. `options` has the page and the filters, as in list().
   [[nodiscard]] Page<RelationshipTupleDetailedRead> list_detailed(
       const RelationshipTupleListOptions& options = {}) const;
   /// Returns all relationship tuples that match, with the details of the subject, the relation, the

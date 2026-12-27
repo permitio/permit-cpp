@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Builds the API reference in build/reference with Doxygen. A warning is an error, such as the one
-# about a public name without a text.
+# Builds the site with the guides and the API reference in build/reference with Doxygen. A warning
+# is an error, such as the one about a public name without a text or a link that leads nowhere.
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 version=$(sed -n 's/^#define PERMIT_VERSION "\(.*\)"$/\1/p' include/permit/version.h)
 mkdir -p build

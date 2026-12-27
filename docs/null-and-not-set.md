@@ -66,7 +66,18 @@ const permit::UserRead alice = client.users().get("alice");
 std::cout << alice.email.value_or("no email") << '\n';
 ```
 
-A list or an object in a reply is empty if there is nothing in it, so you can always loop over it.
+This is so for a list and an object too. `permissions` and `extended_roles` of a
+`permit::RoleRead` can be missing, and so can `attributes` and `roles` of a
+`permit::ResourceRead`. Take an empty one instead before you loop over it:
+
+```cpp
+const permit::RoleRead editor = client.roles().get("editor");
+const auto permissions = editor.permissions.value_or(std::vector<std::string>{});
+std::cout << permissions.size() << " permissions\n";
+```
+
+A list or an object that is not a `std::optional`, such as `roles` of a `permit::UserRead`, is
+empty if there is nothing in it, so you can always loop over it.
 
 ## In a filter
 

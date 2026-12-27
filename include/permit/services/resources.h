@@ -53,7 +53,8 @@ struct ResourceListOptions {
 /// one with a slash.
 class ResourcesService {
  public:
-  /// Returns one page of the resources.
+  /// Returns one page of the resources. `options` has the page and the filters, such as
+  /// ResourceListOptions::search.
   [[nodiscard]] Page<ResourceRead> list(const ResourceListOptions& options = {}) const;
   /// Returns all resources that match, from the page of the options on. Only a loop over them sends
   /// requests.
@@ -85,8 +86,8 @@ class ResourcesService {
   /// role or a permission that does not exist.
   ResourceRead update(std::string_view resource, const ResourceUpdate& changes) const;
 
-  /// Replaces the definition of a resource, or creates the resource if there is none. Returns the
-  /// resource after the change.
+  /// Replaces the definition of a resource by `replacement`, or creates the resource if there is
+  /// none. Returns the resource after the change.
   ///
   /// This removes the actions that the new definition does not have, and the permissions to perform
   /// them. It resets a URN that is not set. The description, type attributes, attributes, roles and

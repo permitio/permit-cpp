@@ -1,4 +1,4 @@
-"""Builds and runs every C++ sample of README.md and docs/, and every program in examples/.
+"""Builds and runs every C++ sample of README.md, docs/ and the headers, and all of examples/.
 
 Run `python3 -B tests/docs/samples_test.py`. It needs Python 3.11, CMake, libcurl and a C++17
 compiler, as the SDK does. It builds the SDK in `build/docs`, which takes some minutes the first
@@ -26,9 +26,15 @@ BUILD = ROOT / "build/docs"
 PAGES = ["README.md", *sorted(f"docs/{file.name}" for file in (ROOT / "docs").glob("*.md"))]
 # Its samples are parts of the sources of the SDK.
 WITHOUT_SAMPLES = "docs/adding-operations.md"
+HEADERS = sorted(
+    file.relative_to(ROOT).as_posix() for file in (ROOT / "include/permit").rglob("*.h")
+)
 
 FENCE = re.compile(r"^( *)```(\S*)\n(.*?)^\1```$", re.M | re.S)
 HEADING = re.compile(r"^#{1,3} (.+)$", re.M)
+# The code in a comment of a header, and the class or the function that follows the comment.
+COMMENTED = re.compile(r"(?:^ */// {5}.*\n)+", re.M)
+DECLARED = re.compile(r"^(?! *///)(?:.*\b(?:class|struct) (\w+)(?: : .*)? \{$|.*?(\w+)\()", re.M)
 
 INCLUDES = """\
 #include <chrono>
@@ -60,7 +66,10 @@ link_libraries(Permit::Permit)
 
 @dataclass(frozen=True)
 class Block:
-    """A block of code. `line` is where the code starts in the file."""
+    """A block of code. `line` is where the code starts in the file.
+
+    In a header, `heading` is the name of what the comment describes.
+    """
 
     page: str
     heading: str
@@ -104,17 +113,31 @@ def prose_with_places(page: str) -> str:
     return FENCE.sub(lambda match: re.sub(r"[^\n]", " ", match[0]), text_of(page))
 
 
+def header_blocks(page: str) -> list[Block]:
+    """Returns the code in the comments of a header."""
+    text = text_of(page)
+    found = []
+    for match in COMMENTED.finditer(text):
+        declared = DECLARED.search(text, match.end())
+        assert declared is not None
+        code = re.sub(r"^ */// {5}", "", match[0], flags=re.M)
+        line = text[: match.start()].count("\n") + 1
+        found.append(Block(page, declared[1] or declared[2], "cpp", code, line))
+    return found
+
+
 @cache
 def samples() -> dict[tuple[str, str, int], Block]:
     """Returns the C++ samples as `sample_cases.CASES` names them."""
     found: dict[tuple[str, str, int], Block] = {}
-    for page in PAGES:
-        for block in blocks(page) if page != WITHOUT_SAMPLES else []:
-            if block.language == "cpp":
-                number = 1
-                while (page, block.heading, number) in found:
-                    number += 1
-                found[page, block.heading, number] = block
+    code = [block for page in PAGES if page != WITHOUT_SAMPLES for block in blocks(page)]
+    code += [block for header in HEADERS for block in header_blocks(header)]
+    for block in code:
+        if block.language == "cpp":
+            number = 1
+            while (block.page, block.heading, number) in found:
+                number += 1
+            found[block.page, block.heading, number] = block
     return found
 
 
@@ -185,7 +208,8 @@ def programs() -> dict[tuple[str, str, int], list[str]]:
             project += f"add_executable({target} {target}.cpp)\n"
             commands[key] = [str(BUILD / "built" / target)]
         else:
-            target = "samples_" + re.sub(r"\W", "_", block.page.removesuffix(".md"))
+            place = "headers" if block.page in HEADERS else block.page.removesuffix(".md")
+            target = "samples_" + re.sub(r"\W", "_", place)
             parts.setdefault(target, []).append((number, source_of(number, block, CASES[key])))
             commands[key] = [str(BUILD / "built" / target), str(number)]
     for target, sources in parts.items():
@@ -490,6 +514,24 @@ class RunTest(unittest.TestCase):
                 self.assertEqual(0, code)
                 self.assertTrue(output.startswith(start), output)
                 self.assertEqual(start == "Here is the report\n", "report" in output)
+
+    def test_the_check_of_the_header_gives_access_only_for_a_decision(self) -> None:
+        command = self.commands["include/permit/client.h", "check", 1]
+        failed = "No access, because the check failed: check: "
+        # Nothing listens on port 1.
+        pdp = "http://localhost:1"
+        for start, answers, url in (
+            ("Here is the report\n", {}, self.server.url),
+            ("No access\n", {"POST /allowed": DENY}, self.server.url),
+            (failed, {"POST /allowed": Reply(200, {"result": True})}, self.server.url),
+            (failed, {}, pdp),
+        ):
+            with self.subTest(start, url=url):
+                code, output, _ = self.run_program(command, answers, PERMIT_PDP_URL=url)
+
+                self.assertEqual(0, code)
+                self.assertTrue(output.startswith(start), output)
+                self.assertEqual(start.startswith("Here"), "Here is the report" in output)
 
     def test_the_first_program_explains_what_is_wrong(self) -> None:
         """The table of the texts in the guide for the first program."""

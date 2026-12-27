@@ -31,13 +31,16 @@ class EnvironmentsService {
  public:
   /// Returns one page of the environments of a project, without a total count. The page is empty if
   /// there is no such project, and leaves out the environments that the API key may not read.
+  /// `options` says which page to read, and how many items it has.
   [[nodiscard]] Page<EnvironmentRead> list(std::string_view project,
                                            const ListOptions& options = {}) const;
   /// Returns all of them, from the page of the options on. Only a loop over them sends requests.
+  /// `project` is the key or the ID of the project, as in list().
   [[nodiscard]] Paged<EnvironmentRead> all(std::string_view project,
                                            const ListOptions& options = {}) const;
 
-  /// Returns an environment. Throws NotFoundError if there is no such environment.
+  /// Returns an environment. Throws NotFoundError if there is no such environment. `project` and
+  /// `environment` are the keys or the IDs.
   [[nodiscard]] EnvironmentRead get(std::string_view project, std::string_view environment) const;
 
   /// Creates an environment, and returns the environment as the API stored it.
@@ -50,12 +53,14 @@ class EnvironmentsService {
   /// Changes an environment, and returns the environment after the change. Fields that are not set
   /// stay as they are, and `nullptr` clears a field.
   ///
+  /// `project` and `environment` are the keys or the IDs.
+  ///
   /// Throws NotFoundError if there is no such environment. Throws ForbiddenError if the API key may
   /// not change it, or if a policy guard protects it.
   EnvironmentRead update(std::string_view project, std::string_view environment,
                          const EnvironmentUpdate& changes) const;
 
-  /// Deletes an environment with all its data.
+  /// Deletes an environment with all its data. `project` and `environment` are the keys or the IDs.
   ///
   /// Throws NotFoundError if there is no such environment, unless an earlier attempt of this call
   /// may have deleted it. Throws ForbiddenError if the API key may not delete it, or if a policy
@@ -66,13 +71,15 @@ class EnvironmentsService {
   /// come without their API keys: ApiKeysService::get_environment_key returns the key of the
   /// environment.
   ///
+  /// `project` and `environment` are the keys or the IDs.
+  ///
   /// Throws NotFoundError if there is no such environment. Throws ForbiddenError if the API key may
   /// not change the environment, which this call needs although it changes nothing.
   [[nodiscard]] EnvironmentWithStatistics stats(std::string_view project,
                                                 std::string_view environment) const;
 
   /// Copies an environment into a new or an existing environment of the same project, waits for the
-  /// end of the copy, and returns the environment that was copied into.
+  /// end of the copy, and returns the environment that was copied into. `copy` names that one.
   ///
   /// A copy can take longer than the time limit of the client. The call then throws TimeoutError,
   /// and the copy may still end. start_copy() does not have this limit.
@@ -109,10 +116,18 @@ class EnvironmentsService {
   /// Starts a copy as copy() does, which says what an existing target loses, and returns its task
   /// without waiting for the end. Read the result until the status is no longer `processing`:
   ///
-  ///     auto task = environments.start_copy("shop", "staging", copy);
+  ///     const permit::EnvironmentsService environments = client.environments();
+  ///     permit::EnvironmentCopyTarget target;
+  ///     target.new_environment = permit::EnvironmentCreate("test", "Test");
+  ///     auto task =
+  ///         environments.start_copy("shop", "staging", permit::EnvironmentCopy(target));
   ///     while (task.status == permit::TaskStatus::processing) {
-  ///       task = environments.get_copy_result("shop", "staging", task.task_id, 20s);
+  ///       task = environments.get_copy_result("shop", "staging", task.task_id,
+  ///                                           std::chrono::seconds(20));
   ///     }
+  ///
+  /// `project` and `environment` name the environment to copy from, and `copy` names the one to
+  /// copy into.
   ///
   /// With `wait`, the API answers when the copy ends or this time is over. It is at most 60
   /// seconds, and the time limit of the call is longer by it.
@@ -127,6 +142,8 @@ class EnvironmentsService {
 
   /// Returns how far a copy is. It takes the environment that the copy was started from, and the
   /// TaskResultEnvironmentRead::task_id that start_copy() returned.
+  ///
+  /// `project` and `environment` are those that start_copy() took.
   ///
   /// With `wait`, the API answers when the copy ends or this time is over. It is at most 60
   /// seconds, and the time limit of the call is longer by it.

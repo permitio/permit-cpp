@@ -53,7 +53,8 @@ struct RoleAssignmentListOptions {
 /// ends the membership.
 class RoleAssignmentsService {
  public:
-  /// Returns one page of the role assignments.
+  /// Returns one page of the role assignments. `options` has the page and the filters, such as
+  /// RoleAssignmentListOptions::users.
   ///
   /// Throws NotFoundError if there is no such resource or resource instance to filter by.
   [[nodiscard]] Page<RoleAssignmentRead> list(const RoleAssignmentListOptions& options = {}) const;
@@ -62,7 +63,7 @@ class RoleAssignmentsService {
   [[nodiscard]] Paged<RoleAssignmentRead> all(const RoleAssignmentListOptions& options = {}) const;
 
   /// Returns one page of the role assignments, with the details of the user, the role, the tenant
-  /// and the resource instance of each.
+  /// and the resource instance of each. `options` has the page and the filters, as in list().
   ///
   /// Throws NotFoundError if there is no such resource or resource instance to filter by.
   [[nodiscard]] Page<RoleAssignmentDetailedRead> list_detailed(
@@ -88,7 +89,8 @@ class RoleAssignmentsService {
   /// tenant or resource instance.
   RoleAssignmentRead assign(const RoleAssignmentCreate& assignment) const;
 
-  /// Removes a role from a user.
+  /// Removes a role from a user. `assignment` names the user, the role, the tenant, and the
+  /// resource instance for a role on one.
   ///
   /// Throws NotFoundError if the user does not have this role there, also if an earlier attempt of
   /// this call may have removed it.
@@ -99,6 +101,9 @@ class RoleAssignmentsService {
   ///
   /// An assignment on a resource instance that does not exist needs the key of a tenant, because
   /// the API does not take an ID here.
+  ///
+  /// The API limits how many assignments one call takes, see
+  /// https://docs.permit.io/how-to/bulk-operations#bulk-limits.
   ///
   /// `missing_users` says what happens to an assignment whose user does not exist: the call fails,
   /// skips the assignment or creates the user. With MissingUserPolicy::ignore, the call succeeds
@@ -121,6 +126,9 @@ class RoleAssignmentsService {
   /// Removes assignments, at least one, and returns how many were removed. Assignments that do not
   /// exist are skipped, and the call still succeeds. Compare the count in the report with the
   /// number of assignments. The report does not say which ones were skipped.
+  ///
+  /// The API limits how many assignments one call takes, see
+  /// https://docs.permit.io/how-to/bulk-operations#bulk-limits.
   ///
   /// An assignment on a resource instance is skipped only if the instance exists. If the tenant of
   /// one assignment does not have the instance, for example because it was deleted, the call throws

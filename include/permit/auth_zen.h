@@ -83,7 +83,8 @@ struct AuthZenEvaluation {
   std::string action;
   /// The object or the resource type.
   AuthZenResource resource;
-  /// What the policy can read. It is merged with the context of the client.
+  /// What your own policy code can read. The conditions of user sets and resource sets do not read
+  /// it. It is merged with the context of the client, and wins for the same name.
   JsonObject context{};
 };
 

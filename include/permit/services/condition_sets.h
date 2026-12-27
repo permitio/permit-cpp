@@ -49,6 +49,8 @@ class ConditionSetsService {
  public:
   /// Returns one page of the condition sets. The API leaves out the sets that it makes itself for
   /// roles and resources. get() can read them.
+  ///
+  /// `options` has the page and the filters, such as ConditionSetListOptions::type.
   [[nodiscard]] Page<ConditionSetRead> list(const ConditionSetListOptions& options = {}) const;
   /// Returns all condition sets that match, from the page of the options on, without those that
   /// list() leaves out. Only a loop over them sends requests.
