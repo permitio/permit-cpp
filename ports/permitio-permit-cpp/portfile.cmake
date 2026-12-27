@@ -5,7 +5,7 @@ vcpkg_download_distfile(
     ARCHIVE
     URLS "https://github.com/permitio/permit-cpp/releases/download/v${VERSION}/permit-cpp-${VERSION}.tar.gz"
     FILENAME "permit-cpp-${VERSION}.tar.gz"
-    SHA512 0
+    SHA512 95513928b0e48d8421c6203a307ef62a4b7c2d2127cc723420b74510ac854702b5c3265e1f4b53ebe66f9e95f663f4efe048f78f8843ab9321adb6592ce28b4e
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 

@@ -33,9 +33,11 @@ function repository(context: TestContext) {
     git('add', '--all', '--', '.', ':!bin', ':!dist');
     git('commit', '--quiet', '--message', 'Change');
   };
-  for (const name of ['scripts', 'ports', 'versions']) {
+  for (const name of ['scripts', 'ports']) {
     cpSync(name, join(folder, name), { recursive: true });
   }
+  // The registry of this repository has the versions that are released already.
+  write('versions/baseline.json', '{"default": {}}\n');
   git('init', '--quiet');
   return { commit, git, read, run, write };
 }

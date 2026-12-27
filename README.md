@@ -27,8 +27,8 @@ rest of your environment through the Permit API.
 The SDK is a static library. It needs a compiler for C++17, CMake 3.22 or later, and libcurl 7.87.0
 or later. [Supported systems](#supported-systems) names the ones that are tested.
 
-This page describes version 1.0.0. As soon as this version is on the [releases page][releases], add
-it to your `CMakeLists.txt`. This is a whole file for a program with one source file:
+This page describes version 1.0.0. Add it to your `CMakeLists.txt`. This is a whole file for a
+program with one source file:
 
 ```cmake
 cmake_minimum_required(VERSION 3.22...4.4)
@@ -45,9 +45,9 @@ add_executable(my_app main.cpp)
 target_link_libraries(my_app PRIVATE Permit::Permit)
 ```
 
-Replace `<CHECKSUM>` with the SHA-256 of the archive, which is in the file `SHA256SUMS` of the
-release. CMake then refuses any other file. [Verify a release](SECURITY.md#verify-a-release) shows
-how to check who built it.
+Replace `<CHECKSUM>` with the SHA-256 of the archive, which is in the file `SHA256SUMS` on the
+[releases page][releases]. CMake then refuses any other file. [Verify a
+release](SECURITY.md#verify-a-release) shows how to check who built it.
 
 If you use the old client of this repository for Qt, follow the [migration guide](MIGRATION.md).
 
@@ -67,7 +67,7 @@ Then give CMake its folder with `-DCMAKE_PREFIX_PATH=/path/to/libcurl`.
 ### vcpkg
 
 This repository is also a [registry of vcpkg][registries] with the port `permitio-permit-cpp`. vcpkg
-builds libcurl too. As soon as version 1.0.0 is in the registry:
+builds libcurl too. To use it:
 
 1. Name the registry in `vcpkg-configuration.json`, next to your `vcpkg.json`. The baseline is the
    full SHA of the newest commit on the branch [`main`][commits]:
