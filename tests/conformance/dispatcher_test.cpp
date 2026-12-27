@@ -82,6 +82,11 @@ TEST_F(DispatcherTest, OpensAClientWithItsSettings) {
   EXPECT_THAT(server.requests(), IsEmpty());
 }
 
+TEST_F(DispatcherTest, WritesNullForAFieldThatIsNotSet) {
+  const Handle handle = dispatcher.open(options({{"scope", {{"project", "q"}}}}));
+  EXPECT_EQ(scope_of(handle), json({{"project", "q"}, {"environment", nullptr}}));
+}
+
 TEST_F(DispatcherTest, RefusesASettingThatItDoesNotKnow) {
   const std::vector<std::pair<json, std::string>> unknown = {
       {{{"colour", "red"}}, "colour"},
@@ -148,7 +153,7 @@ TEST_F(DispatcherTest, EncodesTheCredentialsOfAProxy) {
 TEST_F(DispatcherTest, DerivesAClientWithAnotherScope) {
   const Handle handle = dispatcher.open(options());
   const Handle other = dispatcher.derive(handle, {{"scope", {{"project", "q"}}}});
-  EXPECT_EQ(scope_of(other), json({{"project", "q"}}));
+  EXPECT_EQ(scope_of(other), json({{"project", "q"}, {"environment", nullptr}}));
   EXPECT_EQ(scope_of(handle), json({{"project", "p"}, {"environment", "e"}}));
 }
 

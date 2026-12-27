@@ -211,7 +211,7 @@ TEST(ReturnedTest, WritesAModelWithTheNamesOfTheApi) {
   tuple.object_key = "document:1";
   const nlohmann::json json = Returned<RelationshipTupleRead>::write(tuple);
   EXPECT_EQ(json.at("object"), "document:1");
-  EXPECT_FALSE(json.contains("object_id"));
+  EXPECT_EQ(json.at("object_id"), nullptr);
   EXPECT_EQ(json.at("created_at"), "1970-01-01T00:00:00.000000Z");
 }
 

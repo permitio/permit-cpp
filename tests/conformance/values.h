@@ -217,10 +217,11 @@ struct Returned<Page<T>> {
   }
 };
 
-/// For the generated Returned of a reply model: leaves out what is not set.
+/// For the Returned of a model. A field that is not set stands for a null of the reply as well as
+/// for a field that the reply lacks, and it is written as null.
 template <class T>
 void put(nlohmann::json& object, const char* name, const std::optional<T>& value) {
-  if (value) object[name] = Returned<T>::write(*value);
+  object[name] = value ? Returned<T>::write(*value) : nlohmann::json();
 }
 template <class T, bool Clearable>
 void put(nlohmann::json& object, const char* name, const Field<T, Clearable>& field) {
