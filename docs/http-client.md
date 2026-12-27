@@ -24,7 +24,7 @@ one, a slow name lookup could last longer than the time limit of a call.
 - **Certificates are always checked.** `ClientOptions::ca_file` names other certificates to trust.
   There is no setting that turns the check off.
 
-## Time limits
+## Time limits and name lookups
 
 `ClientOptions::timeout`, `api_timeout`, `pdp_timeout` and `Client::with_timeout` set the time
 limit. The time that the PDP may wait for a change (`SyncWait`) is added to it.

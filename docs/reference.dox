@@ -1,8 +1,21 @@
 /**
-@mainpage
+@page guides Guides
 
-The classes and functions of the Permit.io SDK for C++. To install the SDK and make a first check,
-read the [README](https://github.com/permitio/permit-cpp#readme).
+- @subpage md_docs_2getting-started
+- @subpage md_docs_2checks
+- @subpage md_docs_2decisions
+- @subpage md_docs_2users-and-roles
+- @subpage md_docs_2errors
+- @subpage md_docs_2settings
+- @subpage md_docs_2lists
+- @subpage md_docs_2null-and-not-set
+- @subpage md_docs_2logging
+- @subpage md_docs_2facts-through-the-pdp
+- @subpage md_docs_2http-client
+*/
+
+/**
+@page start_with Classes to start with
 
 | Start with | For |
 | --- | --- |
