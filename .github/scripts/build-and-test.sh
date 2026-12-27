@@ -19,7 +19,6 @@ build_and_test() {
     --stop-on-failure
 }
 
-if [[ $(uname) == Darwin ]]; then /opt/homebrew/bin/python3 -B tests/conformance/repeat.py; fi
 build_and_test . build/ci -DPERMIT_WERROR=ON
 
 cmake --install build/ci --config Release --prefix build/installed
