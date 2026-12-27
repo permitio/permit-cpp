@@ -131,7 +131,7 @@ test('the first failure of a job stops the whole run', () => {
   }
 });
 
-test.skip('a pull request builds one row for each system, and main builds all of them', (context) => {
+test('a pull request builds one row for each system, and main builds all of them', (context) => {
   const folder = scratch(context);
   const choose = (event: string) => {
     const output = join(folder, event);
