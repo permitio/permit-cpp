@@ -369,7 +369,9 @@ class EnvironmentCopyConflictStrategy {
  public:
   /// The values that this version of the SDK knows.
   enum Known {
-    /// The copy fails if the target environment already has one of the objects.
+    /// The copy changes nothing and fails if it finds a conflict. A role that both environments
+    /// have is not a conflict by itself: it can get more permissions, see
+    /// EnvironmentsService::copy.
     fail,
     /// An object of the source environment replaces the one that the target environment has.
     overwrite
@@ -780,9 +782,10 @@ class UserStatus {
  public:
   /// The values that this version of the SDK knows.
   enum Known {
-    /// The user has signed in.
+    /// A reply can have this status for a user who has not signed in, so do not use it to find that
+    /// out.
     active,
-    /// The user has not signed in yet. A user who is added to a tenant starts with this status.
+    /// The status of a user who is added to a tenant. It stays after the user signs in.
     pending
   };
 

@@ -3516,7 +3516,7 @@ struct UserInTenant {
   std::vector<UserResourceInstanceRole> resource_instance_roles{};
   /// List of roles assigned to the user in that tenant.
   std::vector<std::string> roles{};
-  /// Whether the user has signed in or not.
+  /// The status of the user in the tenant. It does not change when the user signs in.
   UserStatus status{""};
   /// The tenant key which the user is associated with.
   std::string tenant{};
