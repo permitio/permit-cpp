@@ -76,6 +76,9 @@ struct ScopeSourceTest : testing::Test {
     });
   }
 
+  /// Returns when a waiter has ended, although the lookup still runs.
+  void join_waiter(std::size_t index) { threads.at(index + 1).join(); }
+
   void release() {
     // Nothing shows that a thread waits, so give each one the time for it.
     while (entered < started) std::this_thread::sleep_for(1ms);
@@ -86,7 +89,9 @@ struct ScopeSourceTest : testing::Test {
 
   void join() {
     released = true;
-    for (std::thread& thread : threads) thread.join();
+    for (std::thread& thread : threads) {
+      if (thread.joinable()) thread.join();
+    }
     threads.clear();
   }
 
@@ -185,6 +190,7 @@ TEST_F(ScopeSourceTest, AWaiterEndsAtItsOwnTimeLimit) {
   start_lookup([] { return Scope("p"); });
   waiters.resize(1);
   start_waiter(50ms, first);
+  join_waiter(0);
   release();
   EXPECT_EQ(sender, "p");
   EXPECT_THAT(waiters, testing::ElementsAre("timeout"));
@@ -198,6 +204,7 @@ TEST_F(ScopeSourceTest, AWaiterEndsWithItsOwnView) {
   start_waiter(60s, view);
   start_waiter(60s, first);
   view->close();
+  join_waiter(0);
   release();
   EXPECT_EQ(sender, "p");
   EXPECT_THAT(waiters, UnorderedElementsAre("closed", "p"));

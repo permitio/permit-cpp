@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { parse } from 'yaml';
 
@@ -170,6 +170,29 @@ test('every row is complete, and has a name of its own', () => {
     assert.equal(triplet === undefined, libcurl !== 'vcpkg', name);
     assert.match(libcurl, /^(?:system|vcpkg|\d+\.\d+\.\d+)$/u, name);
     assert.match(container ?? '@sha256:', /@sha256:(?:[a-f0-9]{64})?$/u, name);
+  }
+});
+
+test('libcurl from vcpkg changes the path only on Windows', (context) => {
+  const script = resolve('.github/scripts/install-vcpkg.sh');
+  for (const system of ['linux', 'windows']) {
+    const folder = scratch(context);
+    const [added, variables] = [join(folder, 'added'), join(folder, 'variables')];
+    program(folder, 'vcpkg', ':');
+    if (system === 'windows') program(folder, 'cygpath', `printf '%s\\n' "$2"`);
+    const { status } = spawnSync('bash', [script], {
+      cwd: folder,
+      env: {
+        PATH: `${folder}:${process.env['PATH']}`,
+        GITHUB_ENV: variables,
+        GITHUB_PATH: added,
+        TRIPLET: 'a-triplet',
+        VCPKG_INSTALLATION_ROOT: folder,
+      },
+    });
+    assert.equal(status, 0, system);
+    assert.match(readFileSync(variables, 'utf8'), /^CMAKE_PREFIX_PATH=\/.*\/a-triplet\n$/u, system);
+    assert.equal(existsSync(added), system === 'windows', system);
   }
 });
 

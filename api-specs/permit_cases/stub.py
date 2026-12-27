@@ -10,7 +10,7 @@ import socketserver
 import sys
 import threading
 from collections.abc import Callable
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
 
@@ -81,7 +81,7 @@ class Stub:
     def __init__(self, contents: dict[str, Json], port: int = 0) -> None:
         self.player = Player(contents)
         self.done = threading.Event()
-        self._control = _Control((HOST, port), _commands(self.player, self.done))
+        self._control = _Server((HOST, port), _commands(self.player, self.done))
         servers = {name: _Played((HOST, 0), self.player, name) for name in ("api", "pdp")}
         self.urls = {name: _url(server) for name, server in servers.items()}
         self.urls["control"] = _url(self._control)
@@ -111,22 +111,21 @@ def serve(directory: Path, port: int, *, until_eof: bool) -> None:
         stub.done.wait()
 
 
-class _Quiet(socketserver.BaseServer):
+class _Server(socketserver.ThreadingTCPServer):
+    """Not a server of http.server: at its start, that one looks up the name of its address, which
+    takes many seconds on some machines."""
+
+    allow_reuse_address = True
+    daemon_threads = True
+    request_queue_size = 128
+
     def handle_error(self, request: Any, client_address: Any) -> None:
         """Says nothing about a client that goes away, and everything about another error."""
         if not isinstance(sys.exception(), ConnectionError):
             super().handle_error(request, client_address)
 
 
-class _Control(_Quiet, ThreadingHTTPServer):
-    pass
-
-
-class _Played(_Quiet, socketserver.ThreadingTCPServer):
-    allow_reuse_address = True
-    daemon_threads = True
-    request_queue_size = 128
-
+class _Played(_Server):
     def __init__(self, address: tuple[str, int], player: Player, name: str) -> None:
         super().__init__(address, _Connection)
         self.player = player
