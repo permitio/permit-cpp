@@ -1,0 +1,2 @@
+clang-tidy==23.1.7
+gcovr==8.9

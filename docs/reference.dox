@@ -1,0 +1,24 @@
+/**
+@mainpage
+
+The classes and functions of the Permit.io SDK for C++. To install the SDK and make a first check,
+read the [README](https://github.com/permitio/permit-cpp#readme).
+
+| Start with | For |
+| --- | --- |
+| permit::Client | Permission checks, and the services for users, roles and the rest of the Permit API |
+| permit::ClientOptions | The settings of a client |
+| permit::User, permit::Resource | The arguments of a check |
+| permit::Error | What a call throws if it fails, with the classes that derive from it |
+| permit::Page, permit::Paged | The result of a list |
+| permit::Field | A field of a request that you can leave out |
+| permit::Json | A value in attributes and contexts |
+
+Every header is in `<permit/permit.h>`. For shorter build times, include `<permit/client.h>` and the
+headers of the services that you use, such as `<permit/services/users.h>`.
+*/
+
+/**
+@namespace permit
+The Permit.io SDK. Its names in the namespace `permit::detail` can change in any version.
+*/

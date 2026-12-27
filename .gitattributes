@@ -1,0 +1,21 @@
+# The same bytes on every system: the checksums and the generated files are compared with them.
+* text=auto eol=lf
+
+# As published. scripts/check_third_party.py compares the bytes.
+/third_party/*/** -text linguist-vendored
+/third_party/*/SOURCE text -linguist-vendored
+
+# Inputs for the fuzz targets, with every kind of byte.
+/fuzz/corpus/** binary
+
+# Written by python3 api-specs/kit.py.
+/include/permit/models/** linguist-generated
+/src/generated/** linguist-generated
+/tests/generated/** linguist-generated
+/api-specs/ir.json linguist-generated
+/api-specs/conformance/*.json linguist-generated
+
+# Pinned as published. The other files beside them are written by hand.
+/api-specs/specs/control-plane.json linguist-generated
+/api-specs/specs/pdp-cloud.json linguist-generated
+/api-specs/specs/pdp-container.json linguist-generated

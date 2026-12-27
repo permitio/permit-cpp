@@ -1,0 +1,30 @@
+# The API reference of the public headers. scripts/reference.sh builds it from the root of the
+# repository. It sets the version, the folders, and that a warning is an error.
+
+PROJECT_NAME           = "Permit.io C++ SDK"
+PROJECT_BRIEF          = "Permission checks, and the management of users, roles and policies"
+
+INPUT                  = include/permit docs/reference.dox
+FILE_PATTERNS          = *.h *.dox
+RECURSIVE              = YES
+STRIP_FROM_PATH        = include
+STRIP_FROM_INC_PATH    = include
+# The names in this namespace are not for applications.
+EXCLUDE_SYMBOLS        = permit::detail permit::detail::*
+# The operators of the models have no text in the headers.
+INPUT_FILTER           = "awk -f docs/doxygen.awk"
+
+# The first sentence of a text is the summary. A public name without a text is a warning. The
+# constants of an enum say what they are with their names.
+JAVADOC_AUTOBRIEF      = YES
+EXTRACT_ALL            = NO
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_UNDOC_ENUM_VAL = NO
+WARN_NO_PARAMDOC       = NO
+QUIET                  = YES
+
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+HTML_COLORSTYLE        = TOGGLE
+SORT_BRIEF_DOCS        = YES

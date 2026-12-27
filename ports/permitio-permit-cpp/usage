@@ -1,0 +1,4 @@
+permitio-permit-cpp provides CMake targets:
+
+  find_package(Permit CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE Permit::Permit)

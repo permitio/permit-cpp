@@ -10,19 +10,39 @@ const FOLDER = '.github/workflows';
 const RND = 'PERMITIO_RND_SLACK_WEBHOOK_URL';
 const SECURITY = 'PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL';
 
-/** The workflows that post to Slack: the job, the secret of the channel and the other inputs. */
-const POSTS = {
-  'security.yml': {
+/** Each message to Slack: its workflow and job, the secret of the channel and the other inputs. */
+const POSTS = [
+  {
+    file: 'publish.yml',
+    name: 'notify',
+    secret: RND,
+    inputs: { message: 'release' },
+  },
+  {
+    file: 'publish.yml',
+    name: 'notify-rehearsal',
+    secret: RND,
+    inputs: { message: 'checks' },
+  },
+  {
+    file: 'security.yml',
     name: 'notify',
     secret: SECURITY,
     inputs: { message: 'security-scan', steps: '${{ toJSON(steps) }}' },
   },
-  'tests.yml': {
+  {
+    file: 'spec-drift.yml',
+    name: 'notify',
+    secret: RND,
+    inputs: { message: 'checks' },
+  },
+  {
+    file: 'tests.yml',
     name: 'alert',
     secret: RND,
     inputs: { message: 'checks', 'if-no-webhook': 'warn' },
   },
-};
+];
 
 interface Step {
   id?: string;
@@ -44,9 +64,9 @@ function read(file: string) {
   return readFileSync(join(FOLDER, file), 'utf8');
 }
 
-function postOf(file: keyof typeof POSTS) {
+function postOf(file: string, name: string) {
   const { jobs } = parse(read(file)) as { jobs: Record<string, Job> };
-  const job = jobs[POSTS[file].name] ?? {};
+  const job = jobs[name] ?? {};
   const { needs = [], steps = [] } = job;
   const [post, last] = steps.slice(-2);
   assert.ok(post && last);
@@ -63,26 +83,27 @@ function strings(value: unknown, key = ''): [string, string][] {
 
 test('only these workflows post to Slack', () => {
   const files = readdirSync(FOLDER).filter((file) => /slack/iu.test(read(file)));
-  assert.deepEqual(files.toSorted(), Object.keys(POSTS));
+  assert.deepEqual(files.toSorted(), [...new Set(POSTS.map(({ file }) => file))]);
 });
 
-for (const file of Object.keys(POSTS) as (keyof typeof POSTS)[]) {
-  const { secret, inputs: expected } = POSTS[file];
-  const { jobs, job, needs, steps, post, last, config, inputs } = postOf(file);
+for (const { file, name: poster, secret, inputs: expected } of POSTS) {
+  const where = `${file} ${poster}`;
+  const { jobs, job, needs, steps, post, last, config, inputs } = postOf(file, poster);
   const webhook = `\${{ secrets.${secret} }}`;
 
-  test(`${file} posts to its own channel, also when a job or a step before it failed`, () => {
+  test(`${where} posts to its own channel, also when a job or a step before it failed`, () => {
     assert.match(post.uses ?? '', /^permitio\/actions\/slack-notify@[0-9a-f]{40}$/u);
     const needed = '${{ toJSON(needs) }}';
     assert.deepEqual(inputs, { 'webhook-url': webhook, needs: needed, ...expected });
     // The action and its backup use the secret, and nothing else in the workflow does.
-    assert.deepEqual(read(file).match(/\$\{\{ secrets\.\w*SLACK\w* \}\}/gu), [webhook, webhook]);
+    const uses = POSTS.filter((other) => other.file === file).flatMap(() => [webhook, webhook]);
+    assert.deepEqual(read(file).match(/\$\{\{ secrets\.\w*SLACK\w* \}\}/gu), uses);
     assert.match(job.if ?? '', /\balways\(\)/u);
     for (const step of steps) assert.match(step.if ?? '', /^\$\{\{ always\(\)/u);
     for (const part of [job, post, last]) assert.ok(!Object.hasOwn(part, 'continue-on-error'));
   });
 
-  test(`${file} reports every job it waits for, and only what exists`, () => {
+  test(`${where} reports every job it waits for, and only what exists`, () => {
     // GitHub fills in an expression before the action reads the JSON, so it could change it.
     assert.doesNotMatch(config, /\$\{\{/u);
     const texts = strings(JSON.parse(config));
@@ -104,7 +125,7 @@ for (const file of Object.keys(POSTS) as (keyof typeof POSTS)[]) {
     }
   });
 
-  test(`${file} still posts when GitHub could not start the action`, (context) => {
+  test(`${where} still posts when GitHub could not start the action`, (context) => {
     assert.equal(post.id, 'post');
     assert.equal(last.if, "${{ always() && steps.post.outputs.outcome == '' }}");
     assert.equal(last.env?.['WEBHOOK'], webhook);
@@ -134,7 +155,7 @@ for (const file of Object.keys(POSTS) as (keyof typeof POSTS)[]) {
 }
 
 test('the weekly message reads the reports where the scans leave them', () => {
-  const { jobs, steps, config } = postOf('security.yml');
+  const { jobs, steps, config } = postOf('security.yml', 'notify');
   const { parts } = JSON.parse(config) as { parts: Record<'type' | 'job' | 'step', string>[] };
   const reports = parts.filter(({ type }) => type === 'report');
   assert.ok(reports.length > 0);

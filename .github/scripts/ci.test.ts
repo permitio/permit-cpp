@@ -1,38 +1,84 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { parse } from 'yaml';
 
+interface Step {
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+}
+
 interface Job {
-  name: string;
+  name?: string;
+  uses?: string;
   if?: string;
-  'timeout-minutes': number;
-  steps: { run?: string }[];
+  needs?: string | string[];
+  permissions?: Record<string, string>;
+  strategy?: { 'fail-fast'?: boolean };
+  'runs-on'?: string;
+  'timeout-minutes'?: number;
+  steps?: Step[];
 }
 
 interface Workflow {
-  on: { pull_request: null; push: { branches: string[] } };
-  permissions: { contents: string };
+  on: Record<string, unknown>;
+  permissions: Record<string, string>;
+  jobs: Record<string, Job>;
+}
+
+interface Ci extends Workflow {
   jobs: Record<string, Job> & {
-    ci: Job & { needs: string[] };
+    ci: Job & { needs: string[]; steps: Step[] };
+    alert: Job;
   };
 }
 
-const workflow = parse(readFileSync('.github/workflows/tests.yml', 'utf8')) as Workflow;
-const { jobs } = workflow;
+interface Row {
+  name: string;
+  runner: string;
+  container?: string;
+  compiler?: string;
+  generator?: string;
+  standard: number;
+  libcurl: string;
+  triplet?: string;
+  'pull-request'?: boolean;
+}
+
+const FOLDER = '.github/workflows';
+
+function read(file: string) {
+  return parse(readFileSync(join(FOLDER, file), 'utf8')) as Workflow;
+}
+
+const ci = read('tests.yml') as Ci;
+const { jobs } = ci;
+const workflows = readdirSync(FOLDER).map((file) => ({ file, ...read(file) }));
+const rows = JSON.parse(readFileSync('.github/build-rows.json', 'utf8')) as Row[];
+
+function scratch(context: TestContext) {
+  const folder = mkdtempSync(join(tmpdir(), 'cpp-ci-'));
+  context.after(() => rmSync(folder, { recursive: true }));
+  return folder;
+}
+
+function program(folder: string, name: string, text: string) {
+  writeFileSync(join(folder, name), `#!/usr/bin/env bash\nset -euo pipefail\n${text}\n`, {
+    mode: 0o700,
+  });
+}
 
 test('CI protects every PR and requires every relevant job', () => {
-  assert.deepEqual(workflow.on, { pull_request: null, push: { branches: ['main'] } });
-  assert.deepEqual(workflow.permissions, { contents: 'read' });
-  for (const job of Object.values(jobs)) {
-    assert.ok(job['timeout-minutes'] > 0);
-  }
+  assert.deepEqual(ci.on, { pull_request: null, push: { branches: ['main'] } });
+  assert.deepEqual(ci.permissions, { contents: 'read' });
   assert.equal(jobs.ci.name, 'CI');
   assert.equal(jobs.ci.if, 'always()');
-  const gates = Object.keys(jobs).filter((name) => name !== 'ci' && name !== 'alert');
+  assert.equal(jobs.alert.needs, 'ci');
+  const gates = Object.keys(jobs).filter((name) => !/^(?:ci|alert|stop-after-.*)$/u.test(name));
   assert.deepEqual(jobs.ci.needs.toSorted(), gates.toSorted());
 });
 
@@ -48,32 +94,218 @@ test('a cancelled, failed or unexpectedly skipped check blocks CI', () => {
     );
     const run = (overrides: Record<string, { result: string }>): number | null =>
       spawnSync('bash', ['-euo', 'pipefail', '-c', gate], {
-        env: { GITHUB_EVENT_NAME: event, RESULTS: JSON.stringify({ ...results, ...overrides }) },
+        env: {
+          PATH: process.env['PATH'],
+          GITHUB_EVENT_NAME: event,
+          RESULTS: JSON.stringify({ ...results, ...overrides }),
+        },
       }).status;
     assert.equal(run({}), 0);
     for (const name of jobs.ci.needs) {
       for (const result of ['failure', 'cancelled', 'skipped']) {
         if (results[name]?.result !== result) {
-          assert.equal(run({ [name]: { result } }), 1);
+          assert.equal(run({ [name]: { result } }), 1, `${name} ${result} on ${event}`);
         }
       }
     }
   }
 });
 
-function tempDirectory(context: TestContext) {
-  const folder = mkdtempSync(join(tmpdir(), 'cpp-ci-'));
-  context.after(() => rmSync(folder, { recursive: true }));
-  return folder;
+test('the first failure of a job stops the whole run', () => {
+  const stops = Object.entries(jobs).filter(([name]) => name.startsWith('stop-after-'));
+  const watched = stops.flatMap(([name, { needs = [], if: condition, permissions, steps }]) => {
+    // It runs only after a failure, so that it never cancels a good run.
+    assert.equal(condition, 'failure() && github.event.pull_request.head.repo.fork != true', name);
+    assert.deepEqual(permissions, { actions: 'write' }, name);
+    // Nothing else runs next to this permission.
+    assert.equal(steps?.length, 1, name);
+    assert.match(steps[0]?.run ?? '', /^gh run cancel "\$GITHUB_RUN_ID" [^\n]*$/u, name);
+    if (typeof needs === 'string') assert.equal(name, `stop-after-${needs}`);
+    return needs;
+  });
+  // A failure of `rows` counts for `build`, which needs it.
+  assert.equal(jobs['build']?.needs, 'rows');
+  assert.deepEqual(['rows', ...watched].toSorted(), jobs.ci.needs.toSorted());
+  for (const [name, { strategy }] of Object.entries(jobs)) {
+    assert.equal(strategy?.['fail-fast'], undefined, name);
+  }
+});
+
+test('a pull request builds one row for each system, and main builds all of them', (context) => {
+  const folder = scratch(context);
+  const choose = (event: string) => {
+    const output = join(folder, event);
+    const { status } = spawnSync('bash', ['.github/scripts/build-rows.sh'], {
+      env: { PATH: process.env['PATH'], GITHUB_EVENT_NAME: event, GITHUB_OUTPUT: output },
+    });
+    assert.equal(status, 0);
+    const [, chosen = ''] = readFileSync(output, 'utf8').split(/^rows=/u);
+    return JSON.parse(chosen) as Row[];
+  };
+  const all = choose('push').map(({ name }) => name);
+  assert.deepEqual(
+    all,
+    rows.map(({ name }) => name),
+  );
+  const few = choose('pull_request');
+  assert.ok(few.length < rows.length);
+  assert.ok(few.every((row) => !('pull-request' in row)));
+  const systems = few.map(({ runner, container }) => container?.split(':')[0] ?? runner);
+  assert.deepEqual(systems, [
+    'ubuntu-22.04',
+    'ubuntu-24.04',
+    'ubuntu-26.04',
+    'alpine',
+    'macos-15',
+    'windows-2022',
+  ]);
+});
+
+test('every row is complete, and has a name of its own', () => {
+  assert.equal(new Set(rows.map(({ name }) => name)).size, rows.length);
+  assert.deepEqual([...new Set(rows.map(({ standard }) => standard))].toSorted(), [17, 20, 23]);
+  for (const { name, runner, container, compiler, generator, libcurl, triplet } of rows) {
+    assert.equal(generator === undefined, !runner.startsWith('windows-'), name);
+    assert.equal(compiler === undefined, runner.startsWith('windows-'), name);
+    assert.equal(triplet === undefined, libcurl !== 'vcpkg', name);
+    assert.match(libcurl, /^(?:system|vcpkg|\d+\.\d+\.\d+)$/u, name);
+    assert.match(container ?? '@sha256:', /@sha256:(?:[a-f0-9]{64})?$/u, name);
+  }
+});
+
+/** Returns the oldest version of a library that CMake takes, with three numbers. */
+function oldest(library: string) {
+  const asked = new RegExp(`find_package\\(${library} (\\d+\\.\\d+)(\\.\\d+)? `, 'u').exec(
+    readFileSync('CMakeLists.txt', 'utf8'),
+  );
+  assert.ok(asked, library);
+  return `${asked[1]}${asked[2] ?? '.0'}`;
 }
 
-test('an unverified Gitleaks download is rejected before extraction', (context) => {
-  const folder = tempDirectory(context);
-  writeFileSync(
-    join(folder, 'curl'),
-    '#!/usr/bin/env bash\nset -euo pipefail\necho invalid > "$RUNNER_TEMP/gitleaks.tar.gz"\n',
-    { mode: 0o700 },
+test('the oldest libcurl of the rows is the one that CMake asks for', () => {
+  const built = rows.map(({ libcurl }) => libcurl).filter((version) => /^\d/u.test(version));
+  assert.equal(built.toSorted()[0], oldest('CURL'));
+});
+
+test('the vcpkg port asks for the versions that CMake asks for', () => {
+  // Without them, vcpkg takes those of the baseline of a customer, which can be too old.
+  const { dependencies } = JSON.parse(
+    readFileSync('ports/permitio-permit-cpp/vcpkg.json', 'utf8'),
+  ) as { dependencies: { name: string; host?: boolean; 'version>='?: string }[] };
+  assert.deepEqual(
+    dependencies.filter(({ host }) => host !== true),
+    [
+      { name: 'curl', 'version>=': oldest('CURL') },
+      { name: 'nlohmann-json', 'version>=': oldest('nlohmann_json') },
+    ],
   );
+});
+
+test('every action is pinned, and no checkout keeps its token', () => {
+  for (const { file, jobs: all } of workflows) {
+    for (const [name, job] of Object.entries(all)) {
+      const where = `${file} ${name}`;
+      if (job.uses !== undefined) {
+        assert.match(job.uses, /^\.\/\.github\/workflows\//u, where);
+        continue;
+      }
+      assert.ok((job['timeout-minutes'] ?? 0) > 0, where);
+      for (const { uses = '', with: inputs } of job.steps ?? []) {
+        assert.match(uses, /^$|@[a-f0-9]{40}$/u, where);
+        if (uses.startsWith('actions/checkout@')) {
+          assert.equal(inputs?.['persist-credentials'], false, where);
+        }
+      }
+    }
+  }
+});
+
+test('a job that installs from the vcpkg registry has the whole history', () => {
+  // vcpkg takes a listed version from its own commit, and a later one can have changed the port.
+  const jobsWithRegistry = workflows.flatMap(({ file, jobs: all }) =>
+    Object.entries(all)
+      .filter(([, { steps = [] }]) => steps.some(({ run }) => run?.includes('scripts/rehearse.sh')))
+      .map(([name, { steps = [] }]) => {
+        const checkout = steps.find(({ uses }) => uses?.startsWith('actions/checkout@'));
+        return [`${file} ${name}`, checkout?.with?.['fetch-depth']];
+      }),
+  );
+  assert.deepEqual(jobsWithRegistry, [
+    ['publish.yml consume', 0],
+    ['tests.yml package', 0],
+  ]);
+});
+
+test('only these jobs can write', () => {
+  const writes = workflows.flatMap(({ file, permissions, jobs: all }) => {
+    assert.ok(!Object.values(permissions).includes('write'), file);
+    return Object.entries(all).flatMap(([name, job]) =>
+      Object.entries(job.permissions ?? {})
+        .filter(([, access]) => access === 'write')
+        .map(([permission]) => `${file} ${name} ${permission}`),
+    );
+  });
+  assert.deepEqual(writes.toSorted(), [
+    'publish.yml publish attestations',
+    'publish.yml publish contents',
+    'publish.yml publish id-token',
+    'publish.yml reference id-token',
+    'publish.yml reference pages',
+    'reference.yml deploy id-token',
+    'reference.yml deploy pages',
+    'security.yml gitleaks security-events',
+    'tests.yml review pull-requests',
+    'tests.yml stop-after-build actions',
+    'tests.yml stop-after-checks actions',
+    'tests.yml stop-after-coverage actions',
+    'tests.yml stop-after-fuzz actions',
+    'tests.yml stop-after-lint actions',
+    'tests.yml stop-after-package actions',
+    'tests.yml stop-after-sanitize actions',
+  ]);
+});
+
+test('every script that a workflow runs is there', () => {
+  for (const { file, jobs: all } of workflows) {
+    const runs = Object.values(all).flatMap(({ steps = [] }) => steps.map(({ run = '' }) => run));
+    const scripts = runs
+      .join('\n')
+      .matchAll(/(?:^|\s)((?:\.github|api-specs|scripts)\/[\w/.-]+\.(?:sh|ts|py|txt))\b/gu);
+    for (const [, script = ''] of scripts) assert.ok(existsSync(script), `${file}: ${script}`);
+  }
+});
+
+test('a script that changes the path or a variable ends its step', () => {
+  for (const { file, jobs: all } of workflows) {
+    for (const { run = '' } of Object.values(all).flatMap(({ steps = [] }) => steps)) {
+      // GitHub gives the change to the steps after this one, and not to the next line.
+      for (const line of run.trimEnd().split('\n').slice(0, -1)) {
+        const [script = ''] = /\.github\/scripts\/[\w-]+\.sh/u.exec(line) ?? [];
+        const text = script === '' ? '' : readFileSync(script, 'utf8');
+        assert.doesNotMatch(text, /GITHUB_(?:ENV|PATH)/u, `${file}: ${line}`);
+      }
+    }
+  }
+});
+
+test('Dependabot updates every list of dependencies', () => {
+  const config = parse(readFileSync('.github/dependabot.yml', 'utf8')) as {
+    updates: { 'package-ecosystem': string; directory: string; cooldown: object }[];
+  };
+  const updates = config.updates.map((entry) => [entry['package-ecosystem'], entry.directory]);
+  assert.deepEqual(updates, [
+    ['npm', '/'],
+    ['github-actions', '/'],
+    ['pre-commit', '/'],
+    ['uv', '/.github/python'],
+    ['vcpkg', '/.github/vcpkg'],
+  ]);
+  for (const { cooldown } of config.updates) assert.ok('default-days' in cooldown);
+});
+
+test('an unverified Gitleaks download is rejected before extraction', (context) => {
+  const folder = scratch(context);
+  program(folder, 'curl', 'echo invalid > "$RUNNER_TEMP/gitleaks.tar.gz"');
   const result = spawnSync('bash', ['.github/scripts/install-gitleaks.sh'], {
     encoding: 'utf8',
     env: { RUNNER_TEMP: folder, PATH: `${folder}:${process.env['PATH']}`, LC_ALL: 'C' },
@@ -83,13 +315,9 @@ test('an unverified Gitleaks download is rejected before extraction', (context) 
 });
 
 test('Gitleaks rejects empty scans, failed git commands and findings', (context) => {
-  const folder = tempDirectory(context);
+  const folder = scratch(context);
   const scan = (message: string, code: number) => {
-    writeFileSync(
-      join(folder, 'gitleaks'),
-      `#!/usr/bin/env bash\nset -euo pipefail\necho "${message}"\nexit ${code}\n`,
-      { mode: 0o700 },
-    );
+    program(folder, 'gitleaks', `echo "${message}"\nexit ${code}`);
     return spawnSync('bash', ['.github/scripts/scan-commits.sh'], {
       env: {
         PATH: `${folder}:${process.env['PATH']}`,
@@ -99,148 +327,19 @@ test('Gitleaks rejects empty scans, failed git commands and findings', (context)
       },
     }).status;
   };
-  writeFileSync(
-    join(folder, 'git'),
-    `#!/usr/bin/env bash
-set -euo pipefail
-case "$1" in
+  program(
+    folder,
+    'git',
+    `case "$1" in
 rev-parse) echo false ;;
 rev-list) echo 1 ;;
 cat-file) exit 0 ;;
 *) exit 2 ;;
-esac
-`,
-    { mode: 0o700 },
+esac`,
   );
   assert.equal(scan('1 commits scanned.', 0), 0);
   assert.equal(scan('0 commits scanned.', 0), 2);
   assert.equal(scan('1 commits scanned. stderr is not empty', 0), 2);
   assert.equal(scan('1 commits scanned.', 10), 1);
   assert.equal(scan('1 commits scanned.', 127), 2);
-});
-
-test('the reviewed snapshot must match generated filenames and contents', (context) => {
-  const folder = tempDirectory(context);
-  const run = (...args: string[]) =>
-    spawnSync('bash', [join(import.meta.dirname, 'check-client.sh'), ...args], { cwd: folder })
-      .status;
-  mkdirSync(join(folder, 'client'));
-  mkdirSync(join(folder, '.openapi-generator'));
-  const manifest = join(folder, '.openapi-generator', 'FILES');
-  const header = join(folder, 'client', 'OAIExample.h');
-  assert.equal(run(), 1);
-  writeFileSync(manifest, 'client/OAIExample.h\n');
-  writeFileSync(header, 'class Example {};\n');
-  assert.equal(run(), 1);
-  assert.equal(run('--write'), 0);
-  assert.equal(run(), 0);
-  writeFileSync(header, 'class Changed {};\n');
-  assert.equal(run(), 1);
-  writeFileSync(manifest, 'client/OAIExample.h\nclient/OAIOther.cpp\n');
-  assert.equal(run('--write'), 1);
-});
-
-test('CTest reports cannot be empty, malformed, failed or skipped', (context) => {
-  const file = join(tempDirectory(context), 'report.xml');
-  const run = (report: string) => {
-    writeFileSync(file, report);
-    return spawnSync('bash', ['.github/scripts/check-tests.sh', file]).status;
-  };
-  const valid = `<testsuite tests="1" failures="0" skipped="0" disabled="0">
-    <testcase name="client" status="run">
-      <system-out>Totals: 3 passed, 0 failed, 0 skipped, 0 blacklisted, 4ms</system-out>
-    </testcase>
-  </testsuite>`;
-  assert.equal(run(valid), 0);
-  for (const report of [
-    '',
-    '<testsuite',
-    valid.replace('3 passed', '2 passed'),
-    valid.replace('0 skipped', '1 skipped'),
-    valid.replace('0 blacklisted', '1 blacklisted'),
-    valid.replace('tests="1"', 'tests="0"'),
-    valid.replace('tests="1"', 'tests="2"'),
-    valid.replace('status="run"', 'status="notrun"'),
-    valid.replace('failures="0"', 'failures="1"'),
-    valid.replace('skipped="0"', 'skipped="1"'),
-    valid.replace('disabled="0"', 'disabled="1"'),
-  ]) {
-    assert.equal(run(report), 1);
-  }
-});
-
-test('Node reports must contain test cases and reject skips in nested suites', (context) => {
-  const file = join(tempDirectory(context), 'node.xml');
-  const run = (cases: string) => {
-    writeFileSync(file, `<testsuites><testsuite>${cases}</testsuite></testsuites>`);
-    return spawnSync('bash', ['.github/scripts/check-tests.sh', file]).status;
-  };
-  assert.equal(run(''), 1);
-  const good = '<testcase name="worked"/>';
-  assert.equal(run(good), 0);
-  for (const tag of ['skipped', 'error', 'failure']) {
-    assert.equal(run(`${good}<testcase name="bad"><${tag}/></testcase>`), 1);
-  }
-});
-
-test('install checks reject a missing or empty library, header or CMake config', (context) => {
-  const folder = tempDirectory(context);
-  const prefix = join(folder, 'install');
-  writeFileSync(join(folder, 'cmake'), '#!/usr/bin/env bash\nset -euo pipefail\nexit 0\n', {
-    mode: 0o700,
-  });
-  const run = () =>
-    spawnSync('bash', ['.github/scripts/build.sh'], {
-      env: { RUNNER_TEMP: folder, PATH: `${folder}:${process.env['PATH']}` },
-    }).status;
-  mkdirSync(join(prefix, 'include'), { recursive: true });
-  mkdirSync(join(prefix, 'lib', 'cmake', 'Permit'), { recursive: true });
-  for (const component of [
-    'lib/libclient.a',
-    'include/OAIHttpRequest.h',
-    'lib/cmake/Permit/PermitConfig.cmake',
-  ]) {
-    const file = join(prefix, component);
-    assert.equal(run(), 1);
-    writeFileSync(file, '');
-    assert.equal(run(), 1);
-    writeFileSync(file, 'content');
-  }
-  assert.equal(run(), 0);
-});
-
-test('check the documented consumer without network credentials', (context) => {
-  const folder = tempDirectory(context);
-  const readme = join(folder, 'README.md');
-  const executable = join(folder, 'build/example-out/read-user');
-  mkdirSync(join(folder, 'build/example-out'), { recursive: true });
-  writeFileSync(join(folder, 'cmake'), '#!/usr/bin/env bash\nset -euo pipefail\nexit 0\n', {
-    mode: 0o700,
-  });
-  const run = () =>
-    spawnSync('bash', [join(import.meta.dirname, 'check-example.sh')], {
-      cwd: folder,
-      env: {
-        RUNNER_TEMP: folder,
-        PATH: `${folder}:${process.env['PATH']}`,
-        PERMIT_API_KEY: 'offline',
-        PERMIT_USER_ID: 'offline',
-        PERMIT_PROJECT_ID: 'offline',
-        PERMIT_ENVIRONMENT_ID: 'offline',
-      },
-    }).status;
-  writeFileSync(readme, '');
-  assert.equal(run(), 1);
-  writeFileSync(readme, '```cpp\nint main() {}\n```\n```cmake\nproject(Example)\n```\n');
-  writeFileSync(executable, '#!/usr/bin/env bash\nset -euo pipefail\nexit 0\n', { mode: 0o700 });
-  assert.equal(run(), 1);
-  writeFileSync(
-    executable,
-    `#!/usr/bin/env bash
-set -euo pipefail
-if env | grep -q '^PERMIT_'; then exit 1; fi
-exit 2
-`,
-  );
-  assert.equal(run(), 0);
 });
