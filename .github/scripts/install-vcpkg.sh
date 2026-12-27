@@ -27,4 +27,8 @@ fi
 "$root/vcpkg" install --triplet="$TRIPLET" --x-manifest-root="$manifest" \
   --x-install-root="${prefix%/*}"
 echo "CMAKE_PREFIX_PATH=$prefix" >>"$GITHUB_ENV"
-echo "$prefix/bin" >>"$GITHUB_PATH"
+# Only Windows needs this folder, for the DLL. The image of Rocky Linux sets no PATH, and there GitHub
+# would leave this folder as the only one.
+if command -v cygpath >/dev/null; then
+  echo "$prefix/bin" >>"$GITHUB_PATH"
+fi
