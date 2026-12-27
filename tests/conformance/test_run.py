@@ -1,6 +1,7 @@
 """Tests run.py with small programs. Start it with `python3 tests/conformance/test_run.py`."""
 
 import contextlib
+import faulthandler
 import io
 import json
 import os
@@ -59,4 +60,6 @@ class RunTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    # CTest stops this test after 60 seconds, and does not say where it hangs.
+    faulthandler.dump_traceback_later(50)
     unittest.main()
