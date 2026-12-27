@@ -21,7 +21,8 @@ class Caller;
 class PdpsService {
  public:
   /// Returns one page of the PDP configurations. They do not have the API keys of the PDPs.
-  /// ApiKeysService::get_environment_key returns the key of an environment.
+  /// ApiKeysService::get_environment_key returns the key of an environment. `options` says which
+  /// page to read, and how many items it has.
   [[nodiscard]] Page<PdpConfigRead> list(const ListOptions& options = {}) const;
   /// Returns all of them, from the page of the options on. Only a loop over them sends requests.
   [[nodiscard]] Paged<PdpConfigRead> all(const ListOptions& options = {}) const;

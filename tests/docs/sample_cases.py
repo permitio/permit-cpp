@@ -57,7 +57,10 @@ SAFE_CHECK = Case(
 )
 ALICE_IN_FINANCE = {"key": "alice", "attributes": {"department": "finance"}}
 
-# By the page, the heading, and the number of the sample under it.
+COPY = "/v2/projects/shop/envs/staging/copy/async"
+
+# By the page, the heading, and the number of the sample under it. In a header, the heading is the
+# name of the class or the method.
 CASES: dict[tuple[str, str, int], Case] = {
     ("README.md", "Check your first permission", 1): Case(
         output="Allowed\n", requests=[ALICE_READS]
@@ -422,6 +425,80 @@ CASES: dict[tuple[str, str, int], Case] = {
     ("docs/facts-through-the-pdp.md", "How long it waits", 1): Case(
         requests=[("PUT /facts/users/alice", {"key": "alice"})],
         headers={"X-Wait-Timeout": "10"},
+    ),
+    ("include/permit/checks.h", "Resource", 1): Case(),
+    ("include/permit/checks.h", "User", 1): Case(),
+    ("include/permit/checks.h", "UserPermissionsQuery", 1): Case(),
+    ("include/permit/client.h", "Client", 1): Case(),
+    ("include/permit/client.h", "bulk_check", 1): Case(
+        answers={"POST /allowed/bulk": [ALLOW, DENY]},
+        requests=[
+            (
+                "POST /allowed/bulk",
+                [check_body("alice", what, "report-7", "default") for what in ("read", "delete")],
+            )
+        ],
+    ),
+    ("include/permit/client.h", "check", 1): Case(
+        output="Here is the report\n",
+        requests=[("POST /allowed", check_body("alice", "read", "report-7", "acme"))],
+    ),
+    ("include/permit/errors.h", "Error", 1): Case(
+        output="There is no such user",
+        answers={f"GET {FACTS}/users/alice": Reply(404, {"message": "no such user"})},
+        requests=[f"GET {FACTS}/users/alice"],
+    ),
+    ("include/permit/json.h", "Json", 1): Case(),
+    ("include/permit/page.h", "Paged", 1): Case(
+        output="alice\nbob\n",
+        answers={f"GET {FACTS}/users": TWO_USERS},
+        requests=[
+            f"GET {FACTS}/users?page=1&per_page=100",
+            f"GET {FACTS}/users?page=2&per_page=100",
+        ],
+    ),
+    ("include/permit/services/auth_zen.h", "evaluation", 1): Case(
+        requests=[
+            (
+                "POST /access/v1/evaluation",
+                {
+                    "subject": {"type": "user", "id": "john"},
+                    "action": {"name": "read"},
+                    "resource": {
+                        "type": "document",
+                        "id": "budget",
+                        "properties": {"tenant": "acme"},
+                    },
+                },
+            )
+        ],
+    ),
+    ("include/permit/services/environments.h", "start_copy", 1): Case(
+        answers={f"POST {COPY}": {"status": "processing", "task_id": "task-1"}},
+        requests=[
+            (f"POST {COPY}", {"target_env": {"new": {"key": "test", "name": "Test"}}}),
+            f"GET {COPY}/task-1/result?wait=20",
+        ],
+    ),
+    ("include/permit/services/users.h", "all", 1): Case(
+        output="alice alice@example.com\nbob no email\n",
+        answers={f"GET {FACTS}/users": TWO_USERS},
+        requests=[
+            f"GET {FACTS}/users?page=1&per_page=100",
+            f"GET {FACTS}/users?page=2&per_page=100",
+        ],
+    ),
+    ("include/permit/services/users.h", "assign_role", 1): Case(
+        requests=[(f"POST {FACTS}/users/alice/roles", {"role": "viewer", "tenant": "acme"})]
+    ),
+    ("include/permit/services/users.h", "list", 1): Case(
+        output="alice\nbob\n",
+        answers={f"GET {FACTS}/users": TWO_USERS},
+        requests=[f"GET {FACTS}/users?page=1&per_page=50&role=viewer"],
+    ),
+    ("include/permit/services/users.h", "sync", 1): Case(
+        output="alice is new\n",
+        requests=[(f"PUT {FACTS}/users/alice", {"key": "alice", "email": "alice@example.com"})],
     ),
 }
 

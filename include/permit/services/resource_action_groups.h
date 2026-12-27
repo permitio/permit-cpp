@@ -45,7 +45,8 @@ struct ResourceActionGroupListOptions {
 class ResourceActionGroupsService {
  public:
   /// Returns one page of the action groups of a resource, without a total count. The page is empty
-  /// if there is no such resource.
+  /// if there is no such resource. `options` has the page and the filter,
+  /// ResourceActionGroupListOptions::attributes.
   [[nodiscard]] Page<ResourceActionGroupRead> list(
       std::string_view resource, const ResourceActionGroupListOptions& options = {}) const;
   /// Returns all action groups of a resource that match, from the page of the options on, or none

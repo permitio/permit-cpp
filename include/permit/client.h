@@ -52,6 +52,14 @@ class ClientState;
 
 /// The entry point of the SDK. Create one client and share it between threads.
 ///
+///     permit::ClientOptions options;
+///     options.pdp_url = "http://localhost:7766";
+///     options.timeout = std::chrono::seconds(10);
+///     const permit::Client client(options);
+///
+/// A setting that you leave out comes from the environment, such as the API key from
+/// PERMIT_API_KEY, or has a default. See ClientOptions.
+///
 /// A copy is another name for the same client: it shares the connections, and close() on one closes
 /// all. The connections also close with the last copy, and with the last service that a client
 /// returned.
@@ -78,8 +86,20 @@ class Client {
 
   /// Returns whether the user may do the action on the resource.
   ///
+  ///     permit::Resource report("document", "report-7");
+  ///     report.tenant = "acme";
+  ///     try {
+  ///       const bool allowed = client.check("alice", "read", report);
+  ///       std::cout << (allowed ? "Here is the report\n" : "No access\n");
+  ///     } catch (const permit::Error& error) {
+  ///       std::cout << "No access, because the check failed: " << error.what();
+  ///     }
+  ///
   /// False always means that the PDP denied it. Every failure throws, and is never false. The cloud
   /// PDP does not evaluate attribute-based rules, and does not say so.
+  ///
+  /// `context` is what the policy can read about the request, such as an IP address. It is
+  /// merged with ClientOptions::context, and wins for the same name.
   ///
   /// Throws std::invalid_argument for a blank action, for a resource without a tenant if the client
   /// has no default tenant, and for a value that JSON cannot hold.
@@ -89,6 +109,13 @@ class Client {
   /// Makes several checks with one request, and returns one decision for each check, in the same
   /// order. An empty list sends nothing.
   ///
+  ///     const std::vector<permit::Decision> decisions = client.bulk_check({
+  ///         permit::CheckRequest("alice", "read", "document:report-7"),
+  ///         permit::CheckRequest("alice", "delete", "document:report-7"),
+  ///     });
+  ///     const bool may_read = decisions[0].allowed;
+  ///     const bool may_delete = decisions[1].allowed;
+  ///
   /// The PDP limits the size of a request and the time for it. If a list is too long, the call
   /// throws and returns no decision, so split a long list into several calls.
   [[nodiscard]] std::vector<Decision> bulk_check(const std::vector<CheckRequest>& checks) const;
@@ -96,7 +123,8 @@ class Client {
   /// Returns the objects that the user may do the action on, in the same order. `resource_of` gives
   /// the Resource of an object.
   ///
-  /// It makes one bulk_check, with the same limits.
+  /// It makes one bulk_check, with the same limits. `context` is that of each check, as in
+  /// check().
   template <class T, class ResourceOf>
   [[nodiscard]] std::vector<T> filter_objects(const User& user, std::string_view action,
                                               const std::vector<T>& objects,
@@ -117,6 +145,7 @@ class Client {
   /// Returns the tenants in which the user may do the action, or an empty list. The PDP decides for
   /// each tenant, so the tenant of the resource does not matter. The list can have a tenant that
   /// the object is not in, because the PDP does not compare it with that of the stored object.
+  /// `context` is that of each decision, as in check().
   ///
   /// Only the PDP container has this call. get_user_permissions works with the cloud PDP too.
   [[nodiscard]] std::vector<TenantDetails> check_in_all_tenants(
@@ -125,6 +154,7 @@ class Client {
 
   /// Returns whether the user may send an HTTP request to a URL. The URL mapping rules of the
   /// environment decide which action and resource that is. The PDP denies a URL without a rule.
+  /// `context` is as in check().
   ///
   /// Only the PDP container has this call. Throws std::invalid_argument for a blank method, URL or
   /// tenant.
@@ -133,7 +163,7 @@ class Client {
 
   /// Returns the tenants in which the user has a role, or an empty list. The PDP leaves out a
   /// tenant in which the user is a member without a role, and does not count roles on single
-  /// objects.
+  /// objects. `context` is merged with ClientOptions::context, as in check().
   [[nodiscard]] std::vector<TenantDetails> get_user_tenants(const User& user,
                                                             const JsonObject& context = {}) const;
 
@@ -163,6 +193,7 @@ class Client {
 
   /// Returns one page of the role assignments that the PDP container holds. They are not a
   /// decision: use check() to allow something. The container does not say how many there are.
+  /// `options` has the page and the filters, such as LocalRoleAssignmentListOptions::user.
   ///
   /// Only the PDP container has this call.
   [[nodiscard]] Page<LocalRoleAssignment> get_local_role_assignments(
@@ -189,8 +220,8 @@ class Client {
   [[nodiscard]] Client with_scope(const Scope& scope) const;
 
   /// Returns a view that has another time limit, for calls to the API and to the PDP, and shares
-  /// everything else with this client. The limit is for a whole call, with its retries. Throws
-  /// std::invalid_argument if it is not positive.
+  /// everything else with this client. `timeout` is the limit for a whole call, with its retries.
+  /// Throws std::invalid_argument if it is not positive.
   [[nodiscard]] Client with_timeout(std::chrono::milliseconds timeout) const;
 
   /// Returns the requests of users for access. Early access: it can change in any version.

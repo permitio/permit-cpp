@@ -35,6 +35,8 @@ struct Page {
 /// Every item of a list. It reads the next page when a loop needs it, so each step can throw.
 ///
 ///     for (const permit::UserRead& user : client.users().all()) {
+///       std::cout << user.key << '\n';
+///     }
 ///
 /// Each page is a call of its own, with the whole time limit of the client. Each begin() reads the
 /// list from the start.

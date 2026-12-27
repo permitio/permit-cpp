@@ -326,7 +326,10 @@ struct SyncWait {
   std::chrono::milliseconds timeout;
   std::optional<SyncPolicy> policy{};
 };
-enum class LogLevel { debug, warning };
+enum class LogLevel {
+  debug,
+  warning
+};
 using Logger = std::function<void(LogLevel level, std::string_view line)>;
 struct ClientOptions {
   std::optional<std::string> api_key{};
@@ -555,7 +558,14 @@ class Json {
       std::is_integral_v<N> && !std::is_same_v<N, bool> && !std::is_same_v<N, char> &&
       !std::is_same_v<N, wchar_t> && !std::is_same_v<N, char16_t> && !std::is_same_v<N, char32_t>;
  public:
-  enum class Type { null, boolean, number, string, array, object };
+  enum class Type {
+    null,
+    boolean,
+    number,
+    string,
+    array,
+    object
+  };
   explicit Json() noexcept = default;
   Json(std::nullptr_t) noexcept {}
   template <class B, std::enable_if_t<std::is_same_v<B, bool>, int> = 0>
@@ -624,14 +634,33 @@ class Json {
 namespace permit {
 class ApiErrorCode {
  public:
-  enum Known { invalid_input, invalid_jwks_configuration, unexpected_error, not_found,
-               duplicate_entity, empty_decision_logs, missing_request_attribute, forbidden_access,
-               invalid_permission_format, missing_permissions, unsupported_attribute_type,
-               missing_resource_attribute, mismatch_attributes_types, invalid_policy_repo_status,
-               invalid_smtp_configuration, mismatch_resource_instances_tenants,
-               pagination_size_overreached, mismatch_relation_type, concurrent_operation_disallowed,
-               unauthorized, condition_set_over_depth, policy_guard_protected, key_scope,
-               not_provisioned, policy_build_not_recorded };
+  enum Known {
+    invalid_input,
+    invalid_jwks_configuration,
+    unexpected_error,
+    not_found,
+    duplicate_entity,
+    empty_decision_logs,
+    missing_request_attribute,
+    forbidden_access,
+    invalid_permission_format,
+    missing_permissions,
+    unsupported_attribute_type,
+    missing_resource_attribute,
+    mismatch_attributes_types,
+    invalid_policy_repo_status,
+    invalid_smtp_configuration,
+    mismatch_resource_instances_tenants,
+    pagination_size_overreached,
+    mismatch_relation_type,
+    concurrent_operation_disallowed,
+    unauthorized,
+    condition_set_over_depth,
+    policy_guard_protected,
+    key_scope,
+    not_provisioned,
+    policy_build_not_recorded
+  };
   ApiErrorCode(Known value);
   explicit ApiErrorCode(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -649,7 +678,11 @@ std::ostream& operator<<(std::ostream& out, const ApiErrorCode& value);
 std::ostream& operator<<(std::ostream& out, ApiErrorCode::Known value);
 class ApiKeyObjectType {
  public:
-  enum Known { org, project, env };
+  enum Known {
+    org,
+    project,
+    env
+  };
   ApiKeyObjectType(Known value);
   explicit ApiKeyObjectType(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -667,7 +700,12 @@ std::ostream& operator<<(std::ostream& out, const ApiKeyObjectType& value);
 std::ostream& operator<<(std::ostream& out, ApiKeyObjectType::Known value);
 class ApiKeyOwnerType {
  public:
-  enum Known { pdp_config, member, elements, nats_pdp_config };
+  enum Known {
+    pdp_config,
+    member,
+    elements,
+    nats_pdp_config
+  };
   ApiKeyOwnerType(Known value);
   explicit ApiKeyOwnerType(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -685,7 +723,16 @@ std::ostream& operator<<(std::ostream& out, const ApiKeyOwnerType& value);
 std::ostream& operator<<(std::ostream& out, ApiKeyOwnerType::Known value);
 class AttributeType {
  public:
-  enum Known { bool_, number, string, time, array, json, object, object_array };
+  enum Known {
+    bool_,
+    number,
+    string,
+    time,
+    array,
+    json,
+    object,
+    object_array
+  };
   AttributeType(Known value);
   explicit AttributeType(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -703,7 +750,12 @@ std::ostream& operator<<(std::ostream& out, const AttributeType& value);
 std::ostream& operator<<(std::ostream& out, AttributeType::Known value);
 class AuditLogQueryType {
  public:
-  enum Known { check, get_user_permissions, get_authorized_users, none };
+  enum Known {
+    check,
+    get_user_permissions,
+    get_authorized_users,
+    none
+  };
   AuditLogQueryType(Known value);
   explicit AuditLogQueryType(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -721,7 +773,11 @@ std::ostream& operator<<(std::ostream& out, const AuditLogQueryType& value);
 std::ostream& operator<<(std::ostream& out, AuditLogQueryType::Known value);
 class AuthMechanism {
  public:
-  enum Known { bearer, basic, headers };
+  enum Known {
+    bearer,
+    basic,
+    headers
+  };
   AuthMechanism(Known value);
   explicit AuthMechanism(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -739,7 +795,10 @@ std::ostream& operator<<(std::ostream& out, const AuthMechanism& value);
 std::ostream& operator<<(std::ostream& out, AuthMechanism::Known value);
 class ConditionSetType {
  public:
-  enum Known { userset, resourceset };
+  enum Known {
+    userset,
+    resourceset
+  };
   ConditionSetType(Known value);
   explicit ConditionSetType(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -757,7 +816,13 @@ std::ostream& operator<<(std::ostream& out, const ConditionSetType& value);
 std::ostream& operator<<(std::ostream& out, ConditionSetType::Known value);
 class ElementsType {
  public:
-  enum Known { user_management, audit_log, approval_flow, operation_approval, approval_management };
+  enum Known {
+    user_management,
+    audit_log,
+    approval_flow,
+    operation_approval,
+    approval_management
+  };
   ElementsType(Known value);
   explicit ElementsType(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -775,7 +840,10 @@ std::ostream& operator<<(std::ostream& out, const ElementsType& value);
 std::ostream& operator<<(std::ostream& out, ElementsType::Known value);
 class EnvironmentCopyConflictStrategy {
  public:
-  enum Known { fail, overwrite };
+  enum Known {
+    fail,
+    overwrite
+  };
   EnvironmentCopyConflictStrategy(Known value);
   explicit EnvironmentCopyConflictStrategy(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -795,7 +863,15 @@ std::ostream& operator<<(std::ostream& out, const EnvironmentCopyConflictStrateg
 std::ostream& operator<<(std::ostream& out, EnvironmentCopyConflictStrategy::Known value);
 class MappingRuleHttpMethod {
  public:
-  enum Known { get, post, put, patch, delete_, head, options };
+  enum Known {
+    get,
+    post,
+    put,
+    patch,
+    delete_,
+    head,
+    options
+  };
   MappingRuleHttpMethod(Known value);
   explicit MappingRuleHttpMethod(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -813,7 +889,9 @@ std::ostream& operator<<(std::ostream& out, const MappingRuleHttpMethod& value);
 std::ostream& operator<<(std::ostream& out, MappingRuleHttpMethod::Known value);
 class MappingRuleUrlType {
  public:
-  enum Known { regex };
+  enum Known {
+    regex
+  };
   MappingRuleUrlType(Known value);
   explicit MappingRuleUrlType(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -831,7 +909,12 @@ std::ostream& operator<<(std::ostream& out, const MappingRuleUrlType& value);
 std::ostream& operator<<(std::ostream& out, MappingRuleUrlType::Known value);
 class MemberAccessLevel {
  public:
-  enum Known { admin, write, read, no_access };
+  enum Known {
+    admin,
+    write,
+    read,
+    no_access
+  };
   MemberAccessLevel(Known value);
   explicit MemberAccessLevel(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -849,7 +932,11 @@ std::ostream& operator<<(std::ostream& out, const MemberAccessLevel& value);
 std::ostream& operator<<(std::ostream& out, MemberAccessLevel::Known value);
 class MissingUserPolicy {
  public:
-  enum Known { fail, ignore, create };
+  enum Known {
+    fail,
+    ignore,
+    create
+  };
   MissingUserPolicy(Known value);
   explicit MissingUserPolicy(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -867,7 +954,12 @@ std::ostream& operator<<(std::ostream& out, const MissingUserPolicy& value);
 std::ostream& operator<<(std::ostream& out, MissingUserPolicy::Known value);
 class RenderIssueCode {
  public:
-  enum Known { opa_check, unreadable, portability, too_large };
+  enum Known {
+    opa_check,
+    unreadable,
+    portability,
+    too_large
+  };
   RenderIssueCode(Known value);
   explicit RenderIssueCode(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -885,7 +977,12 @@ std::ostream& operator<<(std::ostream& out, const RenderIssueCode& value);
 std::ostream& operator<<(std::ostream& out, RenderIssueCode::Known value);
 class RequestStatus {
  public:
-  enum Known { pending, approved, denied, canceled };
+  enum Known {
+    pending,
+    approved,
+    denied,
+    canceled
+  };
   RequestStatus(Known value);
   explicit RequestStatus(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -903,7 +1000,10 @@ std::ostream& operator<<(std::ostream& out, const RequestStatus& value);
 std::ostream& operator<<(std::ostream& out, RequestStatus::Known value);
 class RequestType {
  public:
-  enum Known { access_request, operation_approval };
+  enum Known {
+    access_request,
+    operation_approval
+  };
   RequestType(Known value);
   explicit RequestType(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -921,7 +1021,11 @@ std::ostream& operator<<(std::ostream& out, const RequestType& value);
 std::ostream& operator<<(std::ostream& out, RequestType::Known value);
 class SearchOperator {
  public:
-  enum Known { startswith, endswith, contains };
+  enum Known {
+    startswith,
+    endswith,
+    contains
+  };
   SearchOperator(Known value);
   explicit SearchOperator(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -939,7 +1043,12 @@ std::ostream& operator<<(std::ostream& out, const SearchOperator& value);
 std::ostream& operator<<(std::ostream& out, SearchOperator::Known value);
 class TaskStatus {
  public:
-  enum Known { processing, success, failure, cancelled };
+  enum Known {
+    processing,
+    success,
+    failure,
+    cancelled
+  };
   TaskStatus(Known value);
   explicit TaskStatus(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -957,7 +1066,10 @@ std::ostream& operator<<(std::ostream& out, const TaskStatus& value);
 std::ostream& operator<<(std::ostream& out, TaskStatus::Known value);
 class UserInviteStatus {
  public:
-  enum Known { pending, approved };
+  enum Known {
+    pending,
+    approved
+  };
   UserInviteStatus(Known value);
   explicit UserInviteStatus(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -975,7 +1087,10 @@ std::ostream& operator<<(std::ostream& out, const UserInviteStatus& value);
 std::ostream& operator<<(std::ostream& out, UserInviteStatus::Known value);
 class UserStatus {
  public:
-  enum Known { active, pending };
+  enum Known {
+    active,
+    pending
+  };
   UserStatus(Known value);
   explicit UserStatus(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }
@@ -993,7 +1108,10 @@ std::ostream& operator<<(std::ostream& out, const UserStatus& value);
 std::ostream& operator<<(std::ostream& out, UserStatus::Known value);
 class WebhookType {
  public:
-  enum Known { elements, pdp_sync_error };
+  enum Known {
+    elements,
+    pdp_sync_error
+  };
   WebhookType(Known value);
   explicit WebhookType(std::string value) : value_(std::move(value)) {}
   [[nodiscard]] const std::string& value() const noexcept { return value_; }

@@ -48,7 +48,9 @@ def _class(enum: Enum) -> Iterator[str]:
         f"class {name} {{",
         " public:",
         "  /// The values that this version of the SDK knows.",
-        *files.fitted("  enum Known { ", list(enum.constants), " };"),
+        "  enum Known {",
+        *_constants(enum),
+        "  };",
         "",
         "  /// Takes a known value.",
         f"  {name}(Known value);",
@@ -73,6 +75,13 @@ def _class(enum: Enum) -> Iterator[str]:
         f"std::ostream& operator<<(std::ostream& out, const {name}& value);",
         f"std::ostream& operator<<(std::ostream& out, {name}::Known value);",
     )
+
+
+def _constants(enum: Enum) -> Iterator[str]:
+    last = list(enum.constants)[-1]
+    for constant, text in enum.texts.items():
+        yield from comment("    ", text)
+        yield f"    {constant}" if constant == last else f"    {constant},"
 
 
 def _values(enum: Enum) -> list[str]:

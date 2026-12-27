@@ -72,6 +72,8 @@ class AuditLogsService {
  public:
   /// Returns one page of the audit logs, with the newest first.
   ///
+  /// `options` has the page and the filters, such as AuditLogListOptions::users.
+  ///
   /// The API gives only the first 10,000 audit logs of a list. It answers a page that would end
   /// after them with status 400, also if the page starts before. Use the filters to read others,
   /// such as `from` and `to`.

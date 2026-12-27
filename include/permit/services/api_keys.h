@@ -46,7 +46,8 @@ struct ApiKeyListOptions {
 class ApiKeysService {
  public:
   /// Returns one page of the API keys, without their secrets. get() returns the secret of a key.
-  /// This needs an API key of the organization with admin access.
+  /// This needs an API key of the organization with admin access. `options` has the page and the
+  /// filters, such as ApiKeyListOptions::object_type.
   [[nodiscard]] Page<ApiKeyRead> list(const ApiKeyListOptions& options = {}) const;
   /// Returns all API keys that match, without their secrets, from the page of the options on. Only
   /// a loop over them sends requests.
@@ -69,7 +70,8 @@ class ApiKeysService {
   /// Creates an API key, and returns it with its secret.
   ApiKeyRead create(const ApiKeyCreate& api_key) const;
 
-  /// Deletes an API key. Every client and PDP that uses the key loses access.
+  /// Deletes an API key. Every client and PDP that uses the key loses access. `api_key_id` is its
+  /// ApiKeyRead::id, and not the secret.
   ///
   /// Throws ForbiddenError if the API does not allow deleting the key, such as the one of an
   /// environment that get_environment_key() returns. Throws NotFoundError if there is no such key,
@@ -78,6 +80,8 @@ class ApiKeysService {
 
   /// Gives an API key a new secret, revokes the old one, and returns the key with the new secret. A
   /// client that uses the key needs to be built again with the new secret.
+  ///
+  /// `api_key_id` is the ApiKeyRead::id of the key, and not the secret.
   ///
   /// The request is sent once, whatever ClientOptions::retry says, because each rotation revokes
   /// the secret of the one before. After a ConnectionError or a ServerError the key can have a new

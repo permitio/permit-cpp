@@ -43,7 +43,8 @@ struct ResourceActionListOptions {
 class ResourceActionsService {
  public:
   /// Returns one page of the actions of a resource, without a total count. The page is empty if
-  /// there is no such resource.
+  /// there is no such resource. `options` has the page and the filter,
+  /// ResourceActionListOptions::attributes.
   [[nodiscard]] Page<ResourceActionRead> list(std::string_view resource,
                                               const ResourceActionListOptions& options = {}) const;
   /// Returns all actions of a resource that match, from the page of the options on, or none if

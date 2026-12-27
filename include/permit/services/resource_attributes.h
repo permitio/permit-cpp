@@ -24,10 +24,11 @@ class Caller;
 class ResourceAttributesService {
  public:
   /// Returns one page of the attributes of a resource, without a total count. The page is empty if
-  /// there is no such resource.
+  /// there is no such resource. `options` says which page to read, and how many items it has.
   [[nodiscard]] Page<ResourceAttributeRead> list(std::string_view resource,
                                                  const ListOptions& options = {}) const;
   /// Returns all of them, from the page of the options on. Only a loop over them sends requests.
+  /// `resource` is the key or the ID of the resource, as in list().
   [[nodiscard]] Paged<ResourceAttributeRead> all(std::string_view resource,
                                                  const ListOptions& options = {}) const;
 

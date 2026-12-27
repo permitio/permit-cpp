@@ -64,10 +64,20 @@ struct UserSyncResult {
 /// one with a slash.
 class UsersService {
  public:
-  /// Returns one page of the users.
+  /// Returns one page of the users. `options` has the page and the filters:
+  ///
+  ///     permit::UserListOptions options;
+  ///     options.role = "viewer";
+  ///     options.per_page = 50;
+  ///     const permit::Page<permit::UserRead> page = client.users().list(options);
+  ///     for (const permit::UserRead& user : page.items) std::cout << user.key << '\n';
   [[nodiscard]] Page<UserRead> list(const UserListOptions& options = {}) const;
   /// Returns all users that match, from the page of the options on. Only a loop over them sends
   /// requests.
+  ///
+  ///     for (const permit::UserRead& user : client.users().all()) {
+  ///       std::cout << user.key << ' ' << user.email.value_or("no email") << '\n';
+  ///     }
   [[nodiscard]] Paged<UserRead> all(const UserListOptions& options = {}) const;
 
   /// Returns a user. Throws NotFoundError if there is no such user.
@@ -93,6 +103,11 @@ class UsersService {
   /// Creates a user, or updates the one with the same key. Use this when a user logs in, for
   /// example.
   ///
+  ///     permit::UserCreate alice("alice");
+  ///     alice.email = "alice@example.com";
+  ///     const permit::UserSyncResult result = client.users().sync(alice);
+  ///     std::cout << result.user.key << (result.created ? " is new\n" : "\n");
+  ///
   /// Fields of an existing user that are not set stay as they are, and new attributes replace all
   /// old ones. The role assignments are added to those that the user has. This never removes a
   /// role: unassign_role() does.
@@ -113,6 +128,10 @@ class UsersService {
 
   /// Assigns a role to a user, and returns the assignment as the API stored it, or the one that
   /// exists already.
+  ///
+  ///     permit::UserRoleCreate viewer("viewer");
+  ///     viewer.tenant = "acme";
+  ///     client.users().assign_role("alice", viewer);
   ///
   /// It needs a tenant, a resource instance or both. With both, a resource instance that does not
   /// exist is created in the tenant, unless it is given by its ID.
@@ -144,6 +163,9 @@ class UsersService {
   /// Creates users, at least one, as create() does. If the call fails with an error of the API, for
   /// example because one user exists already, it creates none of them.
   ///
+  /// The API limits how many users one call takes, see
+  /// https://docs.permit.io/how-to/bulk-operations#bulk-limits.
+  ///
   /// Throws ConflictError if there is already a user with one of the keys, or if a role assignment
   /// names a resource instance that is in another tenant. Throws ForbiddenError if there are more
   /// users than the API allows in one call, or if the API key may not create users. Throws
@@ -156,6 +178,9 @@ class UsersService {
   /// Fields that are not set stay as they are, and no role is removed. If the call fails with an
   /// error of the API, it changes nothing.
   ///
+  /// The API limits how many users one call takes, see
+  /// https://docs.permit.io/how-to/bulk-operations#bulk-limits.
+  ///
   /// Throws ConflictError if a role assignment names a resource instance that is in another tenant.
   /// Throws ForbiddenError if there are more users or role assignments than the API allows in one
   /// call, or if the API key may not update users. Throws NotFoundError if a role assignment names
@@ -165,6 +190,9 @@ class UsersService {
   /// Deletes users with everything that belongs to them, such as their role assignments. It takes
   /// their keys or IDs, at least one. Users that do not exist are skipped, and the API does not say
   /// which or how many those were.
+  ///
+  /// The API limits how many users one call takes, see
+  /// https://docs.permit.io/how-to/bulk-operations#bulk-limits.
   ///
   /// Throws ForbiddenError if there are more users than the API allows in one call, or if the API
   /// key may not delete users.

@@ -96,6 +96,10 @@ class ElementsService {
 
   /// Returns one page of the access requests that the user can see.
   ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `options` has the page and the filters, such as
+  /// ElementsAccessRequestListOptions::status.
+  ///
   /// A user with level 1 or 2 in the configuration sees the requests of other users too. A user
   /// with level 3 sees only their own. To list the requests of one tenant, set
   /// ElementsAccessRequestListOptions::tenant, also if it is the one that the user logged in to.
@@ -108,6 +112,8 @@ class ElementsService {
   /// on. Only a loop over them sends requests. For one tenant, set the filter as for
   /// list_access_requests().
   ///
+  /// `config` and `elements_token` are those of list_access_requests().
+  ///
   /// Early access: it can change in any version.
   [[nodiscard]] Paged<AccessRequestListItem> all_access_requests(
       std::string_view config, const Secret& elements_token,
@@ -116,6 +122,9 @@ class ElementsService {
   /// Returns an access request. The API refuses this for a user who may not review it, also for the
   /// one who made it. list_access_requests() returns the requests of that user.
   ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `request` is the ID of the request.
+  ///
   /// Early access: it can change in any version.
   [[nodiscard]] AccessRequestRead get_access_request(std::string_view config,
                                                      const Secret& elements_token,
@@ -123,12 +132,20 @@ class ElementsService {
 
   /// Creates an access request for the user, and returns the request as the API stored it.
   ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `request` names the role, and where the user wants
+  /// to have it.
+  ///
   /// Early access: it can change in any version.
   AccessRequestRead create_access_request(std::string_view config, const Secret& elements_token,
                                           const AccessRequestUserCreate& request) const;
 
   /// Approves an access request, which gives the user who made it the role that they asked for, in
   /// the tenant or on the resource instance of the request. Returns the request after the change.
+  ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `request` is the ID of the request, and `review`
+  /// can have a comment.
   ///
   /// A reviewer is a user with level 1 in the configuration, or with level 2 if the role of the
   /// request is not itself at level 1. The API refuses reviewers of their own request, and a
@@ -149,6 +166,10 @@ class ElementsService {
   /// Denies an access request, and returns the request after the change. The users who can approve
   /// it can also deny it.
   ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `request` is the ID of the request, and `review`
+  /// can have a comment.
+  ///
   /// After a ConnectionError or a ServerError the server may have done it. The client does not send
   /// the request again, so read the status first.
   ///
@@ -162,6 +183,9 @@ class ElementsService {
   /// Cancels an access request, and returns the request after the change. Only the user who made it
   /// can do this, while it is pending.
   ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `request` is the ID of the request.
+  ///
   /// After a ConnectionError or a ServerError the server may have done it. The client does not send
   /// the request again, so read the status first.
   ///
@@ -174,6 +198,10 @@ class ElementsService {
   /// Changes the comment of a pending access request, and the role that it asks for. Returns the
   /// request after the change. If the review has a role, approve_access_request() then gives that
   /// role. Only a user who can approve the request with that role can do this.
+  ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `request` is the ID of the request, and `review`
+  /// has the new comment and the new role.
   ///
   /// A review without a comment removes the earlier comment, here and when the request is approved
   /// or denied. After a change of the role, AccessRequestsService::list no longer returns the
@@ -191,6 +219,10 @@ class ElementsService {
   /// Returns one page of the operation approvals that the user can review, in the tenant that they
   /// logged in to. It leaves out what the user asked for, unless they can review it too.
   ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `options` has the page and the filters, such as
+  /// OperationApprovalListOptions::status.
+  ///
   /// There is no method that reads all pages, because a page can be empty before the last one. To
   /// read them all, set OperationApprovalListOptions::per_page, and read the next page while the
   /// number of the page times `per_page` is less than Page::total_count.
@@ -202,6 +234,9 @@ class ElementsService {
 
   /// Returns an operation approval, to the user who asked for it or to a reviewer.
   ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `approval` is the ID of the operation approval.
+  ///
   /// Early access: it can change in any version.
   [[nodiscard]] OperationApprovalRead get_operation_approval(std::string_view config,
                                                              const Secret& elements_token,
@@ -211,6 +246,10 @@ class ElementsService {
   /// resource instance does not exist, the API creates it, with a random key if the details name no
   /// instance.
   ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `approval` says for what the user asks: a resource
+  /// or one of its instances, in a tenant.
+  ///
   /// Early access: it can change in any version.
   OperationApprovalRead create_operation_approval(
       std::string_view config, const Secret& elements_token,
@@ -219,6 +258,10 @@ class ElementsService {
   /// Approves an operation approval, and returns it after the change. This gives the user who asked
   /// for it the role `_Approved_` on the resource instance, and they keep it until it is
   /// unassigned.
+  ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `approval` is the ID of the operation approval, and
+  /// `review` can have a comment.
   ///
   /// A reviewer is a user with the role `_Reviewer_` on the resource instance. The API refuses
   /// reviewers of their own request, and a request that is not pending.
@@ -237,6 +280,10 @@ class ElementsService {
   /// Denies an operation approval, and returns it after the change. The users who can approve it
   /// can also deny it.
   ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `approval` is the ID of the operation approval, and
+  /// `review` can have a comment.
+  ///
   /// After a ConnectionError or a ServerError the server may have done it. The client does not send
   /// the request again, so read the status first.
   ///
@@ -251,6 +298,9 @@ class ElementsService {
   /// Cancels an operation approval, and returns it after the change. Only the user who asked for it
   /// can do this, while it is pending.
   ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `approval` is the ID of the operation approval.
+  ///
   /// After a ConnectionError or a ServerError the server may have done it. The client does not send
   /// the request again, so read the status first.
   ///
@@ -263,6 +313,10 @@ class ElementsService {
 
   /// Changes the comment of a pending operation approval, and returns it after the change. Only a
   /// reviewer can do this.
+  ///
+  /// `config` is the key or the ID of the Elements configuration, and `elements_token` is the
+  /// ElementsLogin::elements_token of the user. `approval` is the ID of the operation approval, and
+  /// `review` has the new comment.
   ///
   /// Throws ForbiddenError if the user may not do this, or if the request is not pending.
   ///

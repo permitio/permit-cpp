@@ -26,7 +26,8 @@ class Caller;
 /// sends nothing, for a text that cannot be one, such as a blank text or one with a slash.
 class ProxyConfigsService {
  public:
-  /// Returns one page of the proxy configs.
+  /// Returns one page of the proxy configs. `options` says which page to read, and how many items
+  /// it has.
   [[nodiscard]] Page<ProxyConfigRead> list(const ListOptions& options = {}) const;
   /// Returns all of them, from the page of the options on. Only a loop over them sends requests.
   [[nodiscard]] Paged<ProxyConfigRead> all(const ListOptions& options = {}) const;

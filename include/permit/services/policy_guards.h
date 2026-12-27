@@ -30,7 +30,8 @@ class Caller;
 /// Early access: it can change in any version.
 class PolicyGuardsService {
  public:
-  /// Returns one page of the guard scopes.
+  /// Returns one page of the guard scopes. `options` says which page to read, and how many items it
+  /// has.
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] Page<PolicyGuardScopeRead> list_scopes(const ListOptions& options = {}) const;
@@ -91,7 +92,7 @@ class PolicyGuardsService {
   void disassociate_project(std::string_view scope, const PolicyGuardScopeAssociate& project) const;
 
   /// Returns one page of the rules of a guard scope. Throws NotFoundError if there is no such guard
-  /// scope.
+  /// scope. `options` says which page to read, and how many items it has.
   ///
   /// Early access: it can change in any version.
   [[nodiscard]] Page<PolicyGuardRuleRead> list_rules(std::string_view scope,

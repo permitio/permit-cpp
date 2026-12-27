@@ -29,6 +29,7 @@ class Caller;
 class ResourceRolesService {
  public:
   /// Returns one page of the roles of a resource. The page is empty if there is no such resource.
+  /// `options` says which page to read, and how many items it has.
   [[nodiscard]] Page<ResourceRoleRead> list(std::string_view resource,
                                             const ListOptions& options = {}) const;
   /// Returns all roles of a resource, from the page of the options on, or none if there is no such
@@ -106,7 +107,8 @@ class ResourceRolesService {
                                              const DerivedRoleRuleCreate& rule) const;
 
   /// Deletes a role derivation. `resource` and `role` are those that users get from it, as in
-  /// create_role_derivation().
+  /// create_role_derivation(). `rule` has the role that gives them, its resource, and the relation
+  /// between the two resources.
   ///
   /// Throws NotFoundError if there is no such resource, role or derivation, also if an earlier
   /// attempt of this call may have deleted the derivation.
