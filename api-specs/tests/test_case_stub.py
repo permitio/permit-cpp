@@ -8,6 +8,7 @@ import unittest
 from http.client import HTTPConnection, IncompleteRead, RemoteDisconnected
 from pathlib import Path
 from typing import Any
+from unittest import mock
 from urllib.parse import urlsplit
 
 from permit_cases import files, stub
@@ -57,6 +58,16 @@ _CASES = [
     ),
     _case("hides", _GET, _GOOD, ok={"key": "é"}, hides=["hidden-text", {"$secret": "api_key"}]),
 ]
+
+
+class StartTest(unittest.TestCase):
+    def test_starts_without_looking_up_a_name(self) -> None:
+        lookup = AssertionError("The server looked up the name of an address.")
+        with (
+            mock.patch("socket.gethostbyaddr", side_effect=lookup),
+            stub.Stub({"a.json": files.document("A test.", _CASES, {"n": [0]})}) as started,
+        ):
+            self.assertEqual(set(started.urls), {"api", "pdp", "control"})
 
 
 class StubTest(unittest.TestCase):
